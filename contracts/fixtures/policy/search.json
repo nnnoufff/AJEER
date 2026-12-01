@@ -1,0 +1,7 @@
+{
+  "answer": "[SAMPLE] Extensions must be requested 24 hours before the return time and are charged at the daily rate.",
+  "clauses": [
+    {"ref": "Policy §2.3", "text": "[SAMPLE] Extensions must be requested at least 24 hours before the return time and are charged at the daily rate."}
+  ],
+  "confidence": 0.9
+}

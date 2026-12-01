@@ -1,0 +1,17 @@
+{
+  "policy_id": "P-0001",
+  "office_id": "OFF-07",
+  "terms": {
+    "office_id": "OFF-07",
+    "insurance_type": "comprehensive",
+    "deductible_sar": 2000,
+    "daily_rate_sar": 180,
+    "min_driver_age": 21,
+    "additional_drivers_allowed": false,
+    "extension_notice_hours": 24,
+    "late_fee_per_hour_sar": 30,
+    "early_return_refund": false,
+    "exclusions": ["unlisted_driver", "driving_outside_ksa", "off_road_use"],
+    "clauses": []
+  }
+}

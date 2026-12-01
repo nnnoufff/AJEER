@@ -4,41 +4,50 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `services/gateway/`
-- `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/mocks/`
+- `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
 - `docker-compose.yml`, `.github/`
 
 ## Do not edit
 - `main` directly
-- Any folder outside the ones above (except UI edits — see CONTRIBUTING.md)
+- Any file outside the list above (except UI edits — see CONTRIBUTING.md)
 - `contracts/` without approval from all members
 
-## API
-| Endpoint | Input | Output |
+## API (routes already wired in `app/main.py`)
+| Endpoint | Request | Response |
 |---|---|---|
-| `POST /auth/login` | Credentials | Token + role (staff / renter) |
-| `POST /rentals` / `GET /rentals/{id}` | Rental data | Rental record |
-| `POST /rentals/{id}/photos` | In-app photo + time + GPS + device id | Locked photo record (hash) |
-| `POST /chat` | Message (+ optional photo) + rental id | Agent answer + cited clause |
+| `POST /auth/login` | `LoginRequest` | `LoginResponse` |
+| `POST /rentals` · `GET /rentals/{id}` | `Rental` | `Rental` |
+| `POST /rentals/{id}/photos` | multipart: `stage`, `view`, `taken_at`, `lat`, `lng`, `device_id`, `photo` | `PhotoRecord` |
+| `POST /chat` | `ChatRequest` | `ChatResponse` |
 
-## Agent
-One LLM with tool calling, rental context preloaded. Tools call the other services:
-- `inspect_damage` → vision `/inspect`
-- `search_policy` → policy `/search`
-- `decide_liability` → decision `/decide`
-- `estimate_cost` → decision `/estimate`
-- `calc_fees` → decision `/fees`
+Models: `contracts/ajeer_contracts/gateway.py`
 
-Rules: every answer cites a clause or escalates to staff; low confidence → ask for another photo; amounts are estimates until staff confirms.
+## Functions to implement
+| File | Function | Purpose |
+|---|---|---|
+| `app/clients.py` | `vision_inspect`, `vision_compare`, `policy_terms`, `policy_search`, `decision_decide`, `decision_estimate`, `decision_fees` | **Integration point** — one HTTP call per endpoint of the other services |
+| `app/agent/tools.py` | `inspect_damage`, `search_policy`, `decide_liability`, `estimate_cost`, `calc_fees` | Agent tools; each wraps one client |
+| `app/agent/agent.py` | `load_context(rental_id)`, `run(req)` | Tool-calling loop |
+| `app/storage.py` | `lock_photo(...)`, `verify_photo(photo_id)`, `audit(...)` | Tamper-proof photos |
+| `app/db.py` | `init_db`, `create_rental`, `get_rental` | PostgreSQL |
+| `app/auth.py` | `login`, `require_role` | Auth and roles |
+
+Agent rules: every answer cites a clause or sets `needs_staff=True`; low confidence → ask for another photo or escalate; amounts are estimates until staff confirms.
+
+## Research before building
+- [ ] **Tajeer (TGA)**: what an electronic contract contains, and whether inspection photos can be linked to it
+- [ ] **PDPL**: rules for storing photos, GPS location and phone numbers; retention period; renter consent text
+- [ ] **Tamper-proofing**: how to prove a photo was not edited (hash, write-once storage, timestamps) — what would hold up in a dispute
+- [ ] **LLM for the agent**: compare 2–3 models on Arabic quality, tool calling, cost per conversation
+- [ ] **Login**: phone + OTP options and cost
 
 ## Tasks
-- [ ] Repo setup, `.gitignore`, branch protection on `main`
-- [ ] `contracts/` skeleton and fixtures (with the team)
-- [ ] `docker-compose.yml` running all services with `MOCK=true`
-- [ ] GitHub Actions: lint, tests, contract checks
-- [ ] Gateway FastAPI + PostgreSQL (rentals, photos, claims)
-- [ ] Tamper-proof photo storage: hash, timestamp, GPS, audit log
-- [ ] Agent with the five tools + test scenarios
-- [ ] React shell: routing, login, roles
-- [ ] React: MSW mock handlers from `contracts/fixtures/`
-- [ ] React: "Ask AJEER" chat page
+- [ ] Branch protection on `main`
+- [ ] PostgreSQL schema: users, rentals, photos, claims, audit_log
+- [ ] Photo locking + audit log
+- [ ] Clients for the three services (test against their mock mode first)
+- [ ] Agent + test scenarios (damage photo, extension, early return, accident, unknown question)
+- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] React: login and roles (`Login.jsx`), route guards
+- [ ] React: "Ask AJEER" chat (`AskAjeer.jsx`)
 - [ ] Nice to have: operations dashboard
