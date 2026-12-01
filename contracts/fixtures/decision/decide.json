@@ -1,0 +1,11 @@
+{
+  "damage_id": "d-001",
+  "payer": "renter",
+  "rule_id": "R2_comprehensive_renter_fault",
+  "renter_share_min_sar": 1800,
+  "renter_share_max_sar": 2000,
+  "insurer_share_min_sar": 0,
+  "insurer_share_max_sar": 600,
+  "clause": {"ref": "Policy §4.2", "text": "[SAMPLE] Under comprehensive insurance the renter pays a deductible of 2,000 SAR per at-fault incident."},
+  "needs_staff_review": false
+}

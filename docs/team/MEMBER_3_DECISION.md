@@ -4,27 +4,48 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `services/decision/`
-- `frontend/src/settlement/`
+- `frontend/src/settlement/`, `frontend/src/api/decision.js`
 
 ## Do not edit
 - `main` directly
-- Any folder outside the two above (except UI edits — see CONTRIBUTING.md)
+- Any file outside the list above (except UI edits — see CONTRIBUTING.md)
 - `contracts/` without approval from all members
 
-## API
-| Endpoint | Input | Output |
+## API (routes already wired in `app/main.py`)
+| Endpoint | Request | Response | Called by |
+|---|---|---|---|
+| `POST /decide` | `DecideRequest` | `DecideResponse` | Gateway agent (`decide_liability`), settlement page |
+| `POST /estimate` | `EstimateRequest` | `EstimateResponse` | Gateway agent (`estimate_cost`), settlement page |
+| `POST /fees` | `FeeRequest` | `FeeResponse` | Gateway agent (`calc_fees`), settlement page |
+
+Models: `contracts/ajeer_contracts/decision.py`. Inputs come from `Damage` (vision) and `PolicyTerms` (policy).
+
+## Functions to implement
+| File | Function | Returns |
 |---|---|---|
-| `POST /decide` | Damage + policy terms + insurance type + fault info | Who pays, renter share, insurer share, clause ref |
-| `POST /estimate` | Damage (part, type, severity) | Repair cost range (SAR) |
-| `POST /fees` | Contract + request (extend / early return / late return) | Fee amount + clause ref |
+| `app/core/rules.py` | `decide(req)` | `DecideResponse` (rules R1–R7 in the file header) |
+| | `is_normal_wear(req)`, `hits_exclusion(req)` | `bool` |
+| | `split_comprehensive(req)`, `split_third_party(req)` | `DecideResponse` |
+| `app/core/cost.py` | `load_model(model_path)` | model |
+| | `build_features(req)` | feature dict |
+| | `estimate(req)` | `EstimateResponse` (min / max SAR) |
+| `app/core/fees.py` | `calculate(req)` | `FeeResponse` |
+| | `extension_fee`, `early_return_fee`, `late_return_fee` | `FeeResponse` |
+
+No LLM in this service: every amount is computed in code.
+
+## Research before building — verify in the market
+- [ ] **Repair prices**: get real quotes from workshops and agency service centers for common damages (scratch, dent, bumper, door, lamp, glass) on 3–4 popular rental models. Record source and date for each
+- [ ] **Deductibles**: actual deductible amounts rental offices charge under comprehensive insurance
+- [ ] **Third-party only**: what offices charge renters for their own car's damage when insurance is third-party only
+- [ ] **Fees**: real extension, late-return (per hour / per day), and early-return rules from 3–5 offices
+- [ ] **Najm**: how fault percentage in a Najm report changes who pays; what happens with no report
+- [ ] **Normal wear**: what offices treat as wear and never charge
+- [ ] Confirm every rule R1–R7 against these findings before coding it; change the rules if the market says otherwise
 
 ## Tasks
-- [ ] `MOCK=true` mode returning `contracts/fixtures/decision/*.json`
-- [ ] Rules engine: comprehensive vs third-party, other party at fault (Najm), normal wear, exclusions
-- [ ] Unit test for every rule
-- [ ] Fee calculator in code (no LLM math)
-- [ ] Collect workshop repair quotes
-- [ ] Repair-cost regression model + evaluation
-- [ ] Dockerfile for the service
-- [ ] React: settlement page (each damage, who pays, amount, clause)
-- [ ] React: dispute button and flow
+- [ ] Rules engine + one unit test per rule
+- [ ] Fee calculator + tests
+- [ ] Repair-cost dataset from collected quotes; regression model + evaluation (MAE)
+- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] React: settlement page with dispute button (`Settlement.jsx`)

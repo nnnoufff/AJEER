@@ -4,27 +4,42 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `services/vision/`
-- `frontend/src/inspection/`
+- `frontend/src/inspection/`, `frontend/src/api/vision.js`
 
 ## Do not edit
 - `main` directly
-- Any folder outside the two above (except UI edits — see CONTRIBUTING.md)
+- Any file outside the list above (except UI edits — see CONTRIBUTING.md)
 - `contracts/` without approval from all members
 
-## API
-| Endpoint | Input | Output |
+## API (routes already wired in `app/main.py`)
+| Endpoint | Request | Response | Called by |
+|---|---|---|---|
+| `POST /inspect` | multipart: `rental_id`, `view`, `photo` | `InspectResponse` | Gateway agent (`inspect_damage`), pickup page |
+| `POST /compare` | `CompareRequest` | `CompareResponse` | Return page, gateway |
+
+Models: `contracts/ajeer_contracts/vision.py`
+
+## Functions to implement
+| File | Function | Returns |
 |---|---|---|
-| `POST /inspect` | One car photo + view name | List of damages (part, type, severity, bbox, confidence) |
-| `POST /compare` | Pickup photo set + return photo set | Damages marked `is_new: true/false` |
+| `app/core/detect.py` | `load_model(model_path)` | model |
+| | `segment_damages(image_bytes, view)` | `list[Damage]` (`is_new=None`) |
+| | `map_to_part(bbox, view)` | part name, e.g. `rear_door_left` |
+| `app/core/compare.py` | `align_images(pickup_image, return_image)` | aligned image |
+| | `match_damages(before, after, iou_threshold)` | `list[Damage]` with `is_new` set |
+| | `compare_rental(pickup_photos, return_photos)` | `list[Damage]` for all 8 views |
+
+## Research before building
+- [ ] Datasets: CarDD, Roboflow car-damage sets — check each license allows this use; note class names and how they map to `DamageType`
+- [ ] Visit or ask one rental branch: where cars are inspected, lighting, how staff photograph today
+- [ ] Which damages offices actually charge for vs ignore (smallest scratch they care about) → sets the detection threshold
+- [ ] Compare YOLOv8-seg vs Mask R-CNN on your data: accuracy, speed on CPU
 
 ## Tasks
-- [ ] `MOCK=true` mode returning `contracts/fixtures/vision/*.json`
-- [ ] Dataset: check CarDD / Roboflow license, prepare training split
-- [ ] Photograph 15–20 cars twice (pickup and return, 8 views each)
-- [ ] Damage segmentation model (YOLOv8-seg or Mask R-CNN)
-- [ ] Change detection: match pickup vs return damages per view
-- [ ] Evaluation: mAP, new-damage precision and recall
-- [ ] Dockerfile for the service
-- [ ] React: guided 8-view pickup capture page
-- [ ] React: before/after comparison page with damage overlay
+- [ ] Photograph 15–20 cars twice (pickup and return, 8 views each), label them
+- [ ] Train and evaluate segmentation (mAP)
+- [ ] Change detection + new-damage precision / recall
+- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`)
+- [ ] React: before/after comparison with overlay (`ReturnCompare.jsx`)
 - [ ] Nice to have: VLM plain-language damage explanation

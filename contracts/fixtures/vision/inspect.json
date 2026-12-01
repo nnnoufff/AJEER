@@ -1,0 +1,18 @@
+{
+  "rental_id": "R-2026-0412",
+  "view": "rear_left",
+  "damages": [
+    {
+      "damage_id": "d-001",
+      "view": "rear_left",
+      "part": "rear_door_left",
+      "type": "dent",
+      "severity": "medium",
+      "bbox": [412, 230, 588, 365],
+      "confidence": 0.87,
+      "is_new": null,
+      "photo_before": null,
+      "photo_after": "/photos/R-2026-0412/return/rear_left.jpg"
+    }
+  ]
+}

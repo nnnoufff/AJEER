@@ -4,27 +4,46 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `services/policy/`
-- `frontend/src/policy/`
+- `frontend/src/policy/`, `frontend/src/api/policy.js`
 
 ## Do not edit
 - `main` directly
-- Any folder outside the two above (except UI edits — see CONTRIBUTING.md)
+- Any file outside the list above (except UI edits — see CONTRIBUTING.md)
 - `contracts/` without approval from all members
 
-## API
-| Endpoint | Input | Output |
+## API (routes already wired in `app/main.py`)
+| Endpoint | Request | Response | Called by |
+|---|---|---|---|
+| `POST /policies` | multipart: `office_id`, `file` | `UploadPolicyResponse` | Policy upload page |
+| `GET /terms/{office_id}` | — | `PolicyTerms` | Gateway, decision inputs, policy page |
+| `POST /search` | `SearchRequest` | `SearchResponse` | Gateway agent (`search_policy`) |
+
+Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extraction schema — Member 3's rules read it.
+
+## Functions to implement
+| File | Function | Returns |
 |---|---|---|
-| `POST /policies` | Office policy file (PDF / image) | Policy id + extracted terms |
-| `GET /terms/{office_id}` | Office id | Structured terms (deductible, coverage type, drivers, exclusions, fees) |
-| `POST /search` | Question + office id | Answer + cited clause (ref + text) |
+| `app/core/ocr.py` | `extract_text(file_bytes, filename)` | full text |
+| `app/core/extract.py` | `extract_terms(office_id, text)` | `PolicyTerms` |
+| | `save_terms(terms)` / `load_terms(office_id)` | — / `PolicyTerms` |
+| `app/core/rag.py` | `chunk_policy(text)` | `list[Clause]` |
+| | `index_policy(office_id, text)` | `policy_id` |
+| | `retrieve(office_id, question, top_k)` | `list[Clause]` |
+| | `answer(office_id, question, top_k)` | `SearchResponse` with cited clauses |
+
+## Research before building
+- [ ] **Collect real policies**: rental agreements / terms from 3–5 Saudi rental offices (websites, apps, branch copies)
+- [ ] **Unified compulsory motor insurance policy** (third-party) — official text and what it covers / excludes
+- [ ] **Comprehensive insurance terms** from 2–3 insurers: deductible rules, exclusions, unlisted drivers
+- [ ] **Tajeer (TGA) electronic contract**: which terms are standard in every contract vs set by the office
+- [ ] What renters actually ask about: extension, early return, late return, accident, who can drive → build the 50-question test set from this
+- [ ] Every field in `PolicyTerms`: confirm it appears in real policies; propose additions to the team if something important is missing
+- [ ] Choose OCR (Arabic quality), embedding model (Arabic + English), vector store — compare at least two each
 
 ## Tasks
-- [ ] `MOCK=true` mode returning `contracts/fixtures/policy/*.json`
-- [ ] Collect 3–5 rental office policies, the unified compulsory motor policy, and comprehensive insurance terms
-- [ ] OCR for Arabic and English policies
-- [ ] Fixed extraction schema for policy terms
-- [ ] RAG: chunking, embeddings, vector index, cited answers
-- [ ] Test set: 50 questions with correct answers and expected clause
-- [ ] Dockerfile for the service
-- [ ] React: policy upload page
-- [ ] React: policy viewer showing extracted terms
+- [ ] OCR + extraction for all collected policies
+- [ ] RAG with citations; refuse / low confidence when no clause supports the answer
+- [ ] Fill `tests/eval_questions.jsonl` with 50 questions; report accuracy and citation accuracy
+- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] React: policy upload page (`PolicyUpload.jsx`)
+- [ ] React: policy view with extracted terms (`PolicyView.jsx`)

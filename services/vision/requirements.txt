@@ -1,0 +1,9 @@
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+python-multipart==0.0.*
+pillow>=10
+numpy>=1.26
+opencv-python-headless>=4.9
+# ultralytics>=8.3   # uncomment when the model is ready
+pytest>=8
+httpx>=0.27

@@ -1,0 +1,13 @@
+{
+  "rental_id": "R-2026-0412",
+  "office_id": "OFF-07",
+  "renter_id": "U-002",
+  "car_make": "Toyota",
+  "car_model": "Camry",
+  "car_year": 2025,
+  "plate": "ABC 1234",
+  "insurance_type": "comprehensive",
+  "start_at": "2026-11-12T10:30:00+03:00",
+  "end_at": "2026-11-15T18:00:00+03:00",
+  "status": "active"
+}

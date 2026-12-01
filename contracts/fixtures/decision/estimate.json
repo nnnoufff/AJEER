@@ -1,0 +1,6 @@
+{
+  "damage_id": "d-001",
+  "cost_min_sar": 1800,
+  "cost_max_sar": 2600,
+  "model_version": "mock"
+}

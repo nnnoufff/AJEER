@@ -1,0 +1,9 @@
+{
+  "answer": "[SAMPLE] Light scratch on the rear bumper. Estimated repair 400-700 SAR. With comprehensive insurance you pay the lower of the repair cost and the 2,000 SAR deductible.",
+  "clauses": [
+    {"ref": "Policy §4.2", "text": "[SAMPLE] Under comprehensive insurance the renter pays a deductible of 2,000 SAR per at-fault incident."}
+  ],
+  "tools_used": ["inspect_damage", "estimate_cost", "decide_liability"],
+  "is_estimate": true,
+  "needs_staff": false
+}

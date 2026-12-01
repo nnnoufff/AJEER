@@ -1,0 +1,58 @@
+# Member 4. Run everything:  docker compose up --build
+# Set MOCK=false per service in .env once that service is real.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ajeer
+      POSTGRES_PASSWORD: ajeer
+      POSTGRES_DB: ajeer
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  vision:
+    build: { context: ., dockerfile: services/vision/Dockerfile }
+    environment:
+      MOCK: ${VISION_MOCK:-true}
+    ports: ["8001:8000"]
+    volumes: [./data:/data]
+
+  policy:
+    build: { context: ., dockerfile: services/policy/Dockerfile }
+    environment:
+      MOCK: ${POLICY_MOCK:-true}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports: ["8002:8000"]
+    volumes: [./data:/data]
+
+  decision:
+    build: { context: ., dockerfile: services/decision/Dockerfile }
+    environment:
+      MOCK: ${DECISION_MOCK:-true}
+    ports: ["8003:8000"]
+    volumes: [./data:/data]
+
+  gateway:
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    environment:
+      MOCK: ${GATEWAY_MOCK:-true}
+      VISION_URL: http://vision:8000
+      POLICY_URL: http://policy:8000
+      DECISION_URL: http://decision:8000
+      DATABASE_URL: postgresql://ajeer:ajeer@db:5432/ajeer
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+    ports: ["8000:8000"]
+    volumes: [./data:/data]
+    depends_on: [db, vision, policy, decision]
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    environment:
+      VITE_MOCK: ${FRONTEND_MOCK:-true}
+    ports: ["5173:5173"]
+    depends_on: [gateway]
+
+volumes:
+  pgdata:
