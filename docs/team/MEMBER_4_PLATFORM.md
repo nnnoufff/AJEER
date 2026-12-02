@@ -3,14 +3,14 @@
 Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
-- `services/gateway/`
+- `backend/gateway/`
 - `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
 - `docker-compose.yml`, `.github/`
 
 ## Do not edit
 - `main` directly
 - Any file outside the list above (except UI edits — see CONTRIBUTING.md)
-- `contracts/` without approval from all members
+- `contracts/ajeer_contracts/` without approval from all members (see CONTRIBUTING.md §3)
 
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response |
@@ -20,7 +20,7 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 | `POST /rentals/{id}/photos` | multipart: `stage`, `view`, `taken_at`, `lat`, `lng`, `device_id`, `photo` | `PhotoRecord` |
 | `POST /chat` | `ChatRequest` | `ChatResponse` |
 
-Models: `contracts/ajeer_contracts/gateway.py`
+Models: `contracts/ajeer_contracts/gateway.py`. Photos are saved under `/data/photos/<rental_id>/<stage>/<view>.jpg` (shared volume); stage `incident` is a photo the renter sends in chat.
 
 ## Functions to implement
 | File | Function | Purpose |
@@ -43,11 +43,11 @@ Agent rules: every answer cites a clause or sets `needs_staff=True`; low confide
 
 ## Tasks
 - [ ] Branch protection on `main`
-- [ ] PostgreSQL schema: users, rentals, photos, claims, audit_log
+- [ ] PostgreSQL schema: users, rentals, photos, damages (from vision), claims (from decision), audit_log
 - [ ] Photo locking + audit log
 - [ ] Clients for the three services (test against their mock mode first)
 - [ ] Agent + test scenarios (damage photo, extension, early return, accident, unknown question)
-- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] Unit tests for `storage.py`, `clients.py` and the agent in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] React: login and roles (`Login.jsx`), route guards
 - [ ] React: "Ask AJEER" chat (`AskAjeer.jsx`)
 - [ ] Nice to have: operations dashboard

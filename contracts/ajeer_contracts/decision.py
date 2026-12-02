@@ -1,4 +1,4 @@
-"""Contracts for services/decision (Member 3)."""
+"""Contracts for backend/decision (Member 3)."""
 
 from enum import Enum
 

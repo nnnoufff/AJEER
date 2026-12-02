@@ -11,14 +11,14 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
 
   vision:
-    build: { context: ., dockerfile: services/vision/Dockerfile }
+    build: { context: ., dockerfile: backend/vision/Dockerfile }
     environment:
       MOCK: ${VISION_MOCK:-true}
     ports: ["8001:8000"]
     volumes: [./data:/data]
 
   policy:
-    build: { context: ., dockerfile: services/policy/Dockerfile }
+    build: { context: ., dockerfile: backend/policy/Dockerfile }
     environment:
       MOCK: ${POLICY_MOCK:-true}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -26,14 +26,14 @@ services:
     volumes: [./data:/data]
 
   decision:
-    build: { context: ., dockerfile: services/decision/Dockerfile }
+    build: { context: ., dockerfile: backend/decision/Dockerfile }
     environment:
       MOCK: ${DECISION_MOCK:-true}
     ports: ["8003:8000"]
     volumes: [./data:/data]
 
   gateway:
-    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    build: { context: ., dockerfile: backend/gateway/Dockerfile }
     environment:
       MOCK: ${GATEWAY_MOCK:-true}
       VISION_URL: http://vision:8000

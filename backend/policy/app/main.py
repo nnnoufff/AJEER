@@ -1,6 +1,7 @@
 """Policy service — Member 2. Routes are ready; implement the functions in app/core/."""
 
 from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.mock import load_fixture
 from ajeer_contracts.policy import PolicyTerms, SearchRequest, SearchResponse, UploadPolicyResponse
@@ -9,6 +10,7 @@ from app.config import settings
 from app.core import extract, ocr, rag
 
 app = FastAPI(title="AJEER Policy")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/health")

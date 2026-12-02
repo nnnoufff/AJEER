@@ -1,6 +1,7 @@
 """Decision service — Member 3. Routes are ready; implement the functions in app/core/."""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.decision import (
     DecideRequest,
@@ -16,6 +17,7 @@ from app.config import settings
 from app.core import cost, fees, rules
 
 app = FastAPI(title="AJEER Decision")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/health")

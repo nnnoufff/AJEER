@@ -3,13 +3,13 @@
 Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
-- `services/vision/`
+- `backend/vision/`
 - `frontend/src/inspection/`, `frontend/src/api/vision.js`
 
 ## Do not edit
 - `main` directly
 - Any file outside the list above (except UI edits — see CONTRIBUTING.md)
-- `contracts/` without approval from all members
+- `contracts/ajeer_contracts/` without approval from all members (see CONTRIBUTING.md §3)
 
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response | Called by |
@@ -17,7 +17,7 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 | `POST /inspect` | multipart: `rental_id`, `view`, `photo` | `InspectResponse` | Gateway agent (`inspect_damage`), pickup page |
 | `POST /compare` | `CompareRequest` | `CompareResponse` | Return page, gateway |
 
-Models: `contracts/ajeer_contracts/vision.py`
+Models: `contracts/ajeer_contracts/vision.py`. Photos are saved by the gateway under `/data/photos/<rental_id>/<stage>/<view>.jpg`; `/compare` receives those paths and reads the files directly.
 
 ## Functions to implement
 | File | Function | Returns |
@@ -39,7 +39,7 @@ Models: `contracts/ajeer_contracts/vision.py`
 - [ ] Photograph 15–20 cars twice (pickup and return, 8 views each), label them
 - [ ] Train and evaluate segmentation (mAP)
 - [ ] Change detection + new-damage precision / recall
-- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`)
 - [ ] React: before/after comparison with overlay (`ReturnCompare.jsx`)
 - [ ] Nice to have: VLM plain-language damage explanation
