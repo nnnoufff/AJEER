@@ -3,8 +3,8 @@ FROM python:3.11-slim
 WORKDIR /app
 COPY contracts /contracts
 RUN pip install --no-cache-dir -e /contracts
-COPY services/vision/requirements.txt .
+COPY backend/policy/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY services/vision /app
+COPY backend/policy /app
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

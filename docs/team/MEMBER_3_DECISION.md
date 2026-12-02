@@ -3,13 +3,13 @@
 Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
-- `services/decision/`
+- `backend/decision/`
 - `frontend/src/settlement/`, `frontend/src/api/decision.js`
 
 ## Do not edit
 - `main` directly
 - Any file outside the list above (except UI edits — see CONTRIBUTING.md)
-- `contracts/` without approval from all members
+- `contracts/ajeer_contracts/` without approval from all members (see CONTRIBUTING.md §3)
 
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response | Called by |
@@ -18,7 +18,7 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 | `POST /estimate` | `EstimateRequest` | `EstimateResponse` | Gateway agent (`estimate_cost`), settlement page |
 | `POST /fees` | `FeeRequest` | `FeeResponse` | Gateway agent (`calc_fees`), settlement page |
 
-Models: `contracts/ajeer_contracts/decision.py`. Inputs come from `Damage` (vision) and `PolicyTerms` (policy).
+Models: `contracts/ajeer_contracts/decision.py`. Inputs come from `Damage` (vision) and `PolicyTerms` (policy). `fault` and `najm_report_id` are entered by staff on the settlement page (or `unknown` → staff review).
 
 ## Functions to implement
 | File | Function | Returns |
@@ -47,5 +47,5 @@ No LLM in this service: every amount is computed in code.
 - [ ] Rules engine + one unit test per rule
 - [ ] Fee calculator + tests
 - [ ] Repair-cost dataset from collected quotes; regression model + evaluation (MAE)
-- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] React: settlement page with dispute button (`Settlement.jsx`)

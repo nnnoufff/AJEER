@@ -1,4 +1,4 @@
-"""PostgreSQL access — Member 4. Tables: users, rentals, photos, claims, audit_log."""
+"""PostgreSQL access — Member 4. Tables: users, rentals, photos, damages, claims, audit_log."""
 
 from ajeer_contracts.gateway import Rental
 

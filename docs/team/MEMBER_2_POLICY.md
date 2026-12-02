@@ -3,13 +3,13 @@
 Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
-- `services/policy/`
+- `backend/policy/`
 - `frontend/src/policy/`, `frontend/src/api/policy.js`
 
 ## Do not edit
 - `main` directly
 - Any file outside the list above (except UI edits — see CONTRIBUTING.md)
-- `contracts/` without approval from all members
+- `contracts/ajeer_contracts/` without approval from all members (see CONTRIBUTING.md §3)
 
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response | Called by |
@@ -44,6 +44,6 @@ Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extrac
 - [ ] OCR + extraction for all collected policies
 - [ ] RAG with citations; refuse / low confidence when no clause supports the answer
 - [ ] Fill `tests/eval_questions.jsonl` with 50 questions; report accuracy and citation accuracy
-- [ ] Switch to `MOCK=false` and keep `tests/` passing
+- [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] React: policy upload page (`PolicyUpload.jsx`)
 - [ ] React: policy view with extracted terms (`PolicyView.jsx`)

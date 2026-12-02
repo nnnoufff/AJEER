@@ -1,4 +1,8 @@
-"""Contracts for services/vision (Member 1)."""
+"""Contracts for backend/vision (Member 1).
+
+Photo paths: every photo is stored by the gateway under the shared /data volume,
+e.g. /data/photos/<rental_id>/<stage>/<view>.jpg. Services read photos from that path.
+"""
 
 from pydantic import BaseModel, Field
 
@@ -28,7 +32,7 @@ class InspectResponse(BaseModel):
 # POST /compare
 class CompareRequest(BaseModel):
     rental_id: str
-    pickup_photos: dict[View, str]  # view -> stored photo URL
+    pickup_photos: dict[View, str]  # view -> photo path under /data
     return_photos: dict[View, str]
 
 

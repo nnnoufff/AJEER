@@ -1,6 +1,7 @@
 """Vision service — Member 1. Routes are ready; implement the functions in app/core/."""
 
 from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.common import View
 from ajeer_contracts.mock import load_fixture
@@ -11,6 +12,7 @@ from app.core import compare as compare_core
 from app.core import detect
 
 app = FastAPI(title="AJEER Vision")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/health")

@@ -1,4 +1,4 @@
-"""Contracts for services/gateway (Member 4). This is the only API the renter-facing chat uses."""
+"""Contracts for backend/gateway (Member 4). This is the only API the renter-facing chat uses."""
 
 from datetime import datetime
 from enum import Enum
@@ -50,6 +50,7 @@ class Rental(BaseModel):
 class PhotoStage(str, Enum):
     pickup = "pickup"
     return_ = "return"
+    incident = "incident"  # photo the renter sends in chat during the rental
 
 
 # POST /rentals/{rental_id}/photos  (multipart: stage, view, taken_at, lat, lng, device_id, photo)
@@ -58,7 +59,7 @@ class PhotoRecord(BaseModel):
     rental_id: str
     stage: PhotoStage
     view: View
-    url: str
+    url: str  # path under the shared /data volume
     sha256: str
     taken_at: datetime
     lat: float
@@ -71,7 +72,7 @@ class PhotoRecord(BaseModel):
 class ChatRequest(BaseModel):
     rental_id: str
     message: str
-    photo_url: str | None = None
+    photo_url: str | None = None  # PhotoRecord.url of a photo uploaded with stage="incident"
 
 
 class ChatResponse(BaseModel):

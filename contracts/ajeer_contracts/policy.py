@@ -1,4 +1,4 @@
-"""Contracts for services/policy (Member 2)."""
+"""Contracts for backend/policy (Member 2)."""
 
 from pydantic import BaseModel, Field
 
