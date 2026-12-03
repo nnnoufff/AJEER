@@ -46,6 +46,7 @@ AJEER/
 ├── frontend/                       # React + Vite
 │   └── src/
 │       ├── api/                    # One file per service: the functions pages call
+│       ├── ui/                     # Member 4 — design tokens + shared components (use these)
 │       ├── mocks/                  # MSW handlers (Member 4)
 │       ├── app/                    # Member 4 — shell, routes, login
 │       ├── chat/                   # Member 4 — Ask AJEER
