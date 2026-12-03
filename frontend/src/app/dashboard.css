@@ -1,0 +1,48 @@
+.kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px;
+}
+
+.returning { padding: 24px; margin-bottom: 28px; }
+.returning-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px;
+}
+.returning-head h2 { font-size: clamp(20px, 2.4vw, 26px); font-weight: 600; margin-top: 6px; }
+.returning-head p { margin: 4px 0 0; color: var(--night-muted); font-size: 14px; }
+
+.toggle {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--night-muted); cursor: pointer;
+}
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.returning-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+.returning-body > .bp { flex: 999 1 560px; min-width: 0; }
+
+.damage-panel {
+  flex: 1 1 260px;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 18px; border-radius: var(--radius);
+  background: var(--night-2); border: 1px solid var(--night-line);
+}
+.damage-count { font-size: 13px; color: var(--night-muted); }
+.damage-count .num { font-family: var(--font-display); font-size: 28px; color: var(--night-ink); margin-inline-end: 4px; }
+.damage-panel h3 { font-size: 20px; font-weight: 600; }
+.damage-panel .badge { align-self: flex-start; }
+.damage-panel dl { display: grid; gap: 8px; margin: 0; }
+.damage-panel dl div { display: flex; justify-content: space-between; font-size: 14px; border-bottom: 1px dashed var(--night-line); padding-bottom: 6px; }
+.damage-panel dt { color: var(--night-muted); }
+.damage-panel dd { margin: 0; font-weight: 600; }
+
+.photo-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.photo-pair figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.photo-pair figcaption { font-size: 11px; color: var(--night-muted); }
+.photo-ph {
+  height: 78px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--night-muted);
+  background: repeating-linear-gradient(135deg, #26241F 0 8px, #2C2A25 8px 16px);
+  border: 1px solid var(--night-line);
+}
+.photo-ph.is-new { border-color: var(--accent); }
+
+.damage-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+
+.rentals-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }

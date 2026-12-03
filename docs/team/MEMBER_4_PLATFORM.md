@@ -4,7 +4,7 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `backend/gateway/`
-- `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
+- `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/ui/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
 - `docker-compose.yml`, `.github/`
 
 ## Do not edit

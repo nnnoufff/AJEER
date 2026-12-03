@@ -1,0 +1,52 @@
+.login {
+  min-height: 100vh;
+  display: flex; flex-wrap: wrap;
+}
+.login-form {
+  flex: 1 1 420px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  padding: 48px clamp(24px, 6vw, 80px);
+  max-width: 620px;
+}
+.login-form h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 600; }
+.login-form p { margin: 0 0 12px; }
+.login-fields { display: flex; flex-direction: column; gap: 16px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.field input {
+  height: 52px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 17px; letter-spacing: 0.04em;
+}
+.field input:focus { outline: none; border-color: var(--ink); }
+.field input:disabled { color: var(--muted); }
+
+.role-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.role-pick label {
+  display: flex; align-items: center; justify-content: center; min-height: 48px;
+  border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600;
+  background: var(--surface); transition: border-color 0.15s, background 0.15s;
+}
+.role-pick label.on { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.role-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.role-pick label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.login-hero {
+  flex: 1 1 420px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
+  padding: 48px clamp(24px, 5vw, 64px);
+  background-color: var(--night); color: var(--night-ink);
+  background-image:
+    linear-gradient(var(--night-2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-2) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.login-kicker { font-size: 13px; color: var(--night-muted); }
+.login-headline {
+  margin: 0; font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(40px, 6vw, 72px); line-height: 1.1; letter-spacing: -0.02em;
+}
+.login-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; color: var(--night-muted); }
+.login-points li { display: flex; align-items: center; gap: 10px; }
+.login-points li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.login-points .num { color: var(--night-ink); font-weight: 600; }
