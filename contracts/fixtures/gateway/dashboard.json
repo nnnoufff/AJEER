@@ -1,0 +1,102 @@
+{
+  "company_id": "CO-01",
+  "date": "2026-11-15T08:00:00+03:00",
+  "pickups_today": [
+    {
+      "rental_id": "R-2026-0431",
+      "company_id": "CO-01",
+      "company_name": "[مثال] مكتب الريم لتأجير السيارات",
+      "car_id": "CAR-0011",
+      "renter_id": "U-014",
+      "renter_name": "[مثال] سارة",
+      "car_make": "Toyota",
+      "car_model": "Land Cruiser",
+      "car_year": 2023,
+      "plate": "KSA 5521",
+      "insurance_type": "comprehensive",
+      "start_at": "2026-11-15T12:00:00+03:00",
+      "end_at": "2026-11-17T12:00:00+03:00",
+      "total_sar": 1040,
+      "tajeer_contract_no": "TJ-MOCK-000431",
+      "status": "contracted",
+      "odometer_km": null,
+      "fuel_eighths": null,
+      "received_at": null
+    }
+  ],
+  "returns_today": [
+    {
+      "rental_id": "R-2026-0412",
+      "company_id": "CO-01",
+      "company_name": "[مثال] مكتب الريم لتأجير السيارات",
+      "car_id": "CAR-0007",
+      "renter_id": "U-002",
+      "renter_name": "[مثال] عبدالله",
+      "car_make": "Toyota",
+      "car_model": "Camry",
+      "car_year": 2025,
+      "plate": "ABC 1234",
+      "insurance_type": "comprehensive",
+      "start_at": "2026-11-12T10:30:00+03:00",
+      "end_at": "2026-11-15T18:00:00+03:00",
+      "total_sar": 540,
+      "tajeer_contract_no": "TJ-MOCK-000412",
+      "status": "active",
+      "odometer_km": null,
+      "fuel_eighths": null,
+      "received_at": null
+    }
+  ],
+  "requests": [
+    {
+      "rental_id": "R-2026-0433",
+      "company_id": "CO-01",
+      "company_name": "[مثال] مكتب الريم لتأجير السيارات",
+      "car_id": "CAR-0011",
+      "renter_id": "U-021",
+      "renter_name": "[مثال] فهد",
+      "car_make": "Toyota",
+      "car_model": "Land Cruiser",
+      "car_year": 2023,
+      "plate": "KSA 5521",
+      "insurance_type": "comprehensive",
+      "start_at": "2026-11-20T09:00:00+03:00",
+      "end_at": "2026-11-23T09:00:00+03:00",
+      "total_sar": 1560,
+      "tajeer_contract_no": null,
+      "status": "requested",
+      "odometer_km": null,
+      "fuel_eighths": null,
+      "received_at": null
+    }
+  ],
+  "awaiting_review": [
+    {
+      "rental_id": "R-2026-0405",
+      "company_id": "CO-01",
+      "company_name": "[مثال] مكتب الريم لتأجير السيارات",
+      "car_id": "CAR-0015",
+      "renter_id": "U-009",
+      "renter_name": "[مثال] نورة",
+      "car_make": "Hyundai",
+      "car_model": "Palisade",
+      "car_year": 2024,
+      "plate": "RYD 7730",
+      "insurance_type": "comprehensive",
+      "start_at": "2026-11-10T10:00:00+03:00",
+      "end_at": "2026-11-14T10:00:00+03:00",
+      "total_sar": 1360,
+      "tajeer_contract_no": "TJ-MOCK-000405",
+      "status": "returned",
+      "odometer_km": 18240,
+      "fuel_eighths": 6,
+      "received_at": "2026-11-14T15:00:00+03:00"
+    }
+  ],
+  "fleet": {
+    "available": 1,
+    "rented": 1,
+    "awaiting_review": 1,
+    "maintenance": 0
+  }
+}

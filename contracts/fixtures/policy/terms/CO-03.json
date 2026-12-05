@@ -1,0 +1,25 @@
+{
+  "company_id": "CO-03",
+  "insurance_type": "third_party",
+  "deductible_sar": null,
+  "daily_rate_sar": 150,
+  "min_driver_age": 21,
+  "additional_drivers_allowed": false,
+  "extension_notice_hours": 24,
+  "late_fee_per_hour_sar": 30,
+  "early_return_refund": false,
+  "fuel_fee_per_eighth_sar": 20,
+  "km_limit_per_day": 300,
+  "extra_km_fee_sar": 0.5,
+  "exclusions": [
+    "unlisted_driver",
+    "driving_outside_ksa",
+    "off_road_use"
+  ],
+  "clauses": [
+    {
+      "ref": "البند ٥.١",
+      "text": "[مثال] التأمين ضد الغير فقط: يتحمّل المستأجر كامل تكلفة إصلاح أي ضرر جديد في السيارة."
+    }
+  ]
+}

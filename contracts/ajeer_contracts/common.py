@@ -39,3 +39,42 @@ class Clause(BaseModel):
 
     ref: str  # e.g. "Policy §4.2"
     text: str
+
+
+# ---------- Marketplace: offices and their cars (used by gateway and decision) ----------
+
+class Company(BaseModel):
+    """A rental office on the AJEER marketplace. Each office has its own policy (policy service, by company_id)."""
+
+    company_id: str  # e.g. "CO-01"
+    name: str
+    city: str
+    address: str
+
+
+class CarStatus(str, Enum):
+    """Stored on the car. Availability for given dates is NOT a status: it is computed from bookings."""
+
+    available = "available"
+    rented = "rented"
+    awaiting_review = "awaiting_review"  # returned, the office has not approved the return report yet
+    maintenance = "maintenance"
+
+
+class CarCategory(str, Enum):
+    sedan = "sedan"
+    suv = "suv"
+    family = "family"
+
+
+class Car(BaseModel):
+    car_id: str
+    company_id: str
+    make: str
+    model: str
+    year: int
+    plate: str
+    category: CarCategory
+    seats: int
+    daily_rate_sar: float
+    status: CarStatus = CarStatus.available

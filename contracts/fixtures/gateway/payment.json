@@ -1,0 +1,8 @@
+{
+  "payment_id": "PAY-0001",
+  "rental_id": "R-2026-0412",
+  "purpose": "booking",
+  "amount_sar": 540,
+  "status": "paid",
+  "provider_ref": "PAY-MOCK-000412"
+}

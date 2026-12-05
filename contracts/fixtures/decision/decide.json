@@ -1,11 +1,13 @@
 {
   "damage_id": "d-001",
   "payer": "renter",
-  "rule_id": "R2_comprehensive_renter_fault",
-  "renter_share_min_sar": 1800,
-  "renter_share_max_sar": 2000,
-  "insurer_share_min_sar": 0,
-  "insurer_share_max_sar": 600,
-  "clause": {"ref": "Policy §4.2", "text": "[SAMPLE] Under comprehensive insurance the renter pays a deductible of 2,000 SAR per at-fault incident."},
+  "rule_id": "R4_comprehensive_deductible",
+  "renter_cap_sar": 2000,
+  "renter_amount_sar": 2000,
+  "insurer_amount_sar": 1500,
+  "clause": {
+    "ref": "البند ٤.٢",
+    "text": "[مثال] في التأمين الشامل يتحمّل المستأجر عن كل ضرر جديد الأقل بين تكلفة الإصلاح ونسبة التحمّل (2,000 ريال)."
+  },
   "needs_staff_review": false
 }

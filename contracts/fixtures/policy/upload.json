@@ -11,7 +11,14 @@
     "extension_notice_hours": 24,
     "late_fee_per_hour_sar": 30,
     "early_return_refund": false,
-    "exclusions": ["unlisted_driver", "driving_outside_ksa", "off_road_use"],
+    "fuel_fee_per_eighth_sar": 20,
+    "km_limit_per_day": 300,
+    "extra_km_fee_sar": 0.5,
+    "exclusions": [
+      "unlisted_driver",
+      "driving_outside_ksa",
+      "off_road_use"
+    ],
     "clauses": []
   }
 }

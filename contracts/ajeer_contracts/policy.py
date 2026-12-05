@@ -17,6 +17,9 @@ class PolicyTerms(BaseModel):
     extension_notice_hours: int | None = None
     late_fee_per_hour_sar: float | None = None
     early_return_refund: bool | None = None
+    fuel_fee_per_eighth_sar: float | None = None  # missing fuel at return, per 1/8 tank
+    km_limit_per_day: int | None = None
+    extra_km_fee_sar: float | None = None  # per km over the limit
     exclusions: list[str] = []
     clauses: list[Clause] = []
 

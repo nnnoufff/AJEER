@@ -1,7 +1,9 @@
 """Contracts for backend/gateway (Member 4).
 
-The gateway is the only service the renter-facing pages need for rentals, claims and chat.
-It also owns every external integration (Najm, Taqdeer, Tajeer), all mocked with fixed responses.
+AJEER is a marketplace: many rental offices (company_id), each with its own cars and its own policy.
+Two account types: renter and office. The gateway is the only service the pages call for accounts,
+cars, bookings, photos, return reports, payments and chat.
+External integrations (Tajeer contracts, payment provider) live in the gateway and are MOCKED.
 """
 
 from datetime import datetime
@@ -9,81 +11,95 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
-from .common import Clause, InsuranceType, View
-from .decision import DecideResponse, Fault
+from .common import Car, CarStatus, Clause, Company, InsuranceType, View
+from .decision import CarOffer, DecideResponse, FeeResponse
 from .vision import Damage
 
+# Car, CarStatus, CarCategory and Company live in common.py (shared with decision).
+
+
+# ---------- Accounts ----------
 
 class Role(str, Enum):
-    staff = "staff"
     renter = "renter"
+    office = "office"  # staff of one rental office (company_id)
 
 
-# POST /auth/login
+# POST /auth/signup
+class SignupRequest(BaseModel):
+    role: Role
+    name: str
+    phone: str
+    company_name: str | None = None  # office only: creates the Company
+    city: str | None = None  # office only
+
+
+# POST /auth/login  (phone + OTP; role = which portal the user logs in from)
 class LoginRequest(BaseModel):
     phone: str
     otp: str
+    role: Role = Role.renter
 
 
 class LoginResponse(BaseModel):
     token: str
     role: Role
     user_id: str
+    name: str
+    company_id: str | None = None  # set for office accounts
 
 
-# ---------- Cars ----------
-
-class CarStatus(str, Enum):
-    """Stored on the car. Availability for given dates is NOT a status: it is computed from bookings."""
-
-    available = "available"
-    rented = "rented"
-    maintenance = "maintenance"
+# GET /companies
+class CompaniesResponse(BaseModel):
+    companies: list[Company]
 
 
-class CarCategory(str, Enum):
-    sedan = "sedan"
-    suv = "suv"
-    family = "family"
-
-
-class Car(BaseModel):
-    car_id: str
-    branch_id: str
-    make: str
-    model: str
-    year: int
-    plate: str
-    category: CarCategory
-    seats: int
-    daily_rate_sar: float
-    status: CarStatus = CarStatus.available
-
-
-# GET /cars?company_id=&start_at=&end_at=&category=
-# Cars not in maintenance with no booking overlapping [start_at, end_at].
-# Empty category match -> alternatives: same category first, then lowest price, then nearest branch.
+# GET /companies/{company_id}/cars   (office fleet)
+# POST /companies/{company_id}/cars  (office adds a car, body Car) -> Car
+# POST /cars/{car_id}/status         (office, CarStatusRequest)  -> Car
 class CarsResponse(BaseModel):
     cars: list[Car]
-    alternatives: bool = False  # True when the requested category had no match and these are alternatives
 
 
-# ---------- Rentals ----------
+class CarStatusRequest(BaseModel):
+    status: CarStatus
+
+
+# GET /cars/search?start_at=&end_at=&city=&category=&max_daily_rate_sar=  -> decision.CarSearchResponse
+# The gateway loads cars, bookings and each office's terms, then calls decision /search.
+
+
+# ---------- Rentals (bookings) ----------
 
 class RentalStatus(str, Enum):
-    contracted = "contracted"  # Tajeer contract number confirmed
+    requested = "requested"  # renter booked and paid; waiting for the office
+    rejected = "rejected"  # office rejected; the booking payment is refunded
+    contracted = "contracted"  # office accepted; Tajeer contract created (mocked)
     active = "active"  # renter acknowledged the pickup report
-    returned = "returned"  # return inspection done
-    closed = "closed"  # contract closed in Tajeer (mocked), then closed here
+    returned = "returned"  # office received the car; return report is being reviewed
+    closed = "closed"  # return report closed and Tajeer contract closed (mocked)
 
 
-# POST /rentals (books the car, creates the Tajeer contract), GET /rentals/{rental_id}
+# POST /rentals  (renter) -> Rental (requested)
+class BookingRequest(BaseModel):
+    car_id: str
+    start_at: datetime
+    end_at: datetime
+
+
+# GET /rentals/{rental_id}
+# GET /me/rentals                                 (renter)  -> RentalsResponse
+# GET /companies/{company_id}/rentals?status=     (office)  -> RentalsResponse
+# POST /rentals/{rental_id}/accept                (office)  -> Rental (requested -> contracted, Tajeer contract)
+# POST /rentals/{rental_id}/reject                (office)  -> Rental (requested -> rejected, refund)
+# POST /rentals/{rental_id}/pickup/acknowledge    (renter)  -> Rental (contracted -> active)
 class Rental(BaseModel):
     rental_id: str
     company_id: str
-    branch_id: str
+    company_name: str
     car_id: str
     renter_id: str
+    renter_name: str
     car_make: str
     car_model: str
     car_year: int
@@ -91,12 +107,26 @@ class Rental(BaseModel):
     insurance_type: InsuranceType
     start_at: datetime
     end_at: datetime
-    tajeer_contract_no: str | None = None  # set by the Tajeer adapter when the rental is booked
-    status: RentalStatus = RentalStatus.contracted
+    total_sar: float  # days x daily rate, paid at booking
+    tajeer_contract_no: str | None = None  # set when the office accepts
+    status: RentalStatus = RentalStatus.requested
+    odometer_km: int | None = None  # at return, entered by the renter, checked by the office
+    fuel_eighths: int | None = Field(default=None, ge=0, le=8)  # at return
+    received_at: datetime | None = None  # when the office received the car (late fees count from end_at)
 
 
-# POST /rentals/{rental_id}/pickup/acknowledge  (renter)  -> Rental (contracted -> active)
-# POST /rentals/{rental_id}/close               (staff)   -> Rental (returned -> closed, via Tajeer)
+class RentalsResponse(BaseModel):
+    rentals: list[Rental]
+
+
+# POST /rentals/{rental_id}/return   (renter, after the 8 return photos) -> Rental (still active)
+class ReturnRequest(BaseModel):
+    odometer_km: int = Field(ge=0)
+    fuel_eighths: int = Field(ge=0, le=8)
+
+
+# POST /rentals/{rental_id}/receive  (office: "استلمت السيارة") -> ReturnReport
+# Sets received_at, rental -> returned, car -> awaiting_review, runs vision /compare and builds the report.
 
 
 # ---------- Photos ----------
@@ -113,6 +143,7 @@ class PhotoStatus(str, Enum):
 
 
 # POST /rentals/{rental_id}/photos  (multipart: stage, view, taken_at, lat, lng, device_id, photo)
+# Pickup and return use the same 8 guided views (common.View).
 class PhotoRecord(BaseModel):
     photo_id: str
     rental_id: str
@@ -128,73 +159,133 @@ class PhotoRecord(BaseModel):
     status: PhotoStatus = PhotoStatus.verified
 
 
-# ---------- Claims ----------
+# ---------- Return report ----------
 
-class ClaimStatus(str, Enum):
-    awaiting_najm = "awaiting_najm"  # traffic accident: waiting for the Najm report (fault %)
-    awaiting_taqdeer = "awaiting_taqdeer"  # waiting for the Taqdeer amount
-    awaiting_staff_review = "awaiting_staff_review"  # amounts ready, staff must check them
-    staff_approved = "staff_approved"  # staff confirmed the amounts; renter can accept or dispute
-    disputed = "disputed"  # renter disputed; staff handles it outside the app
-    closed = "closed"  # renter accepted, or nothing to charge
+class ReportStatus(str, Enum):
+    awaiting_office_review = "awaiting_office_review"  # office confirms damages and enters repair costs
+    awaiting_renter = "awaiting_renter"  # office approved; renter accepts (and pays) or disputes
+    disputed = "disputed"  # renter disputed; the office handles it outside the app (MVP)
+    closed = "closed"  # renter paid, or nothing to charge, or the dispute was settled
 
 
 class DamageStatus(str, Enum):
     new = "new"  # found at return, not at pickup, high confidence
     pre_existing = "pre_existing"  # already at pickup: never charged
-    needs_confirmation = "needs_confirmation"  # low confidence: never charged until staff confirms
-    confirmed = "confirmed"  # staff confirmed it is new
-    rejected = "rejected"  # staff rejected it: never charged
+    needs_confirmation = "needs_confirmation"  # low confidence: never charged until the office confirms
+    confirmed = "confirmed"  # the office confirmed it is new
+    rejected = "rejected"  # the office rejected it: never charged
 
 
-class ClaimDamage(BaseModel):
+class ReportDamage(BaseModel):
     damage: Damage
     status: DamageStatus
     photo_status: PhotoStatus = PhotoStatus.verified  # tampered -> excluded from charging
+    repair_cost_sar: float | None = Field(default=None, ge=0)  # entered by the office (invoice or workshop quote)
     decision: DecideResponse | None = None  # only for chargeable damages (new / confirmed, verified photo)
 
 
-# POST /rentals/{rental_id}/return            (staff)  -> Claim  (runs vision /compare, rental -> returned)
-# GET  /rentals/{rental_id}/claim                      -> Claim
-# POST /claims/{claim_id}/damages/{damage_id}/review  (staff, ReviewDamageRequest) -> Claim
-# POST /claims/{claim_id}/approve             (staff)  -> Claim (awaiting_staff_review -> staff_approved)
-# POST /claims/{claim_id}/accept              (renter) -> Claim (staff_approved -> closed)
-# POST /claims/{claim_id}/dispute             (renter) -> Claim (staff_approved -> disputed)
-class Claim(BaseModel):
-    claim_id: str
+# GET  /rentals/{rental_id}/report                         -> ReturnReport
+# POST /reports/{report_id}/damages/{damage_id}/review     (office, ReviewDamageRequest) -> ReturnReport
+# POST /reports/{report_id}/approve                        (office) -> awaiting_renter, or closed when the total is 0
+# POST /reports/{report_id}/dispute                        (renter, DisputeRequest) -> disputed
+# Renter accepts by paying: POST /payments with purpose return_report -> report closed, rental closed.
+class ReturnReport(BaseModel):
+    report_id: str
     rental_id: str
-    status: ClaimStatus
-    traffic_accident: bool = False  # False -> Najm is skipped
-    najm_report_id: str | None = None
-    renter_fault_percent: int | None = Field(default=None, ge=0, le=100)  # from Najm
-    fault: Fault = Fault.unknown  # 0% -> other_party, 100% -> renter, anything else -> unknown (staff review)
-    taqdeer_amount_sar: float | None = None  # paid by the other party's insurer when the renter is 0% at fault
-    damages: list[ClaimDamage]
-    renter_total_min_sar: float = 0
-    renter_total_max_sar: float = 0
+    status: ReportStatus
+    damages: list[ReportDamage]
+    fees: list[FeeResponse] = []  # late return, fuel, extra km — all from the office's policy
+    renter_total_sar: float = 0  # chargeable damages + fees
     approved_by: str | None = None
+    dispute_reason: str | None = None
 
 
 class ReviewDamageRequest(BaseModel):
     confirmed: bool  # True -> confirmed, False -> rejected
+    repair_cost_sar: float | None = Field(default=None, ge=0)  # required when confirmed
+
+
+class DisputeRequest(BaseModel):
+    reason: str
+
+
+# ---------- Payments (mocked provider) ----------
+
+class PaymentPurpose(str, Enum):
+    booking = "booking"  # rental total, at booking
+    return_report = "return_report"  # the return report total
+
+
+class PaymentStatus(str, Enum):
+    pending = "pending"
+    paid = "paid"
+    failed = "failed"
+    refunded = "refunded"  # booking rejected by the office
+
+
+# POST /payments  (renter, PaymentRequest) -> Payment
+# POST /payments/{payment_id}/refund  (office rejects a booking) -> Payment
+class PaymentRequest(BaseModel):
+    rental_id: str
+    purpose: PaymentPurpose
+
+
+class Payment(BaseModel):
+    payment_id: str
+    rental_id: str
+    purpose: PaymentPurpose
+    amount_sar: float
+    status: PaymentStatus
+    provider_ref: str  # mocked provider reference
+
+
+# ---------- Office dashboard ----------
+
+class FleetCounts(BaseModel):
+    available: int = 0
+    rented: int = 0
+    awaiting_review: int = 0
+    maintenance: int = 0
+
+
+# GET /companies/{company_id}/dashboard  (office)
+class OfficeDashboard(BaseModel):
+    company_id: str
+    date: datetime
+    pickups_today: list[Rental]  # contracted, start today: cars leaving
+    returns_today: list[Rental]  # active, end today: cars coming back
+    requests: list[Rental]  # requested: accept or reject
+    awaiting_review: list[Rental]  # returned: return report waiting for the office
+    fleet: FleetCounts
 
 
 # ---------- Ask AJEER ----------
 
 # POST /chat
-# Before booking: company_id only -> answers from the company policy.
-# During a rental: company_id + rental_id -> answers from the rental's contract and policy.
-# A scratch photo (photo_url) gets a preliminary range and the cited clause. It never opens a claim.
+# No company, no rental: marketplace search across offices (budget, dates, category) + general questions.
+# company_id only: answers from that office's policy.
+# rental_id (+ company_id): answers from the rental's contract and policy.
+# A scratch photo (photo_url) during a rental gets the contract cap and the cited clause. It never opens a report.
+# The agent never books: it returns offers and a booking draft; the renter presses confirm (POST /rentals).
 class ChatRequest(BaseModel):
-    company_id: str
+    company_id: str | None = None
     rental_id: str | None = None
     message: str
     photo_url: str | None = None  # PhotoRecord.url of a photo uploaded with stage="incident"
 
 
+class BookingDraft(BaseModel):
+    car_id: str
+    company_name: str
+    start_at: datetime
+    end_at: datetime
+    total_sar: float
+
+
 class ChatResponse(BaseModel):
     answer: str
-    clauses: list[Clause]
+    clauses: list[Clause] = []  # every policy answer cites a clause or sets needs_staff
     tools_used: list[str]
-    is_estimate: bool = True
+    offers: list[CarOffer] = []  # cars found by search_cars
+    booking_draft: BookingDraft | None = None  # shown with a confirm button; never booked by the agent
     needs_staff: bool = False

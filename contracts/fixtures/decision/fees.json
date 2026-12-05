@@ -1,6 +1,11 @@
 {
   "kind": "extend",
   "amount_sar": 360,
-  "breakdown": ["2 days x 180 SAR = 360 SAR"],
-  "clause": {"ref": "Policy §2.3", "text": "[SAMPLE] Extensions must be requested at least 24 hours before the return time and are charged at the daily rate."}
+  "breakdown": [
+    "يومين × 180 ريال = 360 ريال"
+  ],
+  "clause": {
+    "ref": "البند ٢.٣",
+    "text": "[مثال] يُطلب التمديد قبل موعد الإرجاع بـ 24 ساعة على الأقل، ويُحسب بالسعر اليومي."
+  }
 }

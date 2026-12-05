@@ -1,5 +1,7 @@
 {
   "token": "mock-token",
-  "role": "staff",
-  "user_id": "U-001"
+  "role": "renter",
+  "user_id": "U-002",
+  "name": "[مثال] عبدالله",
+  "company_id": null
 }

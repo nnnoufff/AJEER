@@ -1,0 +1,37 @@
+{
+  "company_id": "CO-01",
+  "insurance_type": "comprehensive",
+  "deductible_sar": 2000,
+  "daily_rate_sar": 180,
+  "min_driver_age": 21,
+  "additional_drivers_allowed": false,
+  "extension_notice_hours": 24,
+  "late_fee_per_hour_sar": 30,
+  "early_return_refund": false,
+  "fuel_fee_per_eighth_sar": 20,
+  "km_limit_per_day": 300,
+  "extra_km_fee_sar": 0.5,
+  "exclusions": [
+    "unlisted_driver",
+    "driving_outside_ksa",
+    "off_road_use"
+  ],
+  "clauses": [
+    {
+      "ref": "البند ٢.٣",
+      "text": "[مثال] يُطلب التمديد قبل موعد الإرجاع بـ 24 ساعة على الأقل، ويُحسب بالسعر اليومي."
+    },
+    {
+      "ref": "البند ٢.٥",
+      "text": "[مثال] التأخير في الإرجاع يُحسب 30 ريال عن كل ساعة، وبحد أقصى سعر يوم كامل."
+    },
+    {
+      "ref": "البند ٤.٢",
+      "text": "[مثال] في التأمين الشامل يتحمّل المستأجر عن كل ضرر جديد الأقل بين تكلفة الإصلاح ونسبة التحمّل (2,000 ريال)."
+    },
+    {
+      "ref": "البند ٦.١",
+      "text": "[مثال] تُسلَّم السيارة بخزان ممتلئ، وكل ثُمن ناقص يُحسب 20 ريال."
+    }
+  ]
+}

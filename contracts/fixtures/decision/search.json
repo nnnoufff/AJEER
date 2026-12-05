@@ -1,0 +1,65 @@
+{
+  "offers": [
+    {
+      "car": {
+        "car_id": "CAR-0203",
+        "company_id": "CO-03",
+        "make": "Nissan",
+        "model": "Sunny",
+        "year": 2023,
+        "plate": "QSM 8812",
+        "category": "sedan",
+        "seats": 5,
+        "daily_rate_sar": 120,
+        "status": "available"
+      },
+      "company_name": "[مثال] مكتب السحاب لتأجير السيارات",
+      "days": 3,
+      "total_sar": 360,
+      "insurance_type": "third_party",
+      "deductible_sar": null,
+      "within_budget": true
+    },
+    {
+      "car": {
+        "car_id": "CAR-0102",
+        "company_id": "CO-02",
+        "make": "Hyundai",
+        "model": "Elantra",
+        "year": 2024,
+        "plate": "JED 4410",
+        "category": "sedan",
+        "seats": 5,
+        "daily_rate_sar": 160,
+        "status": "available"
+      },
+      "company_name": "[مثال] مكتب الواحة للتأجير",
+      "days": 3,
+      "total_sar": 480,
+      "insurance_type": "comprehensive",
+      "deductible_sar": 1500,
+      "within_budget": true
+    },
+    {
+      "car": {
+        "car_id": "CAR-0007",
+        "company_id": "CO-01",
+        "make": "Toyota",
+        "model": "Camry",
+        "year": 2025,
+        "plate": "ABC 1234",
+        "category": "sedan",
+        "seats": 5,
+        "daily_rate_sar": 180,
+        "status": "available"
+      },
+      "company_name": "[مثال] مكتب الريم لتأجير السيارات",
+      "days": 3,
+      "total_sar": 540,
+      "insurance_type": "comprehensive",
+      "deductible_sar": 2000,
+      "within_budget": true
+    }
+  ],
+  "alternatives": false
+}
