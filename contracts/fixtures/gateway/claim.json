@@ -1,0 +1,33 @@
+{
+  "claim_id": "C-2026-0091",
+  "rental_id": "R-2026-0412",
+  "status": "awaiting_taqdeer",
+  "traffic_accident": false,
+  "najm_report_id": null,
+  "renter_fault_percent": null,
+  "fault": "renter",
+  "taqdeer_amount_sar": null,
+  "damages": [
+    {
+      "damage": {"damage_id": "d-001", "view": "rear_left", "part": "rear_door_left", "type": "dent", "severity": "medium", "bbox": [412, 230, 588, 365], "confidence": 0.87, "is_new": true, "photo_before": "/data/photos/R-2026-0412/pickup/rear_left.jpg", "photo_after": "/data/photos/R-2026-0412/return/rear_left.jpg"},
+      "status": "new",
+      "photo_status": "verified",
+      "decision": {"damage_id": "d-001", "payer": "renter", "rule_id": "R2_comprehensive_renter_fault", "renter_share_min_sar": 1800, "renter_share_max_sar": 2000, "insurer_share_min_sar": 0, "insurer_share_max_sar": 600, "clause": {"ref": "البند ٤.٢", "text": "[مثال] في التأمين الشامل يتحمّل المستأجر نسبة تحمّل قدرها 2,000 ريال عن كل حادث يكون متسبباً فيه."}, "needs_staff_review": false}
+    },
+    {
+      "damage": {"damage_id": "d-002", "view": "front_right", "part": "front_door_right", "type": "scratch", "severity": "minor", "bbox": [120, 310, 205, 342], "confidence": 0.91, "is_new": false, "photo_before": "/data/photos/R-2026-0412/pickup/front_right.jpg", "photo_after": "/data/photos/R-2026-0412/return/front_right.jpg"},
+      "status": "pre_existing",
+      "photo_status": "verified",
+      "decision": null
+    },
+    {
+      "damage": {"damage_id": "d-003", "view": "rear", "part": "rear_bumper", "type": "scratch", "severity": "minor", "bbox": [300, 400, 360, 425], "confidence": 0.52, "is_new": true, "photo_before": "/data/photos/R-2026-0412/pickup/rear.jpg", "photo_after": "/data/photos/R-2026-0412/return/rear.jpg"},
+      "status": "needs_confirmation",
+      "photo_status": "verified",
+      "decision": null
+    }
+  ],
+  "renter_total_min_sar": 1800,
+  "renter_total_max_sar": 2000,
+  "approved_by": null
+}

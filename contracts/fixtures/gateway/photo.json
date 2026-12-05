@@ -9,5 +9,6 @@
   "lat": 24.7136,
   "lng": 46.6753,
   "device_id": "DEV-01",
-  "locked": true
+  "locked": true,
+  "status": "verified"
 }

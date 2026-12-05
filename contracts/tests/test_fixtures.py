@@ -18,6 +18,8 @@ CASES = [
     ("gateway/rental.json", gateway.Rental),
     ("gateway/photo.json", gateway.PhotoRecord),
     ("gateway/chat.json", gateway.ChatResponse),
+    ("gateway/cars.json", gateway.CarsResponse),
+    ("gateway/claim.json", gateway.Claim),
 ]
 
 

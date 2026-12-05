@@ -1,9 +1,9 @@
 {
-  "answer": "[SAMPLE] Light scratch on the rear bumper. Estimated repair 400-700 SAR. With comprehensive insurance you pay the lower of the repair cost and the 2,000 SAR deductible.",
+  "answer": "[مثال] خدش في الباب الخلفي الأيسر. تكلفة الإصلاح التقديرية من 1,800 إلى 2,600 ريال. تأمينك شامل، فتدفع الأقل بين تكلفة الإصلاح ونسبة التحمّل (2,000 ريال)، وهذا فقط إذا كنت المتسبب. هذا تقدير للمعلومية ولا يفتح مطالبة.",
   "clauses": [
-    {"ref": "Policy §4.2", "text": "[SAMPLE] Under comprehensive insurance the renter pays a deductible of 2,000 SAR per at-fault incident."}
+    {"ref": "البند ٤.٢", "text": "[مثال] في التأمين الشامل يتحمّل المستأجر نسبة تحمّل قدرها 2,000 ريال عن كل حادث يكون متسبباً فيه."}
   ],
-  "tools_used": ["inspect_damage", "estimate_cost", "decide_liability"],
+  "tools_used": ["inspect_damage", "estimate_cost", "search_policy"],
   "is_estimate": true,
   "needs_staff": false
 }

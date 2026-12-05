@@ -1,0 +1,8 @@
+{
+  "cars": [
+    {"car_id": "CAR-0007", "branch_id": "BR-OLAYA", "make": "Toyota", "model": "Camry", "year": 2025, "plate": "ABC 1234", "category": "sedan", "seats": 5, "daily_rate_sar": 180, "status": "available"},
+    {"car_id": "CAR-0011", "branch_id": "BR-MALQA", "make": "Toyota", "model": "Land Cruiser", "year": 2023, "plate": "KSA 5521", "category": "suv", "seats": 8, "daily_rate_sar": 520, "status": "available"},
+    {"car_id": "CAR-0015", "branch_id": "BR-NARJIS", "make": "Hyundai", "model": "Palisade", "year": 2024, "plate": "RYD 7730", "category": "family", "seats": 7, "daily_rate_sar": 340, "status": "available"}
+  ],
+  "alternatives": false
+}
