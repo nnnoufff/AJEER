@@ -1,13 +1,15 @@
 """Liability rules engine — Member 3. Deterministic: no LLM decides who pays.
 
-Rules (confirm each against real policies before implementing):
-  R1  damage not new (is_new=False)            -> office, not charged
-  R2  comprehensive + renter at fault          -> renter pays deductible (capped at repair cost)
-  R3  third_party only + renter at fault       -> renter pays per office policy
-  R4  other party at fault (Najm report)       -> other_party_insurer
-  R5  normal wear                              -> office, not charged
-  R6  exclusion (unlisted driver, breach, ...) -> renter pays full cost
-  R7  fault unknown / low confidence           -> needs_staff_review=True
+AJEER never estimates a repair cost. The office enters it (repair_cost_sar) from its workshop invoice;
+the rules decide who pays and cap the renter's share by the contract.
+Rules, in order (confirm each against real policies before implementing):
+  R1  damage not new (is_new=False)                    -> office, not charged
+  R2  normal wear                                      -> office, not charged
+  R3  contract breach / exclusion (unlisted driver...) -> renter pays the full repair cost
+  R4  comprehensive                                    -> renter pays min(repair cost, deductible), insurer the rest
+  R5  third party only                                 -> renter pays the full repair cost
+No repair cost yet -> renter_cap_sar is set (deductible, or None = full cost) and renter_amount_sar stays None.
+Every response cites the clause it used.
 """
 
 from ajeer_contracts.decision import DecideRequest, DecideResponse

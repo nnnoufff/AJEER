@@ -1,6 +1,6 @@
-// Member 4 — REFERENCE design for the catalog page (owner: Hassan, src/settlement/ or a new catalog page).
-// Copy the layout; replace the sample data with the booking service. Alternatives rule: same category,
-// then lowest price, then nearest branch (S02).
+// Member 4 — REFERENCE design for the search page (owner: Hassan, src/search/CarSearch.jsx).
+// Copy the layout; replace the sample data with searchCars(). Alternatives when nothing fits the category or
+// budget: same category over budget first, then other categories within budget, cheapest first.
 import { useState } from 'react'
 import { PageHead, useReveal } from '../../ui/index.js'
 import { CARS, FILTERS, img } from './data.js'
@@ -15,7 +15,7 @@ function Card({ c }) {
       <div className="aj-car-body">
         <div>
           <h3 className="aj-h4">{c.name} <span className="aj-muted">{c.year}</span></h3>
-          <p className="aj-muted aj-small">{c.branch} • {c.km} • {c.seats} مقاعد</p>
+          <p className="aj-muted aj-small">{c.office} • {c.ins} • {c.seats} مقاعد</p>
         </div>
         <p className="aj-price">{c.price}<small> ريال/يوم</small></p>
       </div>
@@ -31,7 +31,7 @@ export default function Cars() {
 
   return (
     <>
-      <PageHead eyebrow="الرياض • 12 – 15 ديسمبر" title="السيارات المتوفرة" lead="من فروعنا في الرياض. السعر يشمل التأمين الشامل." />
+      <PageHead eyebrow="الرياض • 12 – 15 ديسمبر" title="السيارات المتوفرة" lead="من 3 مكاتب في الرياض. قارن السعر ونوع التأمين قبل لا تحجز." />
       <div className="aj-wrap">
         <div className="aj-tabs" role="tablist" aria-label="الفئة">
           {FILTERS.map((x) => (

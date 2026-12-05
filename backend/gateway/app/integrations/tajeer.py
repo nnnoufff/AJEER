@@ -1,7 +1,8 @@
-"""Tajeer (TGA electronic rental contracts) — MOCKED adapter.
+"""Tajeer (TGA unified rental contracts) — MOCKED adapter.
 
-The contract is created in Tajeer when a rental is booked (rental -> contracted)
-and closed in Tajeer at the end (then AJEER sets the rental to closed).
+The contract is created when the office accepts a booking (rental -> contracted)
+and closed at the end, after the return report is closed (rental -> closed).
+Real access needs a commercial registration with car rental activity and a TGA licence (roadmap).
 """
 
 from pydantic import BaseModel

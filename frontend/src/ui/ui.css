@@ -92,3 +92,7 @@ model-viewer.aj-stage-canvas::part(default-progress-bar) { display: none; }
 @keyframes aj-pulse { from { transform: scale(0.6); opacity: 0.45; } to { transform: scale(1.8); opacity: 0; } }
 .aj-tag.warn { background: var(--accent-soft); color: var(--accent); }
 .bp-dmg-dot.warn { fill: var(--accent); }
+
+/* Placeholder pages (until the owner builds them) */
+.aj-todo { list-style: none; margin: 0 0 64px; padding: 0; display: grid; gap: 10px; max-width: 720px; }
+.aj-todo li { padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--soft); }

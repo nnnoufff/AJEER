@@ -1,19 +1,19 @@
 """HTTP clients for the other AJEER services. This file IS the integration point.
-External systems (Najm, Taqdeer, Tajeer) are in app/integrations/, not here.
+External systems (Tajeer, payment provider) are in app/integrations/, not here.
 
 Each function calls one endpoint and returns the contract model.
 Until a service is ready, run it with MOCK=true and these calls get its fixtures.
 """
 
+from ajeer_contracts.common import View
 from ajeer_contracts.decision import (
+    CarSearchRequest,
+    CarSearchResponse,
     DecideRequest,
     DecideResponse,
-    EstimateRequest,
-    EstimateResponse,
     FeeRequest,
     FeeResponse,
 )
-from ajeer_contracts.common import View
 from ajeer_contracts.policy import PolicyTerms, SearchRequest, SearchResponse
 from ajeer_contracts.vision import CompareRequest, CompareResponse, InspectResponse
 
@@ -29,8 +29,7 @@ def vision_compare(req: CompareRequest) -> CompareResponse:
     raise NotImplementedError
 
 
-# Policy (Member 2)
-# The policy is per company (company_id).
+# Policy (Member 2) — one policy per office (company_id)
 def policy_terms(company_id: str) -> PolicyTerms:
     """GET {POLICY_URL}/terms/{company_id}"""
     raise NotImplementedError
@@ -47,11 +46,11 @@ def decision_decide(req: DecideRequest) -> DecideResponse:
     raise NotImplementedError
 
 
-def decision_estimate(req: EstimateRequest) -> EstimateResponse:
-    """POST {DECISION_URL}/estimate"""
+def decision_fees(req: FeeRequest) -> FeeResponse:
+    """POST {DECISION_URL}/fees"""
     raise NotImplementedError
 
 
-def decision_fees(req: FeeRequest) -> FeeResponse:
-    """POST {DECISION_URL}/fees"""
+def decision_search(req: CarSearchRequest) -> CarSearchResponse:
+    """POST {DECISION_URL}/search"""
     raise NotImplementedError

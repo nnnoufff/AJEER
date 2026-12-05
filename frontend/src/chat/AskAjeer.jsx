@@ -1,8 +1,10 @@
 // Member 4 — Ask AJEER. Two modes, both through chat() in src/api/gateway.js (MSW fixture in mock mode):
-//   /ask             before booking: company_id only -> answers from the company policy (S14).
+//   /ask             marketplace: no company -> search across offices by budget and dates, general questions.
+//                    The answer can carry offers and a booking draft; the agent never books (BookingCard.jsx, TODO).
 //   /chat/:rentalId  during a rental: company_id + rental_id -> answers from the contract. The renter can send a
-//                    scratch photo: uploaded with stage "incident", answered with a preliminary range and the clause.
-//                    Informational only: it never opens a claim (a formal in-rental incident report is out of scope).
+//                    scratch photo: uploaded with stage "incident", answered with the contract cap and the clause.
+//                    Informational only: it never opens a report. AJEER never estimates repair costs.
+// TODO(Member 4): voice input and spoken answers with useVoice.js.
 // The quick-question chips use local sample answers so the demo stays readable; free text always calls the API.
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -16,21 +18,21 @@ const VIEWS = [
   ['rear', 'الخلف'], ['rear_left', 'الخلف يسار'], ['left', 'اليسار'], ['front_left', 'الأمام يسار'],
 ]
 
-// Sample answers. Numbers follow the sample policy: daily rate 180 SAR, deductible 2,000 SAR.
-const POLICY_QA = [
-  { q: 'كم نسبة التحمّل؟', a: 'التأمين شامل، ونسبة التحمّل 2,000 ريال لكل حادث تكون أنت المتسبب فيه.', clause: 'البند ٤.٢' },
-  { q: 'وش المطلوب عشان أستلم السيارة؟', a: 'هوية أو إقامة سارية، ورخصة قيادة سارية، وبطاقة باسمك للتأمين المسترد.', clause: 'البند ٢.١' },
-  { q: 'أقدر ألغي الحجز؟', a: 'تقدر تلغي مجاناً قبل 24 ساعة من وقت الاستلام. بعدها يُخصم يوم واحد.', clause: 'البند ٧.٣' },
+// Sample answers. Offices and numbers follow the fixtures (CO-01: daily rate 180 SAR, deductible 2,000 SAR).
+const MARKET_QA = [
+  { q: 'أبي سيارة عائلية بحدود 300 باليوم', a: 'لقيت لك كيا كارنفال 2024 بـ 290 ريال باليوم من مكتب الواحة، تأمين شامل ونسبة التحمّل 1,500 ريال. تبي أجهّز لك الحجز؟', clause: 'بحث في 3 مكاتب' },
+  { q: 'وش الفرق بين التأمين الشامل وضد الغير؟', a: 'في الشامل تدفع عن أي ضرر جديد بحد أقصى نسبة التحمّل. في ضد الغير تدفع كامل تكلفة إصلاح السيارة. نوع التأمين مكتوب على كل سيارة قبل الحجز.', clause: 'حسب وثيقة كل مكتب' },
+  { q: 'متى يتأكد حجزي؟', a: 'تدفع، وبعدها يوصل طلبك للمكتب. إذا قبله يتصدر عقد تأجير ويتأكد الحجز، وإذا رفضه يرجع لك المبلغ كامل.', clause: 'خطوات الحجز' },
 ]
 const RENTAL_QA = [
-  { q: 'أبي أمدد يومين، كم بيكلفني؟', a: 'تقريباً 360 ريال (180 ريال لليوم). لازم تبلّغ قبل 24 ساعة من موعد التسليم.', clause: 'البند ٦.١', estimate: true },
-  { q: 'صار لي حادث، وش أسوي؟', a: 'تأكد إن الكل بخير، وبلّغ نجم، وصوّر السيارة من كل الجهات. لا توقّع على أي شي قبل تقرير نجم.', clause: 'البند ٥.٢' },
-  { q: 'كم نسبة التحمّل؟', a: 'نسبة التحمّل في عقدك 2,000 ريال، وتدفعها فقط إذا كنت المتسبب.', clause: 'البند ٤.٢' },
+  { q: 'أبي أمدد يومين، كم بيكلفني؟', a: '360 ريال (180 ريال لليوم). لازم تطلب التمديد قبل موعد الإرجاع بـ 24 ساعة، والمكتب يوافق حسب التوفر.', clause: 'البند ٢.٣' },
+  { q: 'لو رجعت السيارة متأخر؟', a: 'يُحسب 30 ريال عن كل ساعة تأخير، من موعد الإرجاع لين يستلمها المكتب.', clause: 'البند ٢.٥' },
+  { q: 'كم نسبة التحمّل؟', a: 'تأمينك شامل. عن أي ضرر جديد تدفع الأقل بين تكلفة الإصلاح ونسبة التحمّل، يعني بحد أقصى 2,000 ريال.', clause: 'البند ٤.٢' },
 ]
 
 export default function AskAjeer() {
   const { rentalId } = useParams()
-  const qa = rentalId ? RENTAL_QA : POLICY_QA
+  const qa = rentalId ? RENTAL_QA : MARKET_QA
   const [msgs, setMsgs] = useState([])
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
@@ -52,8 +54,8 @@ export default function AskAjeer() {
 
   const callApi = async (message, photoUrl = null) => {
     try {
-      const r = await chat({ companyId: COMPANY_ID, rentalId: rentalId ?? null, message, photoUrl })
-      reply({ text: r.answer, clauses: r.clauses.map((c) => c.ref), estimate: r.is_estimate, staff: r.needs_staff })
+      const r = await chat({ companyId: rentalId ? COMPANY_ID : null, rentalId: rentalId ?? null, message, photoUrl })
+      reply({ text: r.answer, clauses: r.clauses.map((c) => c.ref), staff: r.needs_staff })
     } catch {
       reply({ text: 'صار خطأ في الاتصال. جرّب مرة ثانية.', error: true })
     }
@@ -67,7 +69,7 @@ export default function AskAjeer() {
     setBusy(true)
     const hit = qa.find((x) => x.q === q)
     if (hit) {
-      timer.current = setTimeout(() => reply({ text: hit.a, clauses: [hit.clause], estimate: hit.estimate }), 900)
+      timer.current = setTimeout(() => reply({ text: hit.a, clauses: [hit.clause] }), 900)
       return
     }
     callApi(q)
@@ -95,12 +97,12 @@ export default function AskAjeer() {
   return (
     <section className="aj-wrap aj-ask">
       <div className="aj-ask-head">
-        <p className="aj-eyebrow" data-reveal>{rentalId ? `عقد ${rentalId}` : 'سياسة الشركة'}</p>
+        <p className="aj-eyebrow" data-reveal>{rentalId ? `عقد ${rentalId}` : 'كل المكاتب'}</p>
         <h1 className="aj-h1" data-reveal>اسأل أجير</h1>
         <p className="aj-lead" data-reveal>
           {rentalId
-            ? 'الجواب من عقدك ووثيقة التأمين، مع رقم البند. إذا ما لقينا جواب، نحوّلك لموظف الفرع.'
-            : 'اسأل عن التأمين والتحمّل والإلغاء قبل لا تحجز. الجواب من سياسة الشركة مع رقم البند.'}
+            ? 'الجواب من عقدك ووثيقة التأمين، مع رقم البند. إذا ما لقينا جواب، نحوّلك لموظف المكتب.'
+            : 'قل ميزانيتك وتواريخك، ونلقى لك سيارة من كل المكاتب. واسأل عن التأمين والحجز قبل لا تحجز.'}
         </p>
       </div>
 
@@ -110,8 +112,7 @@ export default function AskAjeer() {
             {m.photo && <img src={m.photo} alt="" className="aj-msg-photo" />}
             <p>{m.text}</p>
             {m.clauses?.map((c) => <span key={c} className="aj-clause">{c}</span>)}
-            {m.estimate && <span className="aj-clause">تقدير مبدئي</span>}
-            {m.staff && <span className="aj-clause">محوّل لموظف الفرع</span>}
+            {m.staff && <span className="aj-clause">محوّل لموظف المكتب</span>}
           </div>
         ))}
         {busy && <div className="aj-msg"><span className="aj-dots" aria-label="يكتب"><i /><i /><i /></span></div>}
@@ -135,12 +136,12 @@ export default function AskAjeer() {
           <button type="button" className="aj-btn aj-btn-ghost" onClick={() => file.current?.click()} disabled={busy}>أرسل صورة خدش</button>
           <input ref={file} type="file" accept="image/*" capture="environment" hidden
             onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
-          <p className="aj-muted aj-small">للمعلومية فقط: نعطيك تقدير مبدئي مع البند، وما تنفتح مطالبة.</p>
+          <p className="aj-muted aj-small">للمعلومية فقط: نعطيك أقصى ما تتحمّله حسب عقدك مع البند، وما ينفتح أي تقرير.</p>
         </div>
       )}
 
       <form className="aj-composer" onSubmit={(e) => { e.preventDefault(); ask(text) }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={rentalId ? 'اكتب سؤالك عن العقد…' : 'اكتب سؤالك عن السياسة…'} aria-label="سؤالك" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={rentalId ? 'اكتب سؤالك عن العقد…' : 'مثلاً: أبي سيارة بـ 200 باليوم من بكرة…'} aria-label="سؤالك" />
         <button type="submit" className="aj-send" aria-label="إرسال" disabled={!text.trim() || busy}>{Icon.arrow}</button>
       </form>
     </section>

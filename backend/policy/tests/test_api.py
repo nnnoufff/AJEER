@@ -14,10 +14,11 @@ def test_upload():
     UploadPolicyResponse.model_validate(r.json())
 
 
-def test_terms():
-    r = client.get("/terms/CO-01")
-    assert r.status_code == 200
-    PolicyTerms.model_validate(r.json())
+def test_terms_per_office():
+    for company_id in ("CO-01", "CO-02", "CO-03"):
+        r = client.get(f"/terms/{company_id}")
+        assert r.status_code == 200
+        assert PolicyTerms.model_validate(r.json()).company_id == company_id
 
 
 def test_search():

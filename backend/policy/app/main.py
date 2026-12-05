@@ -32,7 +32,11 @@ async def upload_policy(company_id: str = Form(...), file: UploadFile = File(...
 @app.get("/terms/{company_id}", response_model=PolicyTerms)
 def get_terms(company_id: str):
     if settings.mock:
-        return load_fixture("policy/terms.json")
+        # One sample policy per office: contracts/fixtures/policy/terms/<company_id>.json (CO-01 when unknown).
+        try:
+            return load_fixture(f"policy/terms/{company_id}.json")
+        except FileNotFoundError:
+            return load_fixture("policy/terms/CO-01.json")
     return extract.load_terms(company_id)
 
 

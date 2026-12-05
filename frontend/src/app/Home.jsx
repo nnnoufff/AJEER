@@ -1,4 +1,4 @@
-// Member 4 — home page: hero with the 3D car and search, one row per part of the journey, renter/staff split, CTA.
+// Member 4 — home page: hero with the 3D car and search, one row per part of the journey, renter/office split, CTA.
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CarOutline, Icon, useReveal } from '../ui/index.js'
@@ -36,7 +36,7 @@ function useTyping(list, speed = 55, hold = 1800) {
 function Search() {
   const go = useNavigate()
   return (
-    <form className="aj-search" data-reveal onSubmit={(e) => { e.preventDefault(); go(ROUTES.cars) }}>
+    <form className="aj-search" data-reveal onSubmit={(e) => { e.preventDefault(); go(ROUTES.refCars) }}>
       <label><span>المدينة</span>
         <select defaultValue="riyadh"><option value="riyadh">الرياض</option><option value="jeddah">جدة</option><option value="dammam">الدمام</option></select>
       </label>
@@ -73,7 +73,7 @@ export default function Home() {
             <br />
             <span className="aj-typed">{typed}<i className="aj-caret" aria-hidden="true" /></span>
           </h1>
-          <p className="aj-lead" data-reveal>احجز من فروعنا في مدينتك. الفحص موثّق، والمخالصة واضحة، وكل رقم معه البند حقه.</p>
+          <p className="aj-lead" data-reveal>قارن سيارات أكثر من مكتب تأجير في مدينتك. الفحص بالكاميرا، وتقرير الإرجاع واضح، وكل رقم معه البند حقه.</p>
         </div>
         <div className="aj-stage" data-reveal>
           <Suspense fallback={null}>
@@ -88,13 +88,13 @@ export default function Home() {
       </section>
 
       <div className="aj-rows">
-        <Row title="سيارات من فروعنا" text="قارن السعر والتوفر بين فروعنا في مدينتك. وإذا السيارة اللي تبيها محجوزة، نعرض لك البدائل: نفس الفئة، ثم الأرخص، ثم الأقرب." to={ROUTES.cars} cta="تصفح السيارات">
+        <Row title="سيارات من أكثر من مكتب" text="قارن السعر ونوع التأمين ونسبة التحمّل بين المكاتب. قل ميزانيتك، وإذا ما فيه شي فيها نعرض لك أقرب البدائل." to={ROUTES.refCars} cta="تصفح السيارات">
           <div className="aj-stack">
             {[CARS[5], CARS[3], CARS[0]].map((c, n) => <img key={c.id} src={img(c.photo, 700)} alt="" style={{ '--n': n }} />)}
           </div>
         </Row>
 
-        <Row flip title="فحص ما يقبل الجدال" text="ثمان صور عند الاستلام وثمان عند التسليم. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم." to={ROUTES.inspection} cta="شوف الفحص">
+        <Row flip title="فحص ما يقبل الجدال" text="صوّر وامشِ: ثمان صور عند الاستلام وثمان عند الإرجاع بنفس الزوايا. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم، والمكتب يراجع." to={ROUTES.refInspection} cta="شوف الفحص">
           <div className="aj-glow">
             <svg viewBox="0 0 800 540" className="aj-mini-bp" aria-hidden="true">
               <CarOutline />
@@ -105,22 +105,22 @@ export default function Home() {
           </div>
         </Row>
 
-        <Row title="مخالصة تفهمها" text="نسبة الخطأ من نجم، والمبلغ من تقدير، والباقي من وثيقة التأمين وعقدك. تفتح كل بند وتشوف من وين جا الرقم قبل لا توافق." to={ROUTES.settlement} cta="شوف المخالصة">
+        <Row title="تقرير إرجاع تفهمه" text="كل مبلغ معه سببه: الضرر من صور الفحص، وتكلفة الإصلاح من فاتورة المكتب، والحد الأقصى من عقدك. ما نخمّن أسعار." to={ROUTES.refReport} cta="شوف التقرير">
           <div className="aj-glow">
             <div className="aj-mini-card">
-              <p className="aj-muted">تقدير مبدئي</p>
-              <p className="aj-mini-amount">350 – 600 <small>ريال</small></p>
-              <div className="aj-mini-line"><span>نسبة التحمّل</span><span>2,000 ريال</span></div>
+              <p className="aj-muted">أقصى ما تتحمّله</p>
+              <p className="aj-mini-amount">2,000 <small>ريال</small></p>
+              <div className="aj-mini-line"><span>نوع التأمين</span><span>شامل</span></div>
               <div className="aj-mini-line"><span>الضرر الجديد</span><span>خدش متوسط</span></div>
             </div>
           </div>
         </Row>
 
-        <Row flip title="اسأل قبل وبعد الحجز" text="كم نسبة التحمّل؟ صار لك حادث؟ تبي تمدد؟ اسأل بكلامك، والجواب يجيك من سياسة الشركة أو عقدك مع رقم البند." to={ROUTES.ask} cta="اسأل أجير">
+        <Row flip title="اسأل بصوتك أو بالكتابة" text="قل: أبي سيارة عائلية بـ 300 باليوم من بكرة. أجير يدوّر لك في كل المكاتب، ويجاوب عن التأمين والتمديد من عقدك مع رقم البند." to={ROUTES.ask} cta="اسأل أجير">
           <div className="aj-glow">
             <div className="aj-mini-chat">
-              <p className="me">أبي أمدد يومين، كم بيكلفني؟</p>
-              <p className="bot">تقريباً 360 ريال. لازم تبلّغ قبل 24 ساعة.<span>البند ٦.١</span></p>
+              <p className="me">أبي سيارة بحدود 200 باليوم من 12 لين 15</p>
+              <p className="bot">لقيت لك 3. أرخصها 120 ريال باليوم من مكتب السحاب.<span>بحث في 3 مكاتب</span></p>
             </div>
           </div>
         </Row>
@@ -130,12 +130,12 @@ export default function Home() {
         <div data-reveal>
           <p className="aj-eyebrow">للمستأجر</p>
           <h2 className="aj-h2">احجز، استلم، وسلّم<br />بدون مفاجآت</h2>
-          <Link to={ROUTES.cars} className="aj-link">ابدأ الحجز {Icon.arrow}</Link>
+          <Link to={ROUTES.refCars} className="aj-link">ابدأ الحجز {Icon.arrow}</Link>
         </div>
         <div data-reveal>
-          <p className="aj-eyebrow">لموظفي الفروع</p>
-          <h2 className="aj-h2">فحص موثّق، ونزاعات<br />أقل مع العملاء</h2>
-          <Link to={ROUTES.inspection} className="aj-link">كيف يشتغل الفحص {Icon.arrow}</Link>
+          <p className="aj-eyebrow">لمكاتب التأجير</p>
+          <h2 className="aj-h2">فحص بالكاميرا، ونزاعات<br />أقل مع العملاء</h2>
+          <Link to={ROUTES.refInspection} className="aj-link">كيف يشتغل الفحص {Icon.arrow}</Link>
         </div>
       </section>
 
@@ -143,7 +143,7 @@ export default function Home() {
         <div className="aj-cta" data-reveal>
           <h2 className="aj-h2">رحلتك الجاية تبدأ من هنا</h2>
           <div className="aj-cta-btns">
-            <Link to={ROUTES.cars} className="aj-btn aj-btn-light">احجز سيارة</Link>
+            <Link to={ROUTES.refCars} className="aj-btn aj-btn-light">احجز سيارة</Link>
             <Link to={ROUTES.ask} className="aj-btn aj-btn-outline-light">اسأل أجير</Link>
           </div>
         </div>
