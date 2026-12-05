@@ -14,11 +14,19 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response | Called by |
 |---|---|---|---|
-| `POST /decide` | `DecideRequest` | `DecideResponse` | Gateway agent (`decide_liability`), settlement page |
-| `POST /estimate` | `EstimateRequest` | `EstimateResponse` | Gateway agent (`estimate_cost`), settlement page |
-| `POST /fees` | `FeeRequest` | `FeeResponse` | Gateway agent (`calc_fees`), settlement page |
+| `POST /decide` | `DecideRequest` | `DecideResponse` | Gateway: claim builder + agent (`decide_liability`) |
+| `POST /estimate` | `EstimateRequest` | `EstimateResponse` | Gateway: claim builder + agent (`estimate_cost`) |
+| `POST /fees` | `FeeRequest` | `FeeResponse` | Gateway agent (`calc_fees`) |
 
-Models: `contracts/ajeer_contracts/decision.py`. Inputs come from `Damage` (vision) and `PolicyTerms` (policy). `fault` and `najm_report_id` are entered by staff on the settlement page (or `unknown` → staff review).
+Models: `contracts/ajeer_contracts/decision.py`. Inputs come from `Damage` (vision) and `PolicyTerms` (policy).
+
+**Where `fault` comes from now:** the gateway's Najm adapter (mocked) gives the renter's fault %, mapped in `backend/gateway/app/lifecycle.py`: 0% → `other_party`, 100% → `renter`, anything else or no report → `unknown` (R7, staff review). No traffic accident → Najm is skipped.
+
+**What the gateway sends you:** only damages that can be charged (`new` or staff-`confirmed`, on a `verified` photo). `needs_confirmation`, `rejected` and tampered photos never reach `/decide`.
+
+**Renter 0% at fault:** R4 → `payer=other_party_insurer`, renter shares = 0. The Taqdeer amount goes to the other party's insurer.
+
+**Settlement page:** reads the claim from the gateway (`getClaim`, `approveClaim`, `acceptClaim`, `disputeClaim` in `src/api/gateway.js`), not from your service directly.
 
 ## Functions to implement
 | File | Function | Returns |
@@ -48,4 +56,7 @@ No LLM in this service: every amount is computed in code.
 - [ ] Fee calculator + tests
 - [ ] Repair-cost dataset from collected quotes; regression model + evaluation (MAE)
 - [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
-- [ ] React: settlement page with dispute button (`Settlement.jsx`)
+- [ ] Decide partial fault (25 / 50 / 75% from Najm): today it maps to `unknown` → staff review. If you want a split, propose a `Fault` change in a contracts PR
+- [ ] Test R4: renter 0% at fault → renter shares 0
+- [ ] React: settlement page (`Settlement.jsx`) from `getClaim(rentalId)`. Show the claim status: بانتظار نجم / بانتظار تقدير / بانتظار مراجعة الموظف / اعتمدها الموظف / معترض عليها / مقفلة. Staff: `approveClaim`. Renter: accept / dispute only when status is `staff_approved`. Every amount opens its clause
+- Design reference: `/reference/settlement` (`frontend/src/app/reference/Settlement.jsx`)

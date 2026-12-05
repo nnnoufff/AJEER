@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from ajeer_contracts.common import View
-from ajeer_contracts.gateway import PhotoRecord, PhotoStage
+from ajeer_contracts.gateway import PhotoRecord, PhotoStage, PhotoStatus
 
 
 def lock_photo(
@@ -20,8 +20,9 @@ def lock_photo(
     raise NotImplementedError
 
 
-def verify_photo(photo_id: str) -> bool:
-    """Recompute the hash and compare it with the stored one."""
+def verify_photo(photo_id: str) -> PhotoStatus:
+    """Recompute the hash and compare it with the stored one.
+    Mismatch -> PhotoStatus.tampered: write an audit log entry; the photo is excluded from charging."""
     raise NotImplementedError
 
 

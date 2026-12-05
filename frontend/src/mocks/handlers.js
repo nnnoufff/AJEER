@@ -14,8 +14,11 @@ import login from '@fixtures/gateway/login.json'
 import rental from '@fixtures/gateway/rental.json'
 import photo from '@fixtures/gateway/photo.json'
 import chat from '@fixtures/gateway/chat.json'
+import cars from '@fixtures/gateway/cars.json'
+import claim from '@fixtures/gateway/claim.json'
 
 const ok = (body) => () => HttpResponse.json(body)
+const withStatus = (body, status) => ok({ ...body, status })
 
 export const handlers = [
   http.post(`${config.vision}/inspect`, ok(inspect)),
@@ -27,7 +30,17 @@ export const handlers = [
   http.post(`${config.decision}/estimate`, ok(estimate)),
   http.post(`${config.decision}/fees`, ok(fees)),
   http.post(`${config.gateway}/auth/login`, ok(login)),
+  http.get(`${config.gateway}/cars`, ok(cars)),
+  http.post(`${config.gateway}/rentals`, ok(withStatus(rental, 'contracted'))),
   http.get(`${config.gateway}/rentals/:rentalId`, ok(rental)),
+  http.post(`${config.gateway}/rentals/:rentalId/pickup/acknowledge`, ok(withStatus(rental, 'active'))),
+  http.post(`${config.gateway}/rentals/:rentalId/return`, ok(claim)),
+  http.post(`${config.gateway}/rentals/:rentalId/close`, ok(withStatus(rental, 'closed'))),
+  http.get(`${config.gateway}/rentals/:rentalId/claim`, ok(claim)),
+  http.post(`${config.gateway}/claims/:claimId/damages/:damageId/review`, ok(claim)),
+  http.post(`${config.gateway}/claims/:claimId/approve`, ok(withStatus(claim, 'staff_approved'))),
+  http.post(`${config.gateway}/claims/:claimId/accept`, ok(withStatus(claim, 'closed'))),
+  http.post(`${config.gateway}/claims/:claimId/dispute`, ok(withStatus(claim, 'disputed'))),
   http.post(`${config.gateway}/rentals/:rentalId/photos`, ok(photo)),
   http.post(`${config.gateway}/chat`, ok(chat)),
 ]

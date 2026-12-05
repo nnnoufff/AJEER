@@ -1,27 +1,27 @@
 // Member 4 — REFERENCE design for the settlement page (owner: Hassan, src/settlement/).
-// Amounts stay marked as preliminary until Taqdeer returns the final amount (S06).
+// Shows a claim in status staff_approved: Taqdeer amount in, staff approved, renter accepts or disputes.
+// Real page: getClaim / acceptClaim / disputeClaim in src/api/gateway.js.
 import { useState } from 'react'
 import { Icon, PageHead, useCountUp, useInView, useReveal } from '../../ui/index.js'
-import { SETTLE_ITEMS, STEPS } from './data.js'
+import { RENTER_AMOUNT, SETTLE_ITEMS, STEPS } from './data.js'
 import './reference.css'
 
 export default function Settlement() {
   const [ref, seen] = useInView(0.2)
-  const min = useCountUp(350, seen)
-  const max = useCountUp(600, seen, 1300)
+  const amount = useCountUp(RENTER_AMOUNT, seen)
   const [open, setOpen] = useState(2)
   const [decision, setDecision] = useState(null)
   useReveal()
 
   return (
     <>
-      <PageHead eyebrow="عقد R-2026-0412" title="المخالصة" lead="مبدئية حتى يوصل تقرير تقدير. افتح أي بند عشان تشوف من وين جا الرقم." />
+      <PageHead eyebrow="عقد R-2026-0412" title="المخالصة" lead="اعتمدها موظف الفرع. افتح أي بند عشان تشوف من وين جا الرقم، ثم وافق أو اعترض." />
 
       <div className="aj-wrap aj-settle" ref={ref}>
         <div data-reveal>
-          <p className="aj-muted">المبلغ المتوقع عليك</p>
-          <p className="aj-amount" aria-label="من 350 إلى 600 ريال">
-            {min} – {max} <small>ريال</small>
+          <p className="aj-muted">المبلغ عليك</p>
+          <p className="aj-amount" aria-label={`${RENTER_AMOUNT} ريال`}>
+            {amount} <small>ريال</small>
           </p>
           <ol className={`aj-steps ${seen ? 'run' : ''}`}>
             {STEPS.map((s, n) => (
@@ -50,7 +50,7 @@ export default function Settlement() {
 
           {decision ? (
             <div className="aj-note" role="status">
-              <p>{decision === 'ok' ? 'تم تسجيل موافقتك. بنرسل لك المبلغ النهائي أول ما يوصل التقرير.' : 'تم فتح اعتراض. موظف المكتب بيراجع الصور ويرد عليك.'}</p>
+              <p>{decision === 'ok' ? 'تم تسجيل موافقتك وقفلنا المطالبة. بعدها يتقفل العقد في تأجير.' : 'تم تسجيل اعتراضك. موظف الفرع بيراجع الصور ويتواصل معك.'}</p>
               <button type="button" className="aj-link" onClick={() => setDecision(null)}>تراجع</button>
             </div>
           ) : (

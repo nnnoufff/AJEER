@@ -11,7 +11,7 @@
 | Member 1 | `backend/vision/`, `frontend/src/inspection/`, `frontend/src/api/vision.js` |
 | Member 2 | `backend/policy/`, `frontend/src/policy/`, `frontend/src/api/policy.js` |
 | Member 3 | `backend/decision/`, `frontend/src/settlement/`, `frontend/src/api/decision.js` |
-| Member 4 | `backend/gateway/`, `frontend/src/app/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, `frontend/` config files, `docker-compose.yml`, `.github/` |
+| Member 4 | `backend/gateway/`, `frontend/src/app/`, `frontend/src/ui/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, `frontend/` config files, `docker-compose.yml`, `.github/` |
 
 Do not edit files outside your list.
 

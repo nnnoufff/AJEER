@@ -15,9 +15,13 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 | Endpoint | Request | Response | Called by |
 |---|---|---|---|
 | `POST /inspect` | multipart: `rental_id`, `view`, `photo` | `InspectResponse` | Gateway agent (`inspect_damage`), pickup page |
-| `POST /compare` | `CompareRequest` | `CompareResponse` | Return page, gateway |
+| `POST /compare` | `CompareRequest` | `CompareResponse` | Gateway only (`POST /rentals/{id}/return` builds the claim from it) |
 
 Models: `contracts/ajeer_contracts/vision.py`. Photos are saved by the gateway under `/data/photos/<rental_id>/<stage>/<view>.jpg`; `/compare` receives those paths and reads the files directly.
+
+How your output is used: the gateway turns each `Damage` into a `DamageStatus` (`backend/gateway/app/lifecycle.py`):
+`is_new=False` → `pre_existing` · `is_new=True` and `confidence >= 0.75` → `new` · lower confidence or `is_new=None` → `needs_confirmation` (never charged until staff confirm).
+The 0.75 threshold is a placeholder: set it with Member 4 from your precision/recall results.
 
 ## Functions to implement
 | File | Function | Returns |
@@ -40,6 +44,8 @@ Models: `contracts/ajeer_contracts/vision.py`. Photos are saved by the gateway u
 - [ ] Train and evaluate segmentation (mAP)
 - [ ] Change detection + new-damage precision / recall
 - [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
-- [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`)
-- [ ] React: before/after comparison with overlay (`ReturnCompare.jsx`)
+- [ ] Agree the confidence threshold for `needs_confirmation` with Member 4 (`CONFIDENCE_THRESHOLD` in `backend/gateway/app/lifecycle.py`)
+- [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`): `uploadPhoto` (stage `pickup`) + `inspect` per view → pickup report (pre-existing damages) → renter taps "أقر بتقرير الاستلام" → `acknowledgePickup()` (rental `contracted` → `active`)
+- [ ] React: return comparison (`ReturnCompare.jsx`): `uploadPhoto` (stage `return`) for 8 views → `completeReturn()` returns the `Claim` → before/after with overlay; tag each damage `جديد` / `سابق` / `يحتاج تأكيد`; staff confirm or reject `needs_confirmation` with `reviewDamage()`; show "صورة معدّلة" when `photo_status` is `tampered` (excluded from charging)
+- Design reference: `/reference/inspection` (`frontend/src/app/reference/Inspection.jsx`)
 - [ ] Nice to have: VLM plain-language damage explanation

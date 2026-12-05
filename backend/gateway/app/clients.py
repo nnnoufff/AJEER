@@ -1,4 +1,5 @@
-"""HTTP clients for the other services. This file IS the integration point.
+"""HTTP clients for the other AJEER services. This file IS the integration point.
+External systems (Najm, Taqdeer, Tajeer) are in app/integrations/, not here.
 
 Each function calls one endpoint and returns the contract model.
 Until a service is ready, run it with MOCK=true and these calls get its fixtures.
@@ -29,12 +30,14 @@ def vision_compare(req: CompareRequest) -> CompareResponse:
 
 
 # Policy (Member 2)
-def policy_terms(office_id: str) -> PolicyTerms:
-    """GET {POLICY_URL}/terms/{office_id}"""
+# The policy is per company. The policy service still names the key `office_id`:
+# pass company_id as that value until Member 2 renames it.
+def policy_terms(company_id: str) -> PolicyTerms:
+    """GET {POLICY_URL}/terms/{company_id}"""
     raise NotImplementedError
 
 
-def policy_search(req: SearchRequest) -> SearchResponse:
+def policy_search(req: SearchRequest) -> SearchResponse:  # req.office_id = company_id
     """POST {POLICY_URL}/search"""
     raise NotImplementedError
 

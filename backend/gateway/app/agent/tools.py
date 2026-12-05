@@ -3,20 +3,20 @@
 TOOL_SPECS = [
     {
         "name": "inspect_damage",
-        "description": "Detect damage in a photo the renter sent. Returns part, type, severity, confidence.",
+        "description": "Detect damage in a photo the renter sent. Returns part, type, severity, confidence. Informational: never opens a claim.",
         "input": {"rental_id": "str", "view": "View", "photo_url": "str"},
         "calls": "clients.vision_inspect",
     },
     {
         "name": "search_policy",
-        "description": "Answer a question from the office policy with cited clauses.",
-        "input": {"office_id": "str", "question": "str"},
+        "description": "Answer a question from the company policy with cited clauses.",
+        "input": {"company_id": "str", "question": "str"},
         "calls": "clients.policy_search",
     },
     {
         "name": "decide_liability",
         "description": "Decide who pays for a damage given the insurance type and fault.",
-        "input": {"rental_id": "str", "damage_id": "str", "fault": "Fault"},
+        "input": {"rental_id": "str", "damage_id": "str", "fault": "Fault"},  # agent: fault=unknown unless a Najm report exists
         "calls": "clients.decision_decide",
     },
     {
@@ -38,7 +38,7 @@ def inspect_damage(rental_id: str, view: str, photo_url: str) -> dict:
     raise NotImplementedError
 
 
-def search_policy(office_id: str, question: str) -> dict:
+def search_policy(company_id: str, question: str) -> dict:
     raise NotImplementedError
 
 

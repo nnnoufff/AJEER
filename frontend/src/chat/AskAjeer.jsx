@@ -1,13 +1,20 @@
-// Member 4 — Ask AJEER. Two modes:
-//   /ask             before booking: answers from the company policy (S14). Sample answers only for now,
-//                    because ChatRequest needs a rental_id (no policy-only endpoint in the contracts yet).
-//   /chat/:rentalId  during a rental: quick questions use sample answers; free text goes to chat() in
-//                    src/api/gateway.js (MSW fixture in mock mode) and shows clauses, "estimate" and staff hand-off.
+// Member 4 — Ask AJEER. Two modes, both through chat() in src/api/gateway.js (MSW fixture in mock mode):
+//   /ask             before booking: company_id only -> answers from the company policy (S14).
+//   /chat/:rentalId  during a rental: company_id + rental_id -> answers from the contract. The renter can send a
+//                    scratch photo: uploaded with stage "incident", answered with a preliminary range and the clause.
+//                    Informational only: it never opens a claim (a formal in-rental incident report is out of scope).
+// The quick-question chips use local sample answers so the demo stays readable; free text always calls the API.
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { chat } from '../api/gateway.js'
+import { chat, uploadPhoto } from '../api/gateway.js'
+import { COMPANY_ID } from '../app/routes.js'
 import { Icon, useReveal } from '../ui/index.js'
 import './chat.css'
+
+const VIEWS = [
+  ['front', 'الأمام'], ['front_right', 'الأمام يمين'], ['right', 'اليمين'], ['rear_right', 'الخلف يمين'],
+  ['rear', 'الخلف'], ['rear_left', 'الخلف يسار'], ['left', 'اليسار'], ['front_left', 'الأمام يسار'],
+]
 
 // Sample answers. Numbers follow the sample policy: daily rate 180 SAR, deductible 2,000 SAR.
 const POLICY_QA = [
@@ -27,7 +34,9 @@ export default function AskAjeer() {
   const [msgs, setMsgs] = useState([])
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
+  const [view, setView] = useState('rear')
   const timer = useRef()
+  const file = useRef(null)
   const end = useRef(null)
   useReveal()
 
@@ -41,25 +50,42 @@ export default function AskAjeer() {
     setMsgs((list) => [...list, m])
   }
 
-  const ask = async (q) => {
+  const callApi = async (message, photoUrl = null) => {
+    try {
+      const r = await chat({ companyId: COMPANY_ID, rentalId: rentalId ?? null, message, photoUrl })
+      reply({ text: r.answer, clauses: r.clauses.map((c) => c.ref), estimate: r.is_estimate, staff: r.needs_staff })
+    } catch {
+      reply({ text: 'صار خطأ في الاتصال. جرّب مرة ثانية.', error: true })
+    }
+  }
+
+  const ask = (q) => {
     q = q.trim()
     if (!q || busy) return
     setMsgs((list) => [...list, { me: true, text: q }])
     setText('')
     setBusy(true)
-
     const hit = qa.find((x) => x.q === q)
-    if (hit || !rentalId) {
-      timer.current = setTimeout(() => reply(hit
-        ? { text: hit.a, clauses: [hit.clause], estimate: hit.estimate }
-        : { text: 'ما لقيت جواب واضح في سياسة الشركة على هالسؤال. حوّلته لموظف الفرع وبيرد عليك.', staff: true }), 900)
+    if (hit) {
+      timer.current = setTimeout(() => reply({ text: hit.a, clauses: [hit.clause], estimate: hit.estimate }), 900)
       return
     }
+    callApi(q)
+  }
+
+  // Scratch photo during the rental: lock it (stage "incident"), then ask about it.
+  const sendPhoto = async (f) => {
+    if (!f || busy) return
+    const side = VIEWS.find(([v]) => v === view)[1]
+    setMsgs((list) => [...list, { me: true, text: `صورة خدش — ${side}`, photo: URL.createObjectURL(f) }])
+    setBusy(true)
     try {
-      const r = await chat(rentalId, q)
-      reply({ text: r.answer, clauses: r.clauses.map((c) => c.ref), estimate: r.is_estimate, staff: r.needs_staff })
+      const rec = await uploadPhoto(rentalId, {
+        stage: 'incident', view, takenAt: new Date().toISOString(), lat: 0, lng: 0, deviceId: 'web', file: f,
+      }) // TODO(Member 4): real lat/lng from navigator.geolocation and a stable device id
+      await callApi(`وش وضع هالخدش في ${side}؟`, rec.url)
     } catch {
-      reply({ text: 'صار خطأ في الاتصال. جرّب مرة ثانية.', error: true })
+      reply({ text: 'ما قدرنا نرفع الصورة. جرّب مرة ثانية.', error: true })
     }
   }
 
@@ -81,6 +107,7 @@ export default function AskAjeer() {
       <div className="aj-chat" aria-live="polite">
         {msgs.map((m, n) => (
           <div key={n} className={`aj-msg ${m.me ? 'me' : ''}`}>
+            {m.photo && <img src={m.photo} alt="" className="aj-msg-photo" />}
             <p>{m.text}</p>
             {m.clauses?.map((c) => <span key={c} className="aj-clause">{c}</span>)}
             {m.estimate && <span className="aj-clause">تقدير مبدئي</span>}
@@ -94,6 +121,21 @@ export default function AskAjeer() {
       {left.length > 0 && (
         <div className="aj-sugg" data-reveal>
           {left.map((x) => <button key={x.q} type="button" onClick={() => ask(x.q)}>{x.q}</button>)}
+        </div>
+      )}
+
+      {rentalId && (
+        <div className="aj-photo-row">
+          <label>
+            <span className="aj-muted aj-small">جهة الخدش</span>
+            <select value={view} onChange={(e) => setView(e.target.value)}>
+              {VIEWS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+          </label>
+          <button type="button" className="aj-btn aj-btn-ghost" onClick={() => file.current?.click()} disabled={busy}>أرسل صورة خدش</button>
+          <input ref={file} type="file" accept="image/*" capture="environment" hidden
+            onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          <p className="aj-muted aj-small">للمعلومية فقط: نعطيك تقدير مبدئي مع البند، وما تنفتح مطالبة.</p>
         </div>
       )}
 

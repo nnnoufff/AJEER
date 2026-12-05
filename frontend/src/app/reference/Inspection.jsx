@@ -5,6 +5,7 @@ import { BLUEPRINT_VIEWS as VIEWS, CarOutline, Icon, PageHead, useReveal } from 
 import { DAMAGES, img } from './data.js'
 import './reference.css'
 
+const TAG = { new: ['جديد', 'bad'], pre_existing: ['سابق', ''], needs_confirmation: ['يحتاج تأكيد', 'warn'] }
 const SHOT = { pickup: 'photo-1650530579355-7ad9d4766043', return: 'photo-1654688554491-69d21d38fb91' }
 
 export default function Inspection() {
@@ -45,8 +46,8 @@ export default function Inspection() {
             ))}
             {damages.map((d) => (
               <g key={d.id} className={`bp-dmg ${sel === d.id ? 'on' : ''}`} onClick={() => pick(d)}>
-                {d.isNew && <circle cx={d.x} cy={d.y} r="22" className="bp-pulse" />}
-                <circle cx={d.x} cy={d.y} r="10" className={`bp-dmg-dot ${d.isNew ? 'new' : ''}`} />
+                {d.status === 'new' && <circle cx={d.x} cy={d.y} r="22" className="bp-pulse" />}
+                <circle cx={d.x} cy={d.y} r="10" className={`bp-dmg-dot ${d.status === 'new' ? 'new' : d.status === 'needs_confirmation' ? 'warn' : ''}`} />
               </g>
             ))}
           </svg>
@@ -65,7 +66,7 @@ export default function Inspection() {
           <dl className="aj-meta">
             <div><dt>الوقت</dt><dd>{stage === 'pickup' ? '12 ديسمبر • 10:42 ص' : '15 ديسمبر • 6:18 م'}</dd></div>
             <div><dt>الموقع</dt><dd dir="ltr">24.7136, 46.6753</dd></div>
-            <div><dt>البصمة</dt><dd dir="ltr">sha256 9f2c…a41e</dd></div>
+            <div><dt>البصمة</dt><dd><span dir="ltr">sha256 9f2c…a41e</span> • سليمة</dd></div>
             <div><dt>الصور</dt><dd>8 من 8</dd></div>
           </dl>
 
@@ -74,7 +75,7 @@ export default function Inspection() {
             {(inView.length ? inView : damages).map((d) => (
               <li key={d.id}>
                 <button type="button" className={sel === d.id ? 'on' : ''} onClick={() => pick(d)}>
-                  <span className={`aj-tag ${d.isNew ? 'bad' : ''}`}>{d.isNew ? 'جديد' : 'سابق'}</span>
+                  <span className={`aj-tag ${TAG[d.status][1]}`}>{TAG[d.status][0]}</span>
                   <span>{d.type} — {d.part}</span>
                   <span className="aj-muted aj-small">{d.severity} • ثقة {d.conf}٪</span>
                 </button>

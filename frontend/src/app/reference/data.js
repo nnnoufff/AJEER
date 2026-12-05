@@ -18,22 +18,28 @@ export const FILTERS = [
   { id: 'sedan', label: 'سيدان' },
 ]
 
+// status follows contracts DamageStatus: new | pre_existing | needs_confirmation (never charged until staff confirm).
 export const DAMAGES = [
-  { id: 'd1', view: 'left', part: 'الباب الخلفي الأيسر', type: 'خدش', severity: 'متوسط', conf: 91, isNew: true, x: 498, y: 360 },
-  { id: 'd2', view: 'front_right', part: 'الصدام الأمامي — يمين', type: 'صدمة', severity: 'بسيط', conf: 88, isNew: false, x: 118, y: 196 },
-  { id: 'd3', view: 'rear', part: 'الصدام الخلفي', type: 'خدش', severity: 'بسيط', conf: 84, isNew: false, x: 712, y: 262 },
+  { id: 'd1', view: 'left', part: 'الباب الخلفي الأيسر', type: 'خدش', severity: 'متوسط', conf: 91, isNew: true, status: 'new', x: 498, y: 360 },
+  { id: 'd2', view: 'front_right', part: 'الصدام الأمامي — يمين', type: 'صدمة', severity: 'بسيط', conf: 88, isNew: false, status: 'pre_existing', x: 118, y: 196 },
+  { id: 'd3', view: 'rear', part: 'الصدام الخلفي', type: 'خدش', severity: 'بسيط', conf: 84, isNew: false, status: 'pre_existing', x: 712, y: 262 },
+  { id: 'd4', view: 'rear', part: 'الصدام الخلفي — يسار', type: 'خدش', severity: 'بسيط', conf: 58, isNew: true, status: 'needs_confirmation', x: 700, y: 318 },
 ]
 
 export const SETTLE_ITEMS = [
   { label: 'نوع التأمين', value: 'شامل', clause: 'البند ٣.١ — السيارة مؤمنة تأميناً شاملاً طوال مدة العقد وأي تمديد له.' },
   { label: 'نسبة التحمّل', value: '2,000 ريال', clause: 'البند ٤.٢ — يتحمل المستأجر قيمة التحمّل المحددة في وثيقة التأمين إذا كان متسبباً.' },
   { label: 'الضرر الجديد', value: 'خدش متوسط — الباب الخلفي الأيسر', clause: 'تقرير المقارنة: ظهر في صور التسليم ولم يظهر في صور الاستلام (ثقة 91٪).' },
-  { label: 'تقدير مبدئي', value: '350 – 600 ريال', clause: 'جدول الأسعار: خدش متوسط × باب × فئة دفع رباعي. المبلغ النهائي من تقدير.' },
+  { label: 'مبلغ تقدير', value: '450 ريال', clause: 'تقرير تقدير للضرر الجديد. أقل من نسبة التحمّل، فتدفع مبلغ الإصلاح فقط (البند ٤.٢).' },
+  { label: 'خدش منخفض الثقة', value: 'مرفوض — غير محسوب', clause: 'الصدام الخلفي — ثقة 58٪. راجعه موظف الفرع ورفضه، فما ينحسب عليك.' },
 ]
-// No traffic accident here (S06), so Najm is skipped and the claim waits for Taqdeer.
+// Claim status staff_approved (contracts ClaimStatus). No traffic accident (S06), so Najm is skipped.
+// The renter can accept (-> closed) or dispute (-> disputed) only after staff approval.
+export const RENTER_AMOUNT = 450
 export const STEPS = [
   { label: 'الفحص', state: 'done' },
   { label: 'نجم', state: 'skip', note: 'لا يوجد حادث مروري' },
-  { label: 'تقدير', state: 'now', note: 'بانتظار المبلغ' },
-  { label: 'المخالصة', state: 'next' },
+  { label: 'تقدير', state: 'done', note: '450 ريال' },
+  { label: 'اعتماد الموظف', state: 'done' },
+  { label: 'موافقتك', state: 'now' },
 ]

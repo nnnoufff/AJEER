@@ -90,3 +90,5 @@ model-viewer.aj-stage-canvas::part(default-progress-bar) { display: none; }
 .bp-dmg-dot.new { fill: var(--bad); }
 .bp-pulse { fill: var(--bad); opacity: 0.25; transform-box: fill-box; transform-origin: center; animation: aj-pulse 1.8s ease-out infinite; }
 @keyframes aj-pulse { from { transform: scale(0.6); opacity: 0.45; } to { transform: scale(1.8); opacity: 0; } }
+.aj-tag.warn { background: var(--accent-soft); color: var(--accent); }
+.bp-dmg-dot.warn { fill: var(--accent); }

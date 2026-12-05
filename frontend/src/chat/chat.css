@@ -25,3 +25,10 @@
   .aj-ask { padding-top: 56px; padding-bottom: 72px; }
   .aj-msg { max-width: 92%; }
 }
+
+/* Scratch photo (during a rental) */
+.aj-msg-photo { display: block; width: 180px; max-width: 100%; border-radius: var(--radius-sm); margin-bottom: 8px; }
+.aj-photo-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+.aj-photo-row label { display: grid; gap: 4px; }
+.aj-photo-row select { min-height: var(--tap); border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; background: #fff; font: inherit; color: var(--ink); }
+.aj-photo-row p { flex-basis: 100%; margin: 0; }

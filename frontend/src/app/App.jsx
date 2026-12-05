@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { Footer, Nav } from '../ui/index.js'
-import { DEMO_RENTAL, ROUTES } from './routes.js'
+import { COMPANY_ID, DEMO_RENTAL, ROUTES } from './routes.js'
 
 import Home from './Home.jsx'
 import Login from './Login.jsx'
@@ -41,7 +41,7 @@ const FOOTER = [
     { to: `/return/${DEMO_RENTAL}`, label: 'التسليم' },
     { to: `/settlement/${DEMO_RENTAL}`, label: 'المخالصة' },
     { to: '/policy/upload', label: 'رفع الوثيقة' },
-    { to: '/policy/OFF-07', label: 'الوثيقة' },
+    { to: `/policy/${COMPANY_ID}`, label: 'الوثيقة' },
   ] },
 ]
 
