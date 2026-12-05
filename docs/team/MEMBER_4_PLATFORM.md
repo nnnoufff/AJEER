@@ -62,5 +62,4 @@ Agent rules: every answer cites a clause or sets `needs_staff=True`; low confide
 - [x] React: "Ask AJEER" chat (`AskAjeer.jsx`): `/ask` (company policy) and `/chat/:rentalId` (contract + scratch photo)
 - [ ] Claim builder (`claims.py`): compare → statuses → Najm → Taqdeer → decide → `awaiting_staff_review`
 - [ ] Agree the `needs_confirmation` threshold with Member 1
-- [ ] Remove the `office_id` note in `clients.py` after Member 2's rename
 - [ ] Nice to have: operations dashboard

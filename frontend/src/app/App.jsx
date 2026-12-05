@@ -69,7 +69,7 @@ export default function App() {
           <Route path="/return/:rentalId" element={<ReturnCompare />} />
           <Route path="/settlement/:rentalId" element={<Settlement />} />
           <Route path="/policy/upload" element={<PolicyUpload />} />
-          <Route path="/policy/:officeId" element={<PolicyView />} />
+          <Route path="/policy/:companyId" element={<PolicyView />} />
         </Routes>
       </main>
       <Footer note="استئجار سيارات من فروع الشركة، بفحص موثّق ومخالصة واضحة." columns={FOOTER} legal={LEGAL} />

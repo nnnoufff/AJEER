@@ -14,13 +14,13 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 ## API (routes already wired in `app/main.py`)
 | Endpoint | Request | Response | Called by |
 |---|---|---|---|
-| `POST /policies` | multipart: `office_id`, `file` | `UploadPolicyResponse` | Policy upload page |
-| `GET /terms/{office_id}` | — | `PolicyTerms` | Gateway, decision inputs, policy page |
+| `POST /policies` | multipart: `company_id`, `file` | `UploadPolicyResponse` | Policy upload page |
+| `GET /terms/{company_id}` | — | `PolicyTerms` | Gateway, decision inputs, policy page |
 | `POST /search` | `SearchRequest` | `SearchResponse` | Gateway agent (`search_policy`) |
 
 Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extraction schema — Member 3's rules read it.
 
-**One company, many branches.** The policy belongs to the company. Your API still names the key `office_id`; the gateway passes the `company_id` (e.g. `CO-01`) as that value. Rename `office_id` → `company_id` in a contracts PR (see Tasks).
+**One company, many branches.** The policy belongs to the company: every endpoint and function uses `company_id` (e.g. `CO-01`).
 
 **Not yours any more:** Tajeer. All external integrations (Najm, Taqdeer, Tajeer) live in the gateway (Member 4).
 
@@ -28,12 +28,12 @@ Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extrac
 | File | Function | Returns |
 |---|---|---|
 | `app/core/ocr.py` | `extract_text(file_bytes, filename)` | full text |
-| `app/core/extract.py` | `extract_terms(office_id, text)` | `PolicyTerms` |
-| | `save_terms(terms)` / `load_terms(office_id)` | — / `PolicyTerms` |
+| `app/core/extract.py` | `extract_terms(company_id, text)` | `PolicyTerms` |
+| | `save_terms(terms)` / `load_terms(company_id)` | — / `PolicyTerms` |
 | `app/core/rag.py` | `chunk_policy(text)` | `list[Clause]` |
-| | `index_policy(office_id, text)` | `policy_id` |
-| | `retrieve(office_id, question, top_k)` | `list[Clause]` |
-| | `answer(office_id, question, top_k)` | `SearchResponse` with cited clauses |
+| | `index_policy(company_id, text)` | `policy_id` |
+| | `retrieve(company_id, question, top_k)` | `list[Clause]` |
+| | `answer(company_id, question, top_k)` | `SearchResponse` with cited clauses |
 
 ## Research before building
 - [ ] **Collect real policies**: rental agreements / terms from 3–5 Saudi rental offices (websites, apps, branch copies)
@@ -45,7 +45,6 @@ Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extrac
 - [ ] Choose OCR (Arabic quality), embedding model (Arabic + English), vector store — compare at least two each
 
 ## Tasks
-- [ ] Contracts PR (all four approve): rename `office_id` → `company_id` in `contracts/ajeer_contracts/policy.py`, its fixtures, your service, `frontend/src/api/policy.js`, and tell Member 4 to drop the note in `backend/gateway/app/clients.py`
 - [ ] Pre-booking questions: Ask AJEER calls `/search` with the company id and no rental. Your 50-question set must include pre-booking questions (deductible, cancellation, documents needed)
 - [ ] **Document archive per rental**: keep the documents of each rental (contract from Tajeer — mocked, pickup report, return report, settlement). Propose the endpoint in a contracts PR (e.g. `GET /rentals/{rental_id}/documents`) and agree with Member 4 who uploads each document
 - [ ] OCR + extraction for all collected policies

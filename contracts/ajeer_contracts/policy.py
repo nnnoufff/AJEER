@@ -6,9 +6,9 @@ from .common import Clause, InsuranceType
 
 
 class PolicyTerms(BaseModel):
-    """Fixed extraction schema. Every office policy is mapped to this shape."""
+    """Fixed extraction schema. Every company policy is mapped to this shape."""
 
-    office_id: str
+    company_id: str
     insurance_type: InsuranceType
     deductible_sar: float | None = None  # comprehensive only
     daily_rate_sar: float | None = None
@@ -21,19 +21,19 @@ class PolicyTerms(BaseModel):
     clauses: list[Clause] = []
 
 
-# POST /policies  (multipart: office_id, file)
+# POST /policies  (multipart: company_id, file)
 class UploadPolicyResponse(BaseModel):
     policy_id: str
-    office_id: str
+    company_id: str
     terms: PolicyTerms
 
 
-# GET /terms/{office_id} -> PolicyTerms
+# GET /terms/{company_id} -> PolicyTerms
 
 
 # POST /search
 class SearchRequest(BaseModel):
-    office_id: str
+    company_id: str
     question: str
     top_k: int = 3
 

@@ -1,8 +1,8 @@
 {
   "policy_id": "P-0001",
-  "office_id": "OFF-07",
+  "company_id": "CO-01",
   "terms": {
-    "office_id": "OFF-07",
+    "company_id": "CO-01",
     "insurance_type": "comprehensive",
     "deductible_sar": 2000,
     "daily_rate_sar": 180,

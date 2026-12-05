@@ -24,7 +24,7 @@ export const handlers = [
   http.post(`${config.vision}/inspect`, ok(inspect)),
   http.post(`${config.vision}/compare`, ok(compare)),
   http.post(`${config.policy}/policies`, ok(upload)),
-  http.get(`${config.policy}/terms/:officeId`, ok(terms)),
+  http.get(`${config.policy}/terms/:companyId`, ok(terms)),
   http.post(`${config.policy}/search`, ok(search)),
   http.post(`${config.decision}/decide`, ok(decide)),
   http.post(`${config.decision}/estimate`, ok(estimate)),

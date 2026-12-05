@@ -19,25 +19,25 @@ def health():
 
 
 @app.post("/policies", response_model=UploadPolicyResponse)
-async def upload_policy(office_id: str = Form(...), file: UploadFile = File(...)):
+async def upload_policy(company_id: str = Form(...), file: UploadFile = File(...)):
     if settings.mock:
         return load_fixture("policy/upload.json")
     text = ocr.extract_text(await file.read(), file.filename)
-    terms = extract.extract_terms(office_id, text)
-    policy_id = rag.index_policy(office_id, text)
+    terms = extract.extract_terms(company_id, text)
+    policy_id = rag.index_policy(company_id, text)
     extract.save_terms(terms)
-    return UploadPolicyResponse(policy_id=policy_id, office_id=office_id, terms=terms)
+    return UploadPolicyResponse(policy_id=policy_id, company_id=company_id, terms=terms)
 
 
-@app.get("/terms/{office_id}", response_model=PolicyTerms)
-def get_terms(office_id: str):
+@app.get("/terms/{company_id}", response_model=PolicyTerms)
+def get_terms(company_id: str):
     if settings.mock:
         return load_fixture("policy/terms.json")
-    return extract.load_terms(office_id)
+    return extract.load_terms(company_id)
 
 
 @app.post("/search", response_model=SearchResponse)
 def search(req: SearchRequest):
     if settings.mock:
         return load_fixture("policy/search.json")
-    return rag.answer(req.office_id, req.question, req.top_k)
+    return rag.answer(req.company_id, req.question, req.top_k)

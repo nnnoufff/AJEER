@@ -1,1 +1,1 @@
-{"id": "Q001", "office_id": "OFF-07", "question": "Can I extend my rental by two days?", "expected_answer": "TODO", "expected_clause": "TODO"}
+{"id": "Q001", "company_id": "CO-01", "question": "Can I extend my rental by two days?", "expected_answer": "TODO", "expected_clause": "TODO"}

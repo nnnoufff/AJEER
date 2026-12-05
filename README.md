@@ -247,10 +247,10 @@ Every service runs with `MOCK=true` and returns its fixture from `contracts/fixt
 |---|---|---|---|
 | Gateway (M4) | 8000 | `POST /auth/login` · `GET /cars` · `POST /rentals` · `GET /rentals/{id}` · `POST /rentals/{id}/pickup/acknowledge` · `POST /rentals/{id}/photos` · `POST /rentals/{id}/return` · `POST /rentals/{id}/close` · `GET /rentals/{id}/claim` · `POST /claims/{id}/damages/{damage_id}/review` · `POST /claims/{id}/approve` · `/accept` · `/dispute` · `POST /chat` | `gateway.py` |
 | Vision (M1) | 8001 | `POST /inspect` · `POST /compare` | `vision.py` |
-| Policy (M2) | 8002 | `POST /policies` · `GET /terms/{office_id}` · `POST /search` | `policy.py` |
+| Policy (M2) | 8002 | `POST /policies` · `GET /terms/{company_id}` · `POST /search` | `policy.py` |
 | Decision (M3) | 8003 | `POST /decide` · `POST /estimate` · `POST /fees` | `decision.py` |
 
-`office_id` in the policy service is the **company** id (e.g. `CO-01`). Member 2 renames it to `company_id` in a contracts PR.
+The policy is per **company** (`company_id`, e.g. `CO-01`); a rental also has `branch_id`.
 
 Each service has `/docs` (Swagger) and `/health`.
 

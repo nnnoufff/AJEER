@@ -30,14 +30,13 @@ def vision_compare(req: CompareRequest) -> CompareResponse:
 
 
 # Policy (Member 2)
-# The policy is per company. The policy service still names the key `office_id`:
-# pass company_id as that value until Member 2 renames it.
+# The policy is per company (company_id).
 def policy_terms(company_id: str) -> PolicyTerms:
     """GET {POLICY_URL}/terms/{company_id}"""
     raise NotImplementedError
 
 
-def policy_search(req: SearchRequest) -> SearchResponse:  # req.office_id = company_id
+def policy_search(req: SearchRequest) -> SearchResponse:
     """POST {POLICY_URL}/search"""
     raise NotImplementedError
 

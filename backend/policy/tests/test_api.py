@@ -9,18 +9,18 @@ client = TestClient(app)
 
 
 def test_upload():
-    r = client.post("/policies", data={"office_id": "OFF-07"}, files={"file": ("p.pdf", b"x", "application/pdf")})
+    r = client.post("/policies", data={"company_id": "CO-01"}, files={"file": ("p.pdf", b"x", "application/pdf")})
     assert r.status_code == 200
     UploadPolicyResponse.model_validate(r.json())
 
 
 def test_terms():
-    r = client.get("/terms/OFF-07")
+    r = client.get("/terms/CO-01")
     assert r.status_code == 200
     PolicyTerms.model_validate(r.json())
 
 
 def test_search():
-    r = client.post("/search", json={"office_id": "OFF-07", "question": "Can I extend?"})
+    r = client.post("/search", json={"company_id": "CO-01", "question": "Can I extend?"})
     assert r.status_code == 200
     SearchResponse.model_validate(r.json())

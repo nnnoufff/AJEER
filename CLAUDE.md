@@ -12,7 +12,6 @@ Read `README.md` (system design, statuses, endpoints) and `docs/team/CONTRIBUTIN
 
 ## Design decisions (from the system design review)
 - **One company, many branches.** The policy is per company (`company_id`, e.g. `CO-01`); a rental has `company_id` and `branch_id`.
-  The policy service still names the key `office_id` until Member 2 renames it: pass the company id.
 - **All external integrations live in the gateway** (`backend/gateway/app/integrations/`): Najm, Taqdeer, Tajeer.
   All are mocked with fixed responses through the interface a real integration would use. Never call a real API.
 - **Statuses** (enums in `contracts/ajeer_contracts/gateway.py`, moves in `backend/gateway/app/lifecycle.py`):
