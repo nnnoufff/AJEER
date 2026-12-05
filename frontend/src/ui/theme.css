@@ -1,0 +1,99 @@
+/* Member 4 — AJEER design tokens and base styles. Every page imports this once (via main.jsx).
+   Look: white, calm, lots of space, one sand accent, IBM Plex Sans Arabic. Full RTL. */
+
+:root {
+  /* colour */
+  --bg: #ffffff;
+  --soft: #f6f7f8;
+  --ink: #121417;
+  --ink-hover: #2b2f35;
+  --muted: #5d636b;
+  --line: #e7e9ec;
+  --accent: #9a5f1f;         /* sand: links, active states, highlights only */
+  --accent-soft: #f6ecdf;
+  --accent-on-ink: #f0c48d;  /* accent on dark backgrounds */
+  --glow1: #f3dcc0;
+  --glow2: #e8eefc;
+  --ok: #1f7a4d;
+  --ok-soft: #e4f3ea;
+  --bad: #c4332b;
+  --bad-soft: #fdecea;
+
+  /* shape and space */
+  --radius: 28px;
+  --radius-md: 22px;
+  --radius-sm: 16px;
+  --wrap: 1200px;
+  --gutter: 32px;
+  --tap: 44px;               /* minimum touch target */
+
+  /* type */
+  --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-head: var(--font);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+:where(a) { color: inherit; text-decoration: none; }
+:where(button, input, select, textarea) { font: inherit; color: inherit; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* layout */
+.aj-wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
+.aj-main { animation: aj-page 0.5s ease both; min-height: 60vh; }
+@keyframes aj-page { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes aj-fade { from { opacity: 0; transform: scale(1.03); } }
+
+/* type */
+.aj-display, .aj-h1, .aj-h2, .aj-h3, .aj-h4 { font-family: var(--font-head); font-weight: 400; margin: 0; line-height: 1.25; }
+.aj-display { font-size: clamp(40px, 6.2vw, 84px); line-height: 1.18; }
+.aj-h1 { font-size: clamp(36px, 4.6vw, 60px); }
+.aj-h2 { font-size: clamp(28px, 3.2vw, 42px); }
+.aj-h3 { font-size: 24px; }
+.aj-h4 { font-size: 18px; font-weight: 500; }
+.aj-lead { font-size: 19px; color: var(--muted); max-width: 620px; margin: 20px 0 0; }
+.aj-eyebrow { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+.aj-muted { color: var(--muted); }
+.aj-small { font-size: 14px; }
+
+/* reveal on scroll (see useReveal) */
+[data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 0.8s ease, transform 0.8s var(--ease); }
+[data-reveal].in { opacity: 1; transform: none; }
+
+/* buttons */
+.aj-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 22px; border-radius: 999px; border: 1px solid transparent; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.2s; white-space: nowrap; }
+.aj-btn:active { transform: scale(0.98); }
+.aj-btn:disabled { opacity: 0.5; cursor: default; }
+.aj-btn-ink { background: var(--ink); color: #fff; }
+.aj-btn-ink:hover { background: var(--ink-hover); }
+.aj-btn-ghost { background: transparent; border-color: var(--line); }
+.aj-btn-ghost:hover { border-color: var(--ink); }
+.aj-btn-light { background: #fff; color: var(--ink); }
+.aj-btn-outline-light { border-color: rgba(255, 255, 255, 0.35); color: #fff; }
+.aj-btn-outline-light:hover { border-color: #fff; }
+.aj-icon-btn { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.aj-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; font-weight: 500; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; min-height: var(--tap); }
+.aj-link svg { transition: transform 0.25s; }
+.aj-link:hover svg { transform: translateX(-4px); }
+
+@media (max-width: 640px) {
+  :root { --gutter: 16px; }
+  .aj-display { font-size: 38px; }
+  .aj-lead { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-reveal] { opacity: 1; transform: none; }
+}
