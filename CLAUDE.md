@@ -11,26 +11,35 @@ Read `README.md` (system design, statuses, endpoints) and `docs/team/CONTRIBUTIN
 - Never push to `main`; never merge a PR yourself.
 
 ## Design decisions (from the system design review)
-- **One company, many branches.** The policy is per company (`company_id`, e.g. `CO-01`); a rental has `company_id` and `branch_id`.
-- **All external integrations live in the gateway** (`backend/gateway/app/integrations/`): Najm, Taqdeer, Tajeer.
-  All are mocked with fixed responses through the interface a real integration would use. Never call a real API.
-- **Statuses** (enums in `contracts/ajeer_contracts/gateway.py`, moves in `backend/gateway/app/lifecycle.py`):
-  - Rental: `contracted` (Tajeer number) → `active` (renter acknowledged pickup report) → `returned` → `closed` (closed in Tajeer)
-  - Claim: `awaiting_najm` → `awaiting_taqdeer` → `awaiting_staff_review` → `staff_approved` → `closed` | `disputed`
+- **Marketplace.** Many rental offices (`company_id`: `CO-01`..`CO-03` in fixtures), each with its own cars and its own policy.
+  No branches. Two account types: `renter` and `office` (an office user has a `company_id`).
+- **Out of scope:** Najm, Taqdeer, traffic accidents, and any repair-cost estimate. AJEER never estimates a repair cost:
+  the office enters it at review (workshop invoice or quote); the decision rules cap the renter's share by the contract.
+- **External integrations live in the gateway** (`backend/gateway/app/integrations/`): Tajeer and the payment provider.
+  Both are mocked with fixed responses through the interface a real integration would use. Never call a real API.
+- **Statuses** (enums in `contracts/ajeer_contracts/gateway.py` and `common.py`, moves in `backend/gateway/app/lifecycle.py`):
+  - Rental: `requested` (paid, waiting for the office) → `contracted` (office accepted, Tajeer) | `rejected` (refund)
+    → `active` (renter acknowledged pickup report) → `returned` (office received the car) → `closed`
+  - Return report: `awaiting_office_review` → `awaiting_renter` → `closed` (paid) | `disputed`; total 0 → `closed` at approval
   - Damage: `new`, `pre_existing`, `needs_confirmation` → `confirmed` | `rejected`. `needs_confirmation` is never charged.
+    A confirmed damage needs `repair_cost_sar`.
   - Photo: `verified` | `tampered` (hash check). Tampered photos are logged and excluded from charging.
-  - Car: `available`, `rented`, `maintenance`. Availability for dates is computed from bookings, never stored.
-- **Fault from Najm:** 0% → `other_party` (renter pays nothing, Taqdeer amount goes to the other party's insurer),
-  100% → `renter`, anything else → `unknown` (staff review). No traffic accident → Najm is skipped.
-- **Ask AJEER:** `ChatRequest` has `company_id` and an optional `rental_id`. No rental → company policy only.
-  A scratch photo during the rental gets a preliminary range and the cited clause, informational only:
-  the agent never opens a claim. A formal in-rental incident report is out of scope.
-- The LLM never computes money or decides liability: tools (decision service) do. Every answer cites a clause or sets `needs_staff`.
+  - Car: `available`, `rented`, `awaiting_review`, `maintenance`. Availability for dates is computed from bookings, never stored.
+  - Payment: `pending`, `paid`, `failed`, `refunded`. No deposit in the MVP.
+- **Liability rules (decision):** pre-existing / normal wear → office · contract breach → renter full cost ·
+  comprehensive → `min(repair cost, deductible)` · third party → renter full cost.
+- **Photos:** pickup and return use the same 8 guided views. A retake prompt for unclear photos is later.
+- **Ask AJEER:** text or voice (speech-to-text in the browser). `ChatRequest.company_id` and `rental_id` are optional:
+  none → marketplace search (budget, dates) across offices. The agent returns offers and a `booking_draft`; it never books
+  (the renter presses confirm). A scratch photo during the rental gets the contract cap and the clause, information only.
+- The LLM never computes money or decides liability: tools (decision service) do. Every policy answer cites a clause or sets `needs_staff`.
 
 ## Facts
 - Violation numbers and SAR fines come from a news report of the regulation amendment, not the official text: present them as unverified.
 - "TGA mandates digital technical-condition documentation" is an unverified assumption for the pitch.
-- All numbers and clauses in fixtures and UI are examples (sample policy: comprehensive, deductible 2,000 SAR, daily rate 180 SAR).
+- All offices, numbers and clauses in fixtures and UI are examples (demo office CO-01: comprehensive, deductible 2,000 SAR, daily rate 180 SAR).
+- Do not put real office names or logos in the UI without the office's written permission.
+- Claim that offices are interested only if they said so; keep their message or letter as evidence.
 
 ## Never
 - Commit data, weights, photos, `.env`, keys, or `frontend/public/models/` (the 3D car is a Toyota/Lexus asset, demo only).

@@ -15,13 +15,17 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 | Endpoint | Request | Response | Called by |
 |---|---|---|---|
 | `POST /inspect` | multipart: `rental_id`, `view`, `photo` | `InspectResponse` | Gateway agent (`inspect_damage`), pickup page |
-| `POST /compare` | `CompareRequest` | `CompareResponse` | Gateway only (`POST /rentals/{id}/return` builds the claim from it) |
+| `POST /compare` | `CompareRequest` | `CompareResponse` | Gateway only (`POST /rentals/{id}/receive` builds the return report from it) |
 
 Models: `contracts/ajeer_contracts/vision.py`. Photos are saved by the gateway under `/data/photos/<rental_id>/<stage>/<view>.jpg`; `/compare` receives those paths and reads the files directly.
 
 How your output is used: the gateway turns each `Damage` into a `DamageStatus` (`backend/gateway/app/lifecycle.py`):
-`is_new=False` → `pre_existing` · `is_new=True` and `confidence >= 0.75` → `new` · lower confidence or `is_new=None` → `needs_confirmation` (never charged until staff confirm).
+`is_new=False` → `pre_existing` · `is_new=True` and `confidence >= 0.75` → `new` · lower confidence or `is_new=None` → `needs_confirmation` (never charged until the office confirms).
 The 0.75 threshold is a placeholder: set it with Member 4 from your precision/recall results.
+
+**Marketplace update:** your code and API do not change. Pickup and return use the **same 8 guided views** (`View`),
+which makes the per-view comparison easier. The office reviews damages in its dashboard (Member 4's
+`app/office/DamageReview.jsx`, which shows your results), so your return page is the renter's capture only.
 
 ## Functions to implement
 | File | Function | Returns |
@@ -35,7 +39,7 @@ The 0.75 threshold is a placeholder: set it with Member 4 from your precision/re
 
 ## Research before building
 - [ ] Datasets: CarDD, Roboflow car-damage sets — check each license allows this use; note class names and how they map to `DamageType`
-- [ ] Visit or ask one rental branch: where cars are inspected, lighting, how staff photograph today
+- [ ] Visit or ask one rental office: where cars are inspected, lighting, how staff photograph today
 - [ ] Which damages offices actually charge for vs ignore (smallest scratch they care about) → sets the detection threshold
 - [ ] Compare YOLOv8-seg vs Mask R-CNN on your data: accuracy, speed on CPU
 
@@ -45,7 +49,8 @@ The 0.75 threshold is a placeholder: set it with Member 4 from your precision/re
 - [ ] Change detection + new-damage precision / recall
 - [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] Agree the confidence threshold for `needs_confirmation` with Member 4 (`CONFIDENCE_THRESHOLD` in `backend/gateway/app/lifecycle.py`)
-- [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`): `uploadPhoto` (stage `pickup`) + `inspect` per view → pickup report (pre-existing damages) → renter taps "أقر بتقرير الاستلام" → `acknowledgePickup()` (rental `contracted` → `active`)
-- [ ] React: return comparison (`ReturnCompare.jsx`): `uploadPhoto` (stage `return`) for 8 views → `completeReturn()` returns the `Claim` → before/after with overlay; tag each damage `جديد` / `سابق` / `يحتاج تأكيد`; staff confirm or reject `needs_confirmation` with `reviewDamage()`; show "صورة معدّلة" when `photo_status` is `tampered` (excluded from charging)
+- [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`): a frame on screen per view, camera only → `uploadPhoto` (stage `pickup`) + `inspect` per view → pickup report (pre-existing damages) → renter taps "أقر بتقرير الاستلام" → `acknowledgePickup()` (rental `contracted` → `active`)
+- [ ] React: return capture (`ReturnCompare.jsx`): the same 8 guided views (stage `return`), then a photo of the odometer and fuel gauge with the readings → `submitReturn()`. The office then presses "استلمت السيارة" and reviews the damages in its dashboard
+- [ ] Later: ask for a retake when a photo is not clear (blur, dark, car not in frame)
 - Design reference: `/reference/inspection` (`frontend/src/app/reference/Inspection.jsx`)
 - [ ] Nice to have: VLM plain-language damage explanation

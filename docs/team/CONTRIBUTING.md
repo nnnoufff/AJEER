@@ -10,12 +10,12 @@
 |---|---|
 | Member 1 | `backend/vision/`, `frontend/src/inspection/`, `frontend/src/api/vision.js` |
 | Member 2 | `backend/policy/`, `frontend/src/policy/`, `frontend/src/api/policy.js` |
-| Member 3 | `backend/decision/`, `frontend/src/settlement/`, `frontend/src/api/decision.js` |
+| Member 3 | `backend/decision/`, `frontend/src/search/`, `frontend/src/settlement/`, `frontend/src/api/decision.js` |
 | Member 4 | `backend/gateway/`, `frontend/src/app/`, `frontend/src/ui/`, `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, `frontend/` config files, `docker-compose.yml`, `.github/` |
 
 Do not edit files outside your list.
 
-**Exception — UI:** any member may edit another member's page files (`.jsx` in `frontend/src/app|chat|inspection|policy|settlement/`) to adjust the UI, in a separate PR, and must tag that page's owner as reviewer. This does not cover `frontend/src/api/` or `frontend/src/mocks/`.
+**Exception — UI:** any member may edit another member's page files (`.jsx` in `frontend/src/app|chat|inspection|policy|search|settlement/`) to adjust the UI, in a separate PR, and must tag that page's owner as reviewer. This does not cover `frontend/src/api/` or `frontend/src/mocks/`.
 
 ## 3. Contracts are shared
 - `contracts/ajeer_contracts/` defines what every service receives and returns. A change here (add, rename or remove a field or endpoint) needs a PR approved by all four members.

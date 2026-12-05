@@ -20,9 +20,12 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extraction schema — Member 3's rules read it.
 
-**One company, many branches.** The policy belongs to the company: every endpoint and function uses `company_id` (e.g. `CO-01`).
+**Marketplace: many offices, each with its own policy.** Every endpoint and function uses `company_id`. Mock mode returns
+one sample policy per office from `contracts/fixtures/policy/terms/<company_id>.json` (`CO-01`, `CO-02`, `CO-03`), so renters
+can compare offices. `PolicyTerms` gained optional fee fields (`fuel_fee_per_eighth_sar`, `km_limit_per_day`, `extra_km_fee_sar`)
+for the return report fees: extract them when the policy has them.
 
-**Not yours any more:** Tajeer. All external integrations (Najm, Taqdeer, Tajeer) live in the gateway (Member 4).
+Najm and Taqdeer are out of scope. Tajeer (mocked) lives in the gateway (Member 4).
 
 ## Functions to implement
 | File | Function | Returns |
@@ -45,11 +48,11 @@ Models: `contracts/ajeer_contracts/policy.py`. `PolicyTerms` is the fixed extrac
 - [ ] Choose OCR (Arabic quality), embedding model (Arabic + English), vector store — compare at least two each
 
 ## Tasks
-- [ ] Pre-booking questions: Ask AJEER calls `/search` with the company id and no rental. Your 50-question set must include pre-booking questions (deductible, cancellation, documents needed)
-- [ ] **Document archive per rental**: keep the documents of each rental (contract from Tajeer — mocked, pickup report, return report, settlement). Propose the endpoint in a contracts PR (e.g. `GET /rentals/{rental_id}/documents`) and agree with Member 4 who uploads each document
+- [ ] Pre-booking questions: before booking, the renter compares offices; Ask AJEER calls `/search` with each office's id. Your 50-question set must include pre-booking questions (deductible, insurance type, cancellation, documents needed)
+- [ ] **Document archive per rental**: keep the documents of each rental (contract from Tajeer — mocked, pickup report, return report, receipt). Propose the endpoint in a contracts PR (e.g. `GET /rentals/{rental_id}/documents`) and agree with Member 4 who uploads each document
 - [ ] OCR + extraction for all collected policies
 - [ ] RAG with citations; refuse / low confidence when no clause supports the answer
 - [ ] Fill `tests/eval_questions.jsonl` with 50 questions; report accuracy and citation accuracy
 - [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
-- [ ] React: policy upload page (`PolicyUpload.jsx`)
-- [ ] React: policy view with extracted terms (`PolicyView.jsx`)
+- [ ] React: policy upload page (`PolicyUpload.jsx`), opened from the office dashboard
+- [ ] React: policy view with extracted terms (`PolicyView.jsx`); the car details page shows a short summary of the same terms
