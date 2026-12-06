@@ -1288,7 +1288,7 @@ This is a readable text representation of the supplied PDF table, prepared for A
 تكرار 2 (Repetition 2): الغرامة: مضاعفة الغرامة بمعامل 3،؛ العقوبة: خلية فارغة
 تكرار 3 (Repetition 3): الغرامة: مضاعفة الغرامة بمعامل 4،؛ العقوبة: خلية فارغة
 التكرار 4 فصاعداً (Repetition 4+): الغرامة: مضاعفة الغرامة بمعامل 5،؛ العقوبة: خلية فارغة
-شروط وملاحظات (Conditions and notes): لا يوجد رقم مادة أو بند مطبوع (no article or section reference is printed)
+شروط وملاحظات (Conditions and notes): يلزم التحقق اليدوي (Requires manual verification): يظهر في ملف PDF الأصلي مبلغ غرامة واحد فقط (50) في الصف المقابل، لذلك لا يمكن التأكد بشكل مستقل من المبالغ المسندة إلى فئات المنشآت الأخرى (75 و150 و400) من المصدر المرئي؛ يلزم التحقق اليدوي من المبالغ | لا يوجد رقم مادة أو بند مطبوع (no article or section reference is printed)
 الوثيقة المصدر (Source document): جدول مخالفات التطبيقات الإلكترونية (unverified; not an official updated regulation)
 الصفحة الأصلية في ملف PDF (Original PDF page): 12
 

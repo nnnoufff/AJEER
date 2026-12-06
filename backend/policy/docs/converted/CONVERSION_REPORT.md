@@ -1,6 +1,6 @@
 # TGA violation tables: conversion to readable text
 
-Prepared by Member 2 (Policy). Status: **committing the converted files was approved by Nouf (Member 4); the 22 flagged entries are still unverified.** The converted files are a readable
+Prepared by Member 2 (Policy). Status: **committing the converted files was approved by Nouf (Member 4); the 23 flagged entries are still unverified.** The converted files are a readable
 representation of the two supplied PDFs for Policy retrieval. They are **not** an official or updated regulation, and
 the fines in them are **unverified** (they come from a table that was not checked against the official regulation text).
 
@@ -14,7 +14,7 @@ the fines in them are **unverified** (they come from a table that was not checke
 | Converted file | `tga_violations_private_car.md` | `tga_violations_apps.md` |
 | **Violations converted** | **94** (numbered 1-94, no gaps) | **76** (numbered 1-76, no gaps) |
 | Grave / not grave (as printed) | 37 / 57 | 28 / 48 |
-| Violations with a manual-verification note | 13 | 9 |
+| Violations with a manual-verification note | 13 | 10 |
 
 The two documents are separate files and are indexed in separate scopes. Neither mentions the other.
 
@@ -82,6 +82,7 @@ Marked in the files as "يلزم التحقق اليدوي (Requires manual veri
 |---|---|---|
 | Apps | 24, 58, 59, 60, 66, 70, 71, 72, 73 | A single first-offence fine (50 or 100) is printed in one cell, with the other size columns empty. I recorded it as "منشآت: 50/100"; which size categories it applies to needs checking. |
 | Private | 75, 76, 77, 78, 79, 80, 81 | Same as above. |
+| Apps | 75 | Added after the owner's manual visual review of the original PDF: the converted text lists four first-offence fines (micro 50, small 75, medium 150, large 400), but the PDF visibly shows only one fine amount (50) in the corresponding row. The amounts for the other establishment categories cannot be confirmed from the visible source. Nothing was changed or redistributed; the amounts stay as first transcribed. |
 | Private | 55, 93 | The first-fine cell is merged across the size columns ("لا تنطبق الغرامة المالية من المرة الأولى" in 55, "لا تطبق ... في المرة الأولى" in 93) and "إلغاء الترخيص" appears under repetition 1 only. |
 | Private | 57 | The repetition 4+ suspension reads "(31) شهر" (repetitions 2 and 3 read "(1)" and "(2)"). Copied as printed; it may be a misprint in the source. |
 | Private | 53 | The description is printed "دم مراجعة مقدم الخدمة الهيئة ..." (the first letter looks cut off; probably "عدم") and "استدعاؤه". Copied as printed. |
@@ -155,7 +156,7 @@ Tests: `MOCK=true pytest -q` in `backend/policy`: **147 passed** with Tesseract 
    tests skip when `docs/converted/` is absent.
 2. **Switch the real-document harness to the converted tables?** That would change what the 57 evaluation rows are
    measured against (the violation rows would then be answerable by the converted text). I left it untouched.
-3. **Who checks the 22 flagged entries** and a second reading of the pages in the "not compared a second time" row.
+3. **Who checks the 23 flagged entries** and a second reading of the pages in the "not compared a second time" row.
 4. **Scope names** for the two tables (examples above) are for Member 4 to confirm.
 
 NQ01-NQ10 were not added or changed.
