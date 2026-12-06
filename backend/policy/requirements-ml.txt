@@ -1,0 +1,4 @@
+# Semantic retrieval. CPU torch: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml.txt
+torch>=2.4
+sentence-transformers==6.*
+chromadb==1.5.*

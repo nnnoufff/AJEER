@@ -1,0 +1,20 @@
+[SAMPLE] Example rental terms - test company
+This is a test document. Every number in it is an example.
+
+Article 1 - Rental requirements
+1.1 The renter must be at least 23 years old.
+1.2 Documents required at pickup: a valid national ID or iqama, a valid driving licence, and a credit card in the renter's name.
+
+Article 2 - Insurance
+2.1 Insurance type: comprehensive.
+2.2 The renter pays a deductible of SAR 1,500 for each accident in which the renter is at fault.
+2.3 Insurance does not cover damage caused while driving off-road or outside the Kingdom; the renter shall bear all costs.
+
+Article 3 - Drivers
+3.1 Additional drivers are allowed if they are registered in the rental agreement.
+
+Article 4 - Cancellation, extension and return
+4.1 Bookings can be cancelled free of charge up to 48 hours before pickup.
+4.2 Extensions must be requested at least 12 hours before the return time.
+4.3 Late return is charged at SAR 40 per hour.
+4.4 If the car is returned early, the unused days are refunded.
