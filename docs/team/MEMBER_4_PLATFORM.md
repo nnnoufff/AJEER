@@ -69,8 +69,9 @@ Agent rules: every policy answer cites a clause or sets `needs_staff=True`; the 
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
 - [ ] PostgreSQL schema: companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [ ] Photo locking + audit log; return report builder (`reports.py`)
-- [ ] Clients for the three services (test against their mock mode first)
-- [ ] Agent + test scenarios (budget search, booking draft, scratch photo, extension, late return, unknown question)
+- [x] Clients for the three services (`app/clients.py`, errors keep the service's code)
+- [x] Agent on the OpenAI API (`LLM_API_KEY`) with the policy tools: office policy, extracted terms, TGA violation tables; no key = quoted clause or hand-over (`tests/test_agent.py`)
+- [ ] Agent tools that need the database: car search, booking draft, scratch photo, liability, fees (scenarios: budget search, booking draft, scratch photo, extension, late return)
 - [ ] Unit tests in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] Agree the `needs_confirmation` threshold with Member 1
 - [ ] Later: reminders before the end of the rental, extension requests

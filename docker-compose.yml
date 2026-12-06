@@ -21,7 +21,7 @@ services:
     build: { context: ., dockerfile: backend/policy/Dockerfile }
     environment:
       MOCK: ${POLICY_MOCK:-true}
-      LLM_API_KEY: ${LLM_API_KEY:-}
+      # No LLM here: answers quote the clause. The only LLM is the gateway agent (LLM_API_KEY).
     ports: ["8002:8000"]
     volumes: [./data:/data]
 

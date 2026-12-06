@@ -89,5 +89,8 @@ export const handlers = [
   }),
   http.post(`${g}/payments/:paymentId/refund`, ({ params }) => HttpResponse.json({ ...payment, payment_id: params.paymentId, status: 'refunded' })),
 
-  http.post(`${g}/chat`, async ({ request }) => HttpResponse.json((await request.json()).rental_id ? chat : chatSearch)),
+  // With VITE_AGENT_LIVE=true the chat goes to the real gateway agent: no mock for /chat.
+  ...(config.liveAgent ? [] : [
+    http.post(`${g}/chat`, async ({ request }) => HttpResponse.json((await request.json()).rental_id ? chat : chatSearch)),
+  ]),
 ]

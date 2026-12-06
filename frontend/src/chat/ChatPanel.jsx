@@ -9,6 +9,16 @@ import { useDemo } from '../demo/store.jsx'
 import { Icon } from '../ui/index.js'
 import { photoAnswer, think } from './brain.js'
 import { useVoice } from './useVoice.js'
+import { config } from '../api/config.js'
+import { chat } from '../api/gateway.js'
+
+// The office whose policy answers: the car's office, or the office of the rental's car. None in the marketplace.
+function officeFor(ctx, state) {
+  const carOffice = (id) => state.cars.find((c) => c.id === id)?.office ?? null
+  if (ctx.mode === 'car') return carOffice(ctx.carId)
+  if (ctx.mode === 'rental') return carOffice(state.bookings.find((b) => b.id === ctx.rentalId)?.car)
+  return null
+}
 import './chat.css'
 
 const CHIPS = {
@@ -92,7 +102,23 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
     if (!q || busy) return
     setMsgs((l) => [...l, { me: true, text: q }])
     setText('')
+    if (config.liveAgent && mode !== 'office') return askLive(q)
     reply(think(q, ctx, state))
+  }
+  // Live agent (VITE_AGENT_LIVE=true): POST /chat on the gateway (GPT + policy service). The office assistant stays local.
+  const askLive = async (q) => {
+    setBusy(true)
+    const companyId = officeFor(ctx, state)
+    let a
+    try {
+      const r = await chat({ companyId, rentalId: ctx.mode === 'rental' ? ctx.rentalId : null, message: q })
+      a = { text: r.answer, clauses: r.clauses, needsStaff: r.needs_staff }
+    } catch {
+      a = { ...think(q, ctx, state), list: undefined, text: 'الخادم ما يرد الحين، هذا جواب العرض التجريبي: ' + think(q, ctx, state).text }
+    }
+    setBusy(false)
+    setMsgs((l) => [...l, a])
+    if (voiceOn && a.text) voice.speak(a.text)
   }
   const sendPhoto = (f) => {
     if (!f) return

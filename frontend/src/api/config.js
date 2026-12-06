@@ -2,6 +2,8 @@ const env = import.meta.env
 
 export const config = {
   mock: (env.VITE_MOCK ?? 'true') === 'true',
+  // Ask AJEER answers from the gateway agent (GPT + policy service) instead of the local demo brain.
+  liveAgent: env.VITE_AGENT_LIVE === 'true',
   gateway: env.VITE_GATEWAY_URL ?? 'http://localhost:8000',
   vision: env.VITE_VISION_URL ?? 'http://localhost:8001',
   policy: env.VITE_POLICY_URL ?? 'http://localhost:8002',
