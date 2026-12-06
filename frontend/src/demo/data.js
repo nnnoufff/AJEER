@@ -1,0 +1,136 @@
+// Member 4 — demo data for the office visits. Runs in the browser only (no backend).
+// Offices are fictional. Numbers and clauses are examples. Dates are relative to today so "today" always has work.
+export const img = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`
+
+export const PHOTOS = {
+  lcBlack: 'photo-1650530579355-7ad9d4766043',
+  lcWhite: 'photo-1654688554491-69d21d38fb91',
+  crossover: 'photo-1684849311625-b66671fb66d5',
+  lcSilver: 'photo-1672859111915-302ee40a80d0',
+  compact: 'photo-1642345810417-eecf7dda339b',
+  classic: 'photo-1610064094665-57e727e29f8b',
+}
+
+const clause = (ref, text) => ({ ref, text })
+
+export const OFFICES = [
+  {
+    id: 'CO-01', name: 'مكتب الريم', city: 'الرياض', area: 'العليا', rating: 4.8, trips: 1240,
+    terms: {
+      insurance: 'comprehensive', deductible: 2000, lateFeeHour: 30, fuelFeeEighth: 20, kmPerDay: 300, extraKm: 0.5, minAge: 21,
+      clauses: {
+        damage: clause('البند ٤.٢', 'في التأمين الشامل يتحمّل المستأجر عن كل ضرر جديد الأقل بين تكلفة الإصلاح ونسبة التحمّل (2,000 ريال).'),
+        late: clause('البند ٢.٥', 'التأخير يُحسب 30 ريال عن كل ساعة، وبحد أقصى سعر يوم.'),
+        fuel: clause('البند ٦.١', 'تُسلَّم السيارة بخزان ممتلئ، وكل ثُمن ناقص 20 ريال.'),
+        km: clause('البند ٦.٢', '300 كم لكل يوم، وكل كيلو زيادة نصف ريال.'),
+        extend: clause('البند ٢.٣', 'يُطلب التمديد قبل موعد الإرجاع بـ 24 ساعة، ويُحسب بالسعر اليومي.'),
+        cancel: clause('البند ٧.١', 'الإلغاء مجاني قبل 24 ساعة من الاستلام.'),
+        drivers: clause('البند ٣.٤', 'يقود السيارة المستأجر المسجّل فقط. السائق غير المسجّل مخالفة للعقد.'),
+      },
+    },
+  },
+  {
+    id: 'CO-02', name: 'مكتب الواحة', city: 'الرياض', area: 'الملقا', rating: 4.6, trips: 860,
+    terms: {
+      insurance: 'comprehensive', deductible: 1500, lateFeeHour: 25, fuelFeeEighth: 20, kmPerDay: 250, extraKm: 0.6, minAge: 23,
+      clauses: {
+        damage: clause('البند ٣.٤', 'في التأمين الشامل يتحمّل المستأجر عن كل ضرر جديد الأقل بين تكلفة الإصلاح ونسبة التحمّل (1,500 ريال).'),
+        late: clause('البند ٢.٢', 'التأخير يُحسب 25 ريال عن كل ساعة، وبحد أقصى سعر يوم.'),
+        fuel: clause('البند ٥.١', 'كل ثُمن ناقص من الخزان 20 ريال.'),
+        km: clause('البند ٥.٢', '250 كم لكل يوم، وكل كيلو زيادة 0.6 ريال.'),
+        extend: clause('البند ٢.١', 'التمديد حسب التوفر وبالسعر اليومي.'),
+        cancel: clause('البند ٦.٣', 'الإلغاء مجاني قبل 48 ساعة من الاستلام.'),
+        drivers: clause('البند ٣.١', 'سائق إضافي واحد مسموح إذا سُجّل في العقد.'),
+      },
+    },
+  },
+  {
+    id: 'CO-03', name: 'مكتب السحاب', city: 'الرياض', area: 'النرجس', rating: 4.4, trips: 530,
+    terms: {
+      insurance: 'third_party', deductible: null, lateFeeHour: 30, fuelFeeEighth: 15, kmPerDay: 300, extraKm: 0.5, minAge: 21,
+      clauses: {
+        damage: clause('البند ٥.١', 'التأمين ضد الغير فقط: يتحمّل المستأجر كامل تكلفة إصلاح أي ضرر جديد في السيارة.'),
+        late: clause('البند ٢.٤', 'التأخير يُحسب 30 ريال عن كل ساعة، وبحد أقصى سعر يوم.'),
+        fuel: clause('البند ٦.٣', 'كل ثُمن ناقص من الخزان 15 ريال.'),
+        km: clause('البند ٦.٤', '300 كم لكل يوم، وكل كيلو زيادة نصف ريال.'),
+        extend: clause('البند ٢.٦', 'التمديد بالسعر اليومي.'),
+        cancel: clause('البند ٧.٢', 'الإلغاء مجاني قبل 24 ساعة من الاستلام.'),
+        drivers: clause('البند ٣.٢', 'يقود السيارة المستأجر المسجّل فقط.'),
+      },
+    },
+  },
+]
+
+export const CATEGORIES = [
+  { id: 'suv', label: 'دفع رباعي' },
+  { id: 'family', label: 'عائلية' },
+  { id: 'sedan', label: 'سيدان' },
+]
+
+export const CARS = [
+  { id: 'CAR-01', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 520, plate: 'ر ي د 1234', photo: PHOTOS.lcBlack, status: 'available', km: 18200 },
+  { id: 'CAR-02', office: 'CO-01', name: 'كروس أوفر عائلية', year: 2024, cat: 'family', seats: 5, price: 290, plate: 'ر ي د 2290', photo: PHOTOS.crossover, status: 'rented', km: 9400 },
+  { id: 'CAR-03', office: 'CO-01', name: 'SUV مدمجة', year: 2021, cat: 'family', seats: 5, price: 190, plate: 'ر ي د 7730', photo: PHOTOS.compact, status: 'awaiting_review', km: 41200 },
+  { id: 'CAR-04', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2019, cat: 'suv', seats: 7, price: 390, plate: 'ر ي د 5521', photo: PHOTOS.lcSilver, status: 'available', km: 88300 },
+  { id: 'CAR-05', office: 'CO-02', name: 'تويوتا لاندكروزر', year: 2022, cat: 'suv', seats: 8, price: 480, plate: 'ج د ه 4410', photo: PHOTOS.lcWhite, status: 'available', km: 30100 },
+  { id: 'CAR-06', office: 'CO-02', name: 'كروس أوفر عائلية', year: 2023, cat: 'family', seats: 5, price: 340, plate: 'ج د ه 2291', photo: PHOTOS.crossover, status: 'available', km: 15800 },
+  { id: 'CAR-07', office: 'CO-02', name: 'SUV مدمجة', year: 2022, cat: 'family', seats: 5, price: 175, plate: 'ج د ه 8812', photo: PHOTOS.compact, status: 'available', km: 27300 },
+  { id: 'CAR-08', office: 'CO-03', name: 'SUV كلاسيكية', year: 2022, cat: 'family', seats: 5, price: 160, plate: 'ق ص م 3307', photo: PHOTOS.classic, status: 'available', km: 52000 },
+  { id: 'CAR-09', office: 'CO-03', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 450, plate: 'ق ص م 9001', photo: PHOTOS.lcBlack, status: 'maintenance', km: 22700 },
+]
+
+export const VIEWS = [
+  { id: 'front', label: 'الأمام' },
+  { id: 'front_right', label: 'الأمام يمين' },
+  { id: 'right', label: 'اليمين' },
+  { id: 'rear_right', label: 'الخلف يمين' },
+  { id: 'rear', label: 'الخلف' },
+  { id: 'rear_left', label: 'الخلف يسار' },
+  { id: 'left', label: 'اليسار' },
+  { id: 'front_left', label: 'الأمام يسار' },
+]
+
+export const RENTER = { id: 'U-002', name: 'عبدالله', phone: '0551234567' }
+export const OFFICE_USER = { id: 'U-101', name: 'خالد', office: 'CO-01' }
+
+// Damages found by the camera (Sulaiman's model) — blueprint coordinates in the 800x540 CarOutline.
+const DMG = {
+  dent: { id: 'd1', view: 'rear_left', part: 'الباب الخلفي الأيسر', type: 'صدمة', severity: 'متوسطة', conf: 0.87, x: 498, y: 360, photo: { x: 62, y: 58 } },
+  oldScratch: { id: 'd2', view: 'front_right', part: 'الصدام الأمامي يمين', type: 'خدش', severity: 'بسيط', conf: 0.91, x: 140, y: 196, photo: { x: 30, y: 62 } },
+  lowConf: { id: 'd3', view: 'rear', part: 'الصدام الخلفي', type: 'خدش', severity: 'بسيط', conf: 0.52, x: 712, y: 300, photo: { x: 78, y: 66 } },
+  scratch: { id: 'd4', view: 'right', part: 'الباب الأمامي يمين', type: 'خدش', severity: 'متوسط', conf: 0.9, x: 380, y: 196, photo: { x: 48, y: 55 } },
+}
+
+const day = 864e5
+const at = (days, hour = 10, min = 0) => {
+  const d = new Date()
+  d.setHours(hour, min, 0, 0)
+  return new Date(d.getTime() + days * day).toISOString()
+}
+
+// status: requested | rejected | contracted | active | returned | closed
+export function seedBookings() {
+  return [
+    // Office CO-01 — the dashboard
+    { id: 'R-0433', car: 'CAR-01', renter: 'فهد', phone: '0559876543', start: at(5), end: at(8), status: 'requested', paid: true, created: at(0, 8, 12) },
+    { id: 'R-0434', car: 'CAR-04', renter: 'ريم', phone: '0501112233', start: at(2), end: at(4), status: 'requested', paid: true, created: at(0, 9, 3) },
+    { id: 'R-0431', car: 'CAR-04', renter: 'سارة', phone: '0504445566', start: at(0, 12), end: at(1, 12), status: 'contracted', paid: true, tajeer: 'TJ-MOCK-000431' },
+    { id: 'R-0412', car: 'CAR-02', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-3, 10, 30), end: at(0, 18), status: 'active', paid: true, tajeer: 'TJ-MOCK-000412',
+      pickup: { km: 9100, fuel: 8, damages: [DMG.oldScratch] } },
+    { id: 'R-0405', car: 'CAR-03', renter: 'نورة', phone: '0507778899', start: at(-4), end: at(-1), status: 'returned', paid: true, tajeer: 'TJ-MOCK-000405',
+      pickup: { km: 40300, fuel: 8, damages: [DMG.oldScratch] },
+      ret: { km: 41200, fuel: 6, receivedAt: at(-1, 15) },
+      report: { status: 'awaiting_office_review', damages: [
+        { ...DMG.dent, state: 'new' }, { ...DMG.oldScratch, state: 'pre_existing' }, { ...DMG.lowConf, state: 'needs_confirmation' },
+      ] } },
+    { id: 'R-0390', car: 'CAR-01', renter: 'ماجد', phone: '0503216549', start: at(-12), end: at(-9), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000390', total: 1560 },
+    // Renter عبدالله at other offices
+    { id: 'R-0377', car: 'CAR-06', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-9), end: at(-6, 18), status: 'returned', paid: true, tajeer: 'TJ-MOCK-000377',
+      pickup: { km: 15000, fuel: 8, damages: [] },
+      ret: { km: 15710, fuel: 7, receivedAt: at(-6, 21) },
+      report: { status: 'awaiting_renter', damages: [{ ...DMG.scratch, state: 'confirmed', cost: 900 }, { ...DMG.lowConf, state: 'rejected' }] } },
+    { id: 'R-0301', car: 'CAR-07', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-40), end: at(-37), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000301', total: 525 },
+  ]
+}
+
+export { DMG }

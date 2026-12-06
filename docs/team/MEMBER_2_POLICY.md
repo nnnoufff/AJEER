@@ -54,5 +54,6 @@ Najm and Taqdeer are out of scope. Tajeer (mocked) lives in the gateway (Member 
 - [ ] RAG with citations; refuse / low confidence when no clause supports the answer
 - [ ] Fill `tests/eval_questions.jsonl` with 50 questions; report accuracy and citation accuracy
 - [ ] Unit tests for your `app/core/` functions in `tests/test_core.py`; `tests/test_api.py` must keep passing
-- [ ] React: policy upload page (`PolicyUpload.jsx`), opened from the office dashboard
+- [ ] React: policy upload page (`PolicyUpload.jsx`, route `/office/policy` in the office portal). Built in demo mode (simulated extraction): connect it to the policy API
 - [ ] React: policy view with extracted terms (`PolicyView.jsx`); the car details page shows a short summary of the same terms
+  Built in demo mode with the shared `Terms.jsx` (key numbers + clauses)

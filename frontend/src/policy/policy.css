@@ -1,0 +1,25 @@
+/* Member 2 — office terms. */
+.aj-policy .aj-h2 { margin-bottom: 8px; }
+.aj-terms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
+.aj-terms div { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; }
+.aj-terms dt { font-size: 13px; color: var(--muted); }
+.aj-terms dd { margin: 4px 0 0; font-size: 18px; font-weight: 500; }
+.aj-clauses { list-style: none; margin: 0; padding: 0; }
+.aj-clauses li { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); }
+.aj-clauses p { margin: 0; }
+.aj-clauses-k { display: grid; font-weight: 500; }
+.aj-clauses-k b { font-weight: 400; font-size: 13px; color: var(--accent); }
+.aj-drop { display: grid; justify-items: center; gap: 6px; padding: 40px 16px; border: 1.5px dashed var(--line); border-radius: var(--radius-md); background: var(--soft); cursor: pointer; width: 100%; }
+.aj-drop:hover { border-color: var(--ink); }
+.aj-drop svg { width: 28px; height: 28px; }
+.aj-steps-load { list-style: none; margin: 0; padding: 8px 0; display: grid; gap: 14px; }
+.aj-steps-load li { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.aj-steps-load li.now, .aj-steps-load li.done { color: var(--ink); }
+.aj-steps-load li > span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); }
+.aj-steps-load li.done > span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.aj-steps-load li.now > span { border-color: var(--accent); border-top-color: transparent; animation: aj-spin 0.8s linear infinite; }
+@keyframes aj-spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+  .aj-terms { grid-template-columns: 1fr 1fr; }
+  .aj-clauses li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

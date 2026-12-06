@@ -52,5 +52,5 @@ which makes the per-view comparison easier. The office reviews damages in its da
 - [ ] React: guided 8-view pickup capture (`PickupCapture.jsx`): a frame on screen per view, camera only → `uploadPhoto` (stage `pickup`) + `inspect` per view → pickup report (pre-existing damages) → renter taps "أقر بتقرير الاستلام" → `acknowledgePickup()` (rental `contracted` → `active`)
 - [ ] React: return capture (`ReturnCompare.jsx`): the same 8 guided views (stage `return`), then a photo of the odometer and fuel gauge with the readings → `submitReturn()`. The office then presses "استلمت السيارة" and reviews the damages in its dashboard
 - [ ] Later: ask for a retake when a photo is not clear (blur, dark, car not in frame)
-- Design reference: `/reference/inspection` (`frontend/src/app/reference/Inspection.jsx`)
+- The screens are built (demo mode): `inspection/CaptureFlow.jsx`, `PickupCapture.jsx`, `ReturnCompare.jsx`, `Blueprint.jsx`. They use the demo store; connect them to `uploadPhoto`, `inspect`, `acknowledgePickup` and `submitReturn`
 - [ ] Nice to have: VLM plain-language damage explanation

@@ -1,0 +1,20 @@
+/* Member 3 — return report. */
+.aj-report-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; margin-top: 8px; }
+.aj-report-l { margin: 24px 0 0; }
+.aj-amount { font-size: clamp(48px, 6vw, 72px); line-height: 1.1; margin: 4px 0 16px; font-variant-numeric: tabular-nums; }
+.aj-amount small { font-size: 20px; color: var(--muted); }
+.aj-report-actions { margin-top: 28px; }
+.aj-ok-note { display: flex; align-items: center; gap: 8px; color: var(--ok); margin-top: 20px; }
+.aj-lines { list-style: none; margin: 0; padding: 4px 24px; background: #fff; border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
+.aj-lines > li:last-child { border-bottom: 0; }
+.aj-lines > li { border-bottom: 1px solid var(--line); }
+.aj-lines button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; gap: 16px; align-items: center; padding: 18px 0; min-height: 56px; background: none; border: 0; text-align: start; cursor: pointer; }
+.aj-line-t { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.aj-line-a { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
+.aj-lines .aj-acc-body > div { overflow: hidden; }
+.aj-lines .aj-acc-body p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+.aj-lines li.open .aj-acc-body > div { padding-bottom: 14px; }
+.aj-clause-q { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--ink) !important; }
+.aj-clause-q b { color: var(--accent); font-weight: 500; margin-inline-end: 6px; }
+.aj-lines-total { display: flex; justify-content: space-between; padding: 18px 0; font-size: 18px; font-weight: 500; border-bottom: 0 !important; }
+@media (max-width: 960px) { .aj-report-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }

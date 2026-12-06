@@ -1,17 +1,17 @@
 /* Member 4 — AJEER design tokens and base styles. Every page imports this once (via main.jsx).
-   Look: white, calm, lots of space, one sand accent, IBM Plex Sans Arabic. Full RTL. */
+   Look: white, calm, lots of space; deep brown ink and a gold accent from the AJEER logo, IBM Plex Sans Arabic. Full RTL. */
 
 :root {
   /* colour */
-  --bg: #ffffff;
-  --soft: #f6f7f8;
-  --ink: #121417;
-  --ink-hover: #2b2f35;
-  --muted: #5d636b;
-  --line: #e7e9ec;
+  --bg: #fbf8f5;               /* warm off-white, as on the home page */
+  --soft: #f4ede6;
+  --ink: #2a1712;          /* logo brown */
+  --ink-hover: #45281d;
+  --muted: #6a5c55;
+  --line: #ebe2d9;
   --accent: #9a5f1f;         /* sand: links, active states, highlights only */
   --accent-soft: #f6ecdf;
-  --accent-on-ink: #f0c48d;  /* accent on dark backgrounds */
+  --accent-on-ink: #e9b57c;  /* logo gold, on dark backgrounds */
   --glow1: #f3dcc0;
   --glow2: #e8eefc;
   --ok: #1f7a4d;
@@ -20,6 +20,7 @@
   --bad-soft: #fdecea;
 
   /* shape and space */
+  --shadow-card: 0 18px 44px -30px rgba(42, 23, 18, 0.34), 0 1px 2px rgba(42, 23, 18, 0.05);
   --radius: 28px;
   --radius-md: 22px;
   --radius-sm: 16px;
@@ -51,12 +52,20 @@ img { display: block; max-width: 100%; }
 
 /* layout */
 .aj-wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
-.aj-main { animation: aj-page 0.5s ease both; min-height: 60vh; }
+.aj-main { position: relative; isolation: isolate; animation: aj-page 0.5s ease both; min-height: 60vh; }
+/* the home page's faint grid, at the top of every page */
+.aj-main::before { content: ''; position: absolute; inset: 0 0 auto; height: 420px; z-index: -1; pointer-events: none; opacity: 0.55;
+  background-image: linear-gradient(#efe6dd 1px, transparent 1px), linear-gradient(90deg, #efe6dd 1px, transparent 1px);
+  background-size: 56px 56px; mask-image: radial-gradient(ellipse 70% 100% at 70% 0, #000 10%, transparent 75%); }
+/* page titles: a short road line underneath, from the logo */
+.aj-main .aj-h2::after, .aj-main .aj-h1::after { content: ''; display: block; width: 72px; height: 10px; margin-top: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 10'%3E%3Cpath d='M66 9h-5l5-8h5Z' fill='%23c8894a'/%3E%3Cpath d='M58 9h-5l5-8h5Z' fill='%232a1712'/%3E%3Cpath d='M0 5h48' stroke='%23e9b57c' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right center / contain; }
+.aj-main .aj-center::after, .aj-auth h1::after { margin-inline: auto; }
 @keyframes aj-page { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes aj-fade { from { opacity: 0; transform: scale(1.03); } }
 
 /* type */
-.aj-display, .aj-h1, .aj-h2, .aj-h3, .aj-h4 { font-family: var(--font-head); font-weight: 400; margin: 0; line-height: 1.25; }
+.aj-display, .aj-h1, .aj-h2, .aj-h3, .aj-h4 { font-family: var(--font-head); font-weight: 500; margin: 0; line-height: 1.25; }
 .aj-display { font-size: clamp(40px, 6.2vw, 84px); line-height: 1.18; }
 .aj-h1 { font-size: clamp(36px, 4.6vw, 60px); }
 .aj-h2 { font-size: clamp(28px, 3.2vw, 42px); }
@@ -77,7 +86,7 @@ img { display: block; max-width: 100%; }
 .aj-btn:disabled { opacity: 0.5; cursor: default; }
 .aj-btn-ink { background: var(--ink); color: #fff; }
 .aj-btn-ink:hover { background: var(--ink-hover); }
-.aj-btn-ghost { background: transparent; border-color: var(--line); }
+.aj-btn-ghost { background: #fff; border-color: var(--line); }
 .aj-btn-ghost:hover { border-color: var(--ink); }
 .aj-btn-light { background: #fff; color: var(--ink); }
 .aj-btn-outline-light { border-color: rgba(255, 255, 255, 0.35); color: #fff; }

@@ -1,0 +1,140 @@
+// Member 4 — Ask AJEER conversation: text or voice, offers with a booking draft, clauses, scratch photo.
+// Used by the floating dock on every page and by the full pages /ask and /chat/:rentalId.
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { img } from '../demo/data.js'
+import { fRange, num } from '../demo/logic.js'
+import { toIso } from '../demo/dates.js'
+import { useDemo } from '../demo/store.jsx'
+import { Icon } from '../ui/index.js'
+import { photoAnswer, think } from './brain.js'
+import { useVoice } from './useVoice.js'
+import './chat.css'
+
+const CHIPS = {
+  market: ['أبي عائلية بحدود 300 باليوم', 'جيب من بكرة 3 أيام', 'وش الفرق بين الشامل وضد الغير؟'],
+  car: ['كم أدفع لو صار خدش؟', 'كم الكيلومترات المسموحة؟', 'متى يتأكد حجزي؟'],
+  rental: ['أبي أمدد يومين', 'لو تأخرت كم علي؟', 'كم الوقود؟'],
+  office: ['كم سيارة مؤجرة؟', 'وش الطلبات الجديدة؟', 'كم دخل الشهر؟'],
+}
+const HELLO = {
+  market: 'قل لي ميزانيتك وتواريخك، وأدوّر لك في كل المكاتب.',
+  car: 'اسألني عن شروط هالسيارة قبل لا تحجز.',
+  rental: 'اسألني عن عقدك، أو أرسل صورة خدش وأقول لك وش يقول العقد.',
+  office: 'اسألني عن الطلبات والأسطول والدخل.',
+}
+
+function Offer({ o, onGo }) {
+  return (
+    <div className="aj-coffer">
+      <img src={img(o.car.photo, 240)} alt="" loading="lazy" />
+      <div>
+        <b>{o.car.name} {o.car.year}</b>
+        <span className="aj-muted aj-small">{o.office.name} · {num(o.car.price)} ريال/يوم</span>
+      </div>
+      <Link to={o.details} className="aj-btn aj-btn-sm aj-btn-ghost" onClick={onGo}>التفاصيل</Link>
+    </div>
+  )
+}
+
+function Bubble({ m, onGo }) {
+  return (
+    <div className={`aj-msg ${m.me ? 'me' : ''}`}>
+      {m.photo && <img src={m.photo} alt="" className="aj-msg-photo" />}
+      {m.text && <p>{m.text}</p>}
+      {m.list && <ul className="aj-msg-list">{m.list.map((x) => <li key={x}>{x}</li>)}</ul>}
+      {m.offers?.length > 0 && <div className="aj-coffers">{m.offers.map((o) => <Offer key={o.car.id} o={o} onGo={onGo} />)}</div>}
+      {m.draft && (
+        <div className="aj-draft">
+          <span className="aj-muted aj-small">مسودة حجز · ما ينحجز إلا إذا أكدت</span>
+          <b>{m.draft.car.name} · {m.draft.office.name}</b>
+          <span className="aj-small">{fRange(toIso(m.draft.from), toIso(m.draft.to))} · {num(m.draft.total)} ريال</span>
+          <Link to={m.draft.link} className="aj-btn aj-btn-sm aj-btn-ink" onClick={onGo}>أكّد واحجز</Link>
+        </div>
+      )}
+      {m.clauses?.length > 0 && (
+        <details className="aj-cl">
+          <summary>{m.clauses.map((c) => c.ref).join(' · ')}</summary>
+          {m.clauses.map((c) => <p key={c.ref}>{c.text}</p>)}
+        </details>
+      )}
+      {m.link && <Link to={m.link.to} className="aj-btn aj-btn-sm aj-btn-ghost aj-msg-link" onClick={onGo}>{m.link.label}</Link>}
+      {m.needsStaff && <span className="aj-clause">محوّل لموظف المكتب</span>}
+    </div>
+  )
+}
+
+export default function ChatPanel({ ctx, full, onNavigate }) {
+  const state = useDemo()
+  const [msgs, setMsgs] = useState([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(false)
+  const voice = useVoice()
+  const end = useRef(null)
+  const file = useRef(null)
+  const timer = useRef()
+  const mode = ctx.mode
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs, busy])
+
+  const reply = (a) => {
+    setBusy(true)
+    timer.current = setTimeout(() => {
+      setBusy(false)
+      setMsgs((l) => [...l, a])
+      if (voiceOn && a.text) voice.speak([a.text, ...(a.list ?? [])].join('. '))
+    }, 700)
+  }
+  const ask = (q) => {
+    q = q.trim()
+    if (!q || busy) return
+    setMsgs((l) => [...l, { me: true, text: q }])
+    setText('')
+    reply(think(q, ctx, state))
+  }
+  const sendPhoto = (f) => {
+    if (!f) return
+    setMsgs((l) => [...l, { me: true, text: 'صورة خدش', photo: URL.createObjectURL(f) }])
+    reply(photoAnswer(ctx, state))
+  }
+  const mic = () => {
+    if (voice.listening) return voice.stop()
+    voice.listen((t, final) => { setText(t); if (final) ask(t) })
+  }
+
+  const asked = new Set(msgs.filter((m) => m.me).map((m) => m.text))
+  const chips = CHIPS[mode].filter((c) => !asked.has(c))
+
+  return (
+    <div className={`aj-panel ${full ? 'full' : ''}`}>
+      <div className="aj-panel-body" aria-live="polite">
+        <div className="aj-msg"><p>{HELLO[mode]}</p></div>
+        {msgs.map((m, n) => <Bubble key={n} m={m} onGo={onNavigate} />)}
+        {busy && <div className="aj-msg"><span className="aj-dots" aria-label="يكتب"><i /><i /><i /></span></div>}
+        <div ref={end} />
+      </div>
+
+      {chips.length > 0 && (
+        <div className="aj-sugg">
+          {chips.map((c) => <button key={c} type="button" onClick={() => ask(c)}>{c}</button>)}
+          {mode === 'rental' && <button type="button" onClick={() => file.current?.click()}>{Icon.camera} أرسل صورة خدش</button>}
+        </div>
+      )}
+
+      <form className="aj-composer" onSubmit={(e) => { e.preventDefault(); ask(text) }}>
+        {voice.canSpeak && (
+          <button type="button" className={`aj-cbtn ${voiceOn ? 'on' : ''}`} aria-pressed={voiceOn} aria-label="قراءة الرد بالصوت" title="قراءة الرد بالصوت" onClick={() => setVoiceOn(!voiceOn)}>{Icon.speaker}</button>
+        )}
+        {mode === 'rental' && <button type="button" className="aj-cbtn" aria-label="أرسل صورة" onClick={() => file.current?.click()}>{Icon.camera}</button>}
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={voice.listening ? 'أسمعك…' : 'اكتب أو تكلّم…'} aria-label="سؤالك" />
+        {voice.supported && (
+          <button type="button" className={`aj-cbtn ${voice.listening ? 'rec' : ''}`} aria-pressed={voice.listening} aria-label={voice.listening ? 'إيقاف' : 'تكلّم'} onClick={mic}>{Icon.mic}</button>
+        )}
+        <button type="submit" className="aj-send" aria-label="إرسال" disabled={!text.trim() || busy}>{Icon.arrow}</button>
+        <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = '' }} />
+      </form>
+    </div>
+  )
+}

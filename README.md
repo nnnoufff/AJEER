@@ -315,7 +315,7 @@ Each service has `/docs` (Swagger) and `/health`.
 
 ## Frontend
 
-React 18 + Vite, Arabic, full RTL, IBM Plex Sans Arabic, sand accent. WCAG AA contrast, 44px touch targets, `prefers-reduced-motion` respected.
+React 18 + Vite, Arabic, full RTL, IBM Plex Sans Arabic. Look: warm off-white, white cards, deep brown and gold from the logo (a road mark beside أجير, `ui/Shell.jsx`). WCAG AA contrast, 44px touch targets, `prefers-reduced-motion` respected.
 
 | Route | Page | Owner |
 |---|---|---|
@@ -324,14 +324,20 @@ React 18 + Vite, Arabic, full RTL, IBM Plex Sans Arabic, sand accent. WCAG AA co
 | `/login` · `/signup` | Renter or office account | Nouf |
 | `/search` · `/cars/:carId` | Search and compare offices · car details | Hassan |
 | `/checkout/:carId` · `/my/bookings` | Booking and payment · my bookings | Nouf |
-| `/office` · `/office/fleet` · `/office/bookings` · `/office/review/:rentalId` | Office portal | Nouf |
+| `/office` · `/office/fleet` · `/office/bookings` · `/office/review/:rentalId` | Office portal (own sidebar layout) | Nouf |
 | `/pickup/:rentalId` · `/return/:rentalId` | Guided photo capture | Sulaiman |
 | `/report/:rentalId` | Return report | Hassan |
-| `/policy/upload` · `/policy/:companyId` | Office policy | Raghad |
-| `/reference/cars` · `/reference/inspection` · `/reference/report` | **Design references** for the owners' pages | Nouf (for Hassan, Sulaiman) |
+| `/office/policy` · `/policy/:companyId` | Office terms and policy upload · an office's public terms | Raghad |
+| `/reset` | Demo: reset the demo data | Nouf |
 
-Pages not built yet show a placeholder with their owner and tasks (`ui/Placeholder.jsx`).
-Shared UI in `frontend/src/ui/` (import from `src/ui/index.js`): theme tokens (`theme.css`), components (`ui.css`), `Nav`, `Footer`, `PageHead`, `Placeholder`, `Icon`, `useReveal`, `useInView`, `useCountUp`, `CarOutline`. The 3D car (`ui/CarModel.jsx`) is lazy-loaded.
+**Demo mode (for office visits).** Every page is built and runs in the browser on demo data, with no backend:
+`src/demo/` (Nouf) holds the offices, cars and bookings (`data.js`), the rules mirrored from decision (`logic.js`: search, liability R1–R5, fees)
+and one shared store (`store.jsx`, saved in localStorage) so the renter and office views see the same bookings.
+Each store action names the gateway route it stands for. To connect a page to the backend, its owner replaces the
+`useDemo()` calls with the functions in `src/api/` — the screens stay the same. Ask AJEER runs a local demo brain (`chat/brain.js`) until the gateway agent is ready.
+
+Ask AJEER is a floating button on every page (renter and office) and knows the page it is on (`chat/AgentDock.jsx`, `chat/context.js`).
+Shared UI in `frontend/src/ui/` (import from `src/ui/index.js`): theme tokens (`theme.css`), components (`ui.css`, `kit.css`), `Logo`, `Nav`, `Footer`, `PageHead`, `Pill`, `Stat`, `Modal`, `Field`, `Progress`, `Empty`, `FuelPicker`, `Rating`, `Placeholder`, `Icon`, `useReveal`, `useInView`, `useCountUp`, `CarOutline`. The 3D car (`ui/CarModel.jsx`) is lazy-loaded.
 
 **Voice:** the browser turns speech into text (`chat/useVoice.js`, Web Speech API, `ar-SA`), so the gateway always gets text.
 Not available in Firefox (typing stays). In Chrome the audio goes to Google for recognition: say so next to the mic.
@@ -370,12 +376,13 @@ AJEER/
 │       ├── api/                    # One file per service: the functions pages call
 │       ├── mocks/                  # MSW handlers (Nouf)
 │       ├── ui/                     # Nouf — shared theme and components
-│       ├── app/                    # Nouf — shell, routes, home, login, signup, office/, renter/, reference/
-│       ├── chat/                   # Nouf — Ask AJEER, voice, booking card
+│       ├── app/                    # Nouf — shell, routes, home, login, signup, office/, renter/
+│       ├── demo/                   # Nouf — demo data, rules and shared store (no backend)
+│       ├── chat/                   # Nouf — Ask AJEER: floating dock, panel, voice, demo brain
 │       ├── search/                 # Hassan — search and car details
 │       ├── settlement/             # Hassan — return report
 │       ├── inspection/             # Sulaiman — pickup and return capture
-│       └── policy/                 # Raghad — policy upload and view
+│       └── policy/                 # Raghad — office terms, policy upload and view
 ├── docs/team/                      # Member guides + CONTRIBUTING.md
 ├── data/                           # Not committed
 ├── CLAUDE.md                       # Project rules for AI assistants

@@ -4,7 +4,7 @@ Read first: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## You own
 - `backend/gateway/` (including `app/integrations/`: Tajeer and the payment provider — both mocked)
-- `frontend/src/app/` (shell, routes, home, login, signup, `office/`, `renter/`, `reference/` design pages), `frontend/src/ui/` (shared theme and components), `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
+- `frontend/src/app/` (shell, routes, home, login, signup, `office/`, `renter/`), `frontend/src/demo/` (demo data and store), `frontend/src/ui/` (shared theme and components), `frontend/src/chat/`, `frontend/src/mocks/`, `frontend/src/api/gateway.js`, `frontend/src/api/config.js`, frontend config files
 - `docker-compose.yml`, `.github/`
 
 ## Do not edit
@@ -63,7 +63,9 @@ Agent rules: every policy answer cites a clause or sets `needs_staff=True`; the 
 - [ ] Office fleet and bookings (`app/office/Fleet.jsx`, `Bookings.jsx`): add a car, status, accept / reject
 - [ ] Damage review (`app/office/DamageReview.jsx`): pickup vs return photos with Sulaiman's damage marks, confirm / reject, repair cost, odometer and fuel check, approve, car → available or maintenance
 - [ ] Renter: checkout and payment (`app/renter/Checkout.jsx`), my bookings (`app/renter/MyBookings.jsx`)
-- [ ] Ask AJEER: search and booking (`chat/BookingCard.jsx`), voice (`chat/useVoice.js`)
+- [x] All screens in demo mode (`src/demo/`): renter, office portal, inspection, report, terms
+- [x] Ask AJEER on every page (`chat/AgentDock.jsx`): offers and booking draft, voice (`chat/useVoice.js`), scratch photo — local demo brain (`chat/brain.js`)
+- [ ] Connect the pages to the gateway (replace `useDemo()` with `src/api/`)
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
 - [ ] PostgreSQL schema: companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [ ] Photo locking + audit log; return report builder (`reports.py`)

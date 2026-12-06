@@ -1,16 +1,65 @@
-// Member 4 (Nouf) — TODO: build this page. API: companyRentals(), acceptRental(), rejectRental() in src/api/gateway.js
-import { Placeholder } from '../../ui/index.js'
+// Member 4 — office bookings: every booking by status, accept or reject requests.
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { img } from '../../demo/data.js'
+import { fDate, num, REPORT_STATUS, STATUS } from '../../demo/logic.js'
+import { Empty, Pill } from '../../ui/index.js'
+import { useOffice } from './useOffice.js'
+
+const TABS = [
+  { id: 'requested', label: 'الطلبات', has: (b) => b.status === 'requested' },
+  { id: 'upcoming', label: 'القادمة', has: (b) => b.status === 'contracted' },
+  { id: 'active', label: 'النشطة', has: (b) => b.status === 'active' },
+  { id: 'returned', label: 'المراجعة', has: (b) => b.status === 'returned' },
+  { id: 'done', label: 'المنتهية', has: (b) => b.status === 'closed' || b.status === 'rejected' },
+]
 
 export default function Bookings() {
+  const { bookings, accept, reject, receive } = useOffice()
+  const [tab, setTab] = useState(() => (bookings.some((b) => b.status === 'requested') ? 'requested' : 'upcoming'))
+  const go = useNavigate()
+  const list = bookings.filter(TABS.find((t) => t.id === tab).has)
+
+  const action = (b) => {
+    if (b.status === 'requested') return <div className="aj-btns"><button type="button" className="aj-btn aj-btn-sm aj-btn-ok" onClick={() => accept(b.id)}>قبول</button><button type="button" className="aj-btn aj-btn-sm aj-btn-danger" onClick={() => reject(b.id)}>رفض</button></div>
+    if (b.status === 'active') return <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" onClick={() => { receive(b.id); go(`/office/review/${b.id}`) }}>استلمت السيارة</button>
+    if (b.report) return <Link to={`/office/review/${b.id}`} className="aj-btn aj-btn-sm aj-btn-ghost">{b.report.status === 'awaiting_office_review' ? 'راجع' : 'التقرير'}</Link>
+    return null
+  }
+
   return (
-    <Placeholder
-      owner="نوف"
-      title="الحجوزات"
-      lead="الطلبات والحجوزات القادمة والحالية."
-      todo={[
-        'الطلبات الجديدة: قبول (يتصدر عقد تأجير) أو رفض (يرجع المبلغ)',
-        'الحجوزات القادمة والحالية والمقفلة',
-      ]}
-    />
+    <>
+      <div className="aj-title-row"><h1 className="aj-h2">الحجوزات</h1></div>
+      <div className="aj-tabs" role="tablist">
+        {TABS.map((t) => {
+          const n = bookings.filter(t.has).length
+          return <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label} <span className="aj-muted">{n}</span></button>
+        })}
+      </div>
+
+      {list.length ? (
+        <div className="aj-card aj-card-flush">
+          <table className="aj-table aj-otable">
+            <thead><tr><th>الحجز</th><th>العميل</th><th>السيارة</th><th>المدة</th><th>المبلغ</th><th>الحالة</th><th><span className="aj-sr">إجراء</span></th></tr></thead>
+            <tbody>
+              {list.map((b) => {
+                const st = b.report && b.status === 'returned' ? REPORT_STATUS[b.report.status] : STATUS[b.status]
+                return (
+                  <tr key={b.id}>
+                    <td data-l="الحجز" className="num">{b.id}</td>
+                    <td data-l="العميل"><b>{b.renter}</b><br /><span className="aj-muted aj-small" dir="ltr">{b.phone}</span></td>
+                    <td data-l="السيارة"><span className="aj-tcar"><img src={img(b.carObj.photo, 120)} alt="" loading="lazy" />{b.carObj.name}</span></td>
+                    <td data-l="المدة" className="num">{fDate(b.start)} – {fDate(b.end)}</td>
+                    <td data-l="المبلغ" className="num">{num(b.rent)} ريال</td>
+                    <td data-l="الحالة"><Pill tone={st.tone}>{st.label}</Pill></td>
+                    <td className="aj-tact">{action(b)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty title="ما فيه حجوزات هنا" />}
+    </>
   )
 }

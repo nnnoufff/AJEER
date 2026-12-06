@@ -1,5 +1,5 @@
 // Member 4 — top-down car outline for inspection blueprints. Use inside <svg viewBox="0 0 800 540">.
-// Front on the left, the car's right side at the top. Styles: .bp-car in app/reference/reference.css.
+// Front on the left, the car's right side at the top. Styles: .bp-car in ui.css, view and damage dots in inspection/inspection.css.
 export const BLUEPRINT_VIEWS = [
   { id: 'front', label: 'أمام', x: 40, y: 270 },
   { id: 'front_right', label: 'أمام يمين', x: 112, y: 112 },

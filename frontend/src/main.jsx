@@ -2,8 +2,10 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './app/App.jsx'
+import { DemoProvider } from './demo/store.jsx'
 import './ui/theme.css'
 import './ui/ui.css'
+import './ui/kit.css'
 import { config } from './api/config.js'
 
 async function enableMocks() {
@@ -16,7 +18,9 @@ enableMocks().then(() => {
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <BrowserRouter>
-        <App />
+        <DemoProvider>
+          <App />
+        </DemoProvider>
       </BrowserRouter>
     </React.StrictMode>,
   )
