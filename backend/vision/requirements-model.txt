@@ -1,0 +1,4 @@
+# Needed only with MOCK=false (real model) and for scripts/ (train, evaluate).
+# CI and mock mode use requirements.txt alone. Install torch first for a CPU-only build:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+ultralytics>=8.3,<9
