@@ -23,3 +23,74 @@
   .aj-terms { grid-template-columns: 1fr 1fr; }
   .aj-clauses li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+/* Member 2 — real-API policy pages (TermsList, upload and ask). */
+/* Member 2 — policy upload and policy view. Tokens from src/ui/theme.css; RTL by default. */
+
+.aj-pol { padding-bottom: 120px; }
+.aj-pol .aj-pol-sub { margin: 40px 0 16px; }
+
+/* upload */
+.aj-pol-upload { max-width: 760px; }
+.aj-pol-drop { position: relative; display: flex; align-items: center; gap: 20px; min-height: 160px; padding: 28px; border: 1.5px dashed var(--line); border-radius: var(--radius-md); background: var(--soft); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.aj-pol-drop:hover, .aj-pol-drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+.aj-pol-drop.has { border-style: solid; background: #fff; }
+.aj-pol-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.aj-pol-drop strong { font-weight: 500; overflow-wrap: anywhere; }
+.aj-pol-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.aj-pol-file:disabled { cursor: default; }
+.aj-pol-drop-icon { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 1px solid var(--line); }
+.aj-pol-result { max-width: 760px; margin-top: 56px; }
+
+/* status, errors */
+.aj-pol-status { display: flex; align-items: center; gap: 12px; margin: 20px 0 0; color: var(--muted); }
+.aj-pol-dots { display: inline-flex; gap: 5px; }
+.aj-pol-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: aj-pol-dot 1s infinite; }
+.aj-pol-dots i:nth-child(2) { animation-delay: 0.15s; }
+.aj-pol-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aj-pol-dot { 50% { opacity: 0.25; transform: translateY(-3px); } }
+.aj-pol-error { margin: 20px 0 0; padding: 16px 20px; border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad); }
+
+/* terms */
+.aj-pol-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 0 0 12px; border-top: 1px solid var(--line); }
+.aj-pol-dl div { display: grid; gap: 2px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.aj-pol-dl dt { font-size: 14px; }
+.aj-pol-dl dd { margin: 0; font-weight: 500; }
+.aj-pol-dl .unknown dd { font-weight: 400; color: var(--muted); }
+.aj-pol-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.aj-pol-chips li { padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; }
+.aj-pol-terms .aj-acc button { padding: 16px 0; }
+
+/* view: ask + terms */
+.aj-pol-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
+.aj-pol .aj-pol-ask .aj-h3, .aj-pol .aj-pol-termsec .aj-h3 { margin-bottom: 20px; }
+.aj-pol-search { display: flex; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 10px 40px -20px rgba(0, 0, 0, 0.2); }
+.aj-pol-search input { flex: 1; min-width: 0; min-height: 48px; border: 0; outline: none; background: none; padding: 0 16px; font-size: 16px; }
+.aj-pol-search:focus-within { border-color: var(--ink); }
+.aj-pol-search .aj-send { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+.aj-pol-search .aj-send:disabled { background: var(--line); color: var(--muted); cursor: default; }
+.aj-pol-sugg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.aj-pol-sugg button { min-height: var(--tap); padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; cursor: pointer; transition: border-color 0.2s; }
+.aj-pol-sugg button:hover { border-color: var(--ink); }
+.aj-pol-sugg button:disabled { opacity: 0.5; cursor: default; }
+.aj-pol-answer { margin-top: 24px; padding: 20px 24px; border-radius: var(--radius-md); background: var(--soft); animation: aj-fade 0.4s ease; }
+.aj-pol-answer > p { margin: 12px 0 0; }
+.aj-pol-conf { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; background: #fff; color: var(--muted); }
+.aj-pol-conf.ok { background: var(--ok-soft); color: var(--ok); }
+.aj-pol-conf.warn { background: var(--accent-soft); color: var(--accent); }
+.aj-pol-quote { margin: 16px 0 0; padding: 12px 16px; border-inline-start: 3px solid var(--accent); border-radius: 12px; background: #fff; }
+.aj-pol-quote cite { display: block; font-style: normal; font-size: 13px; color: var(--accent); }
+.aj-pol-quote p { margin: 4px 0 0; font-size: 15px; }
+.aj-pol-skel { display: grid; gap: 12px; }
+.aj-pol-skel i { display: block; height: 48px; border-radius: 12px; background: linear-gradient(90deg, var(--soft), #eceef0, var(--soft)); background-size: 200% 100%; animation: aj-pol-shimmer 1.4s infinite; }
+@keyframes aj-pol-shimmer { to { background-position: -200% 0; } }
+
+@media (max-width: 900px) {
+  .aj-pol-view { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+}
+@media (max-width: 640px) {
+  .aj-pol { padding-bottom: 72px; }
+  .aj-pol-dl { grid-template-columns: minmax(0, 1fr); }
+  .aj-pol-drop { min-height: 132px; padding: 20px; gap: 14px; }
+  .aj-pol-answer { padding: 16px 18px; }
+}
