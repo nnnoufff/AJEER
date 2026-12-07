@@ -4,7 +4,7 @@ Plain code, no ML and no LLM: who pays and how much comes from the office's poli
 and the repair cost comes from the office (workshop invoice). AJEER never estimates it.
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.decision import (
@@ -40,7 +40,11 @@ def decide(req: DecideRequest):
 def calc_fees(req: FeeRequest):
     if settings.mock:
         return load_fixture("decision/fees.json")
-    return fees.calculate(req)
+    try:
+        return fees.calculate(req)
+    except fees.MissingTerm as e:
+        # A fee is never guessed: the office's policy must give the value.
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @app.post("/search", response_model=CarSearchResponse)
