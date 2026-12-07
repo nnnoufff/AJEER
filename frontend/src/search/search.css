@@ -43,7 +43,7 @@
 .aj-book-dates label { display: grid; padding: 8px 12px; }
 .aj-book-dates label + label { border-inline-start: 1px solid var(--line); }
 .aj-book-dates span { font-size: 12px; color: var(--muted); }
-.aj-book-dates input { border: 0; padding: 4px 0; min-height: 32px; background: none; min-width: 0; }
+.aj-book-dates input { border: 0; padding: 4px 0; min-height: var(--tap); background: none; min-width: 0; }
 .aj-alt-inline { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 0; padding: 12px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); }
 
 @media (max-width: 960px) {

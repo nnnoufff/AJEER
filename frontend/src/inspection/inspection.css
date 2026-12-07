@@ -103,7 +103,7 @@
 .ins-counts .warn dd { color: var(--accent); }
 .ins-result { padding-top: 32px; padding-bottom: 48px; }
 .ins-filter { margin-bottom: 12px; flex-wrap: wrap; }
-.ins-filter button { min-height: var(--tap); }
+.aj-seg.ins-filter button { min-height: var(--tap); }
 .ins-detail h2 { margin-top: 12px; }
 .ins-detail > .aj-muted { margin: 4px 0 0; }
 .ins-tags { display: flex; gap: 8px; }

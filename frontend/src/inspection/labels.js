@@ -35,16 +35,17 @@ export const STATUS_TAG = {
   rejected: ['مرفوض', ''],
 }
 
-export const CLAIM_STATUS = {
-  awaiting_najm: 'بانتظار تقرير نجم',
-  awaiting_taqdeer: 'بانتظار تقدير',
-  awaiting_staff_review: 'بانتظار مراجعة الموظف',
-  staff_approved: 'اعتمدها الموظف',
-  disputed: 'معترض عليها',
-  closed: 'مغلقة',
+// Return report (contracts gateway.ReportStatus).
+export const REPORT_STATUS = {
+  awaiting_office_review: 'بانتظار مراجعة المكتب',
+  awaiting_renter: 'بانتظار موافقتك',
+  disputed: 'معترض عليه',
+  closed: 'مغلق',
 }
 
-export const RENTAL_STATUS = { contracted: 'تم التعاقد', active: 'ساري', returned: 'تم التسليم', closed: 'مغلق' }
+export const RENTAL_STATUS = {
+  requested: 'بانتظار المكتب', rejected: 'مرفوض', contracted: 'تم التعاقد', active: 'ساري', returned: 'تم التسليم', closed: 'مغلق',
+}
 
 const PART_BASE = {
   front_bumper: 'الصدام الأمامي', rear_bumper: 'الصدام الخلفي',

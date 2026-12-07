@@ -28,7 +28,7 @@ import chatSearch from '@fixtures/gateway/chat_search.json'
 const TERMS = { 'CO-01': terms1, 'CO-02': terms2, 'CO-03': terms3 }
 const g = config.gateway
 const ok = (body) => () => HttpResponse.json(body)
-const withStatus = (body, status, extra = {}) => ok({ ...body, status, ...extra })
+const withStatus = (body, status, extra = {}) => ({ ...body, status, ...extra })
 const byRole = (role) => (role === 'office' ? loginOffice : login)
 
 export const handlers = [

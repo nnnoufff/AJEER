@@ -1,18 +1,20 @@
-// Member 1 — return: uploadPhoto (stage return) for 8 views -> completeReturn() returns the Claim
-// (the gateway runs vision /compare) -> before/after with overlay, tags جديد / سابق / يحتاج تأكيد,
-// staff confirm or reject needs_confirmation with reviewDamage(), "صورة معدّلة" when photo_status is tampered.
+// Member 1 — return (renter): uploadPhoto (stage return) for the 8 views + odometer and fuel -> submitReturn.
+// The rental stays active until the office presses "استلمت السيارة"; the gateway then runs vision /compare and builds
+// the return report. Once the report exists this page shows it read-only: before/after with boxes, tags
+// جديد / سابق / يحتاج تأكيد / مؤكد / مرفوض, "صورة معدّلة" when photo_status is tampered.
+// The office reviews damages and enters repair costs in /office/review; the renter pays or disputes in /report.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { config } from '../api/config.js'
-import { completeReturn, getClaim, getRental, reviewDamage } from '../api/gateway.js'
+import { getReport, getRental, submitReturn } from '../api/gateway.js'
 import { photoSrc } from '../api/vision.js'
-import { Icon } from '../ui/index.js'
+import { ROUTES } from '../app/routes.js'
+import { Field, FuelPicker, Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import CaptureFlow from './CaptureFlow.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
 import { useGeo } from './device.js'
 import { RentalHead, useShots } from './shared.jsx'
-import { CAPTURE_ORDER, CLAIM_STATUS, SEVERITY_LABEL, STATUS_TAG, TYPE_LABEL, VIEW_LABEL, partLabel, pct } from './labels.js'
+import { CAPTURE_ORDER, REPORT_STATUS, SEVERITY_LABEL, STATUS_TAG, TYPE_LABEL, VIEW_LABEL, partLabel, pct } from './labels.js'
 import './inspection.css'
 
 const TONE = { new: 'bad', confirmed: 'bad', needs_confirmation: 'warn', pre_existing: 'old', rejected: 'old' }
@@ -22,110 +24,135 @@ const FILTERS = [
   { id: 'needs_confirmation', label: 'يحتاج تأكيد', match: ['needs_confirmation'] },
   { id: 'pre_existing', label: 'سابق', match: ['pre_existing', 'rejected'] },
 ]
-const REVIEW_CLOSED = ['staff_approved', 'closed', 'disputed']
+const sar = (n) => `${Math.round(n).toLocaleString('en-US')} ريال`
 
 export default function ReturnCompare() {
   const { rentalId } = useParams()
   const [rental, setRental] = useState(null)
+  const [report, setReport] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    getRental(rentalId)
+      .then((r) => {
+        setRental(r)
+        // The report exists only after the office received the car.
+        if (r.status === 'returned' || r.status === 'closed') getReport(rentalId).then(setReport).catch(() => {})
+      })
+      .catch(() => setLoadError(true))
+  }, [rentalId])
+
+  if (report) return <ReportView rental={rental} rentalId={rentalId} report={report} />
+
+  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الزوايا الثمان، ونقارنها بصور الاستلام لما يستلم المكتب السيارة." />
+  const note = (text, link) => (
+    <>
+      {head}
+      <div className="aj-wrap ins-foot">
+        <div className="aj-note"><p>{text}</p>{link}</div>
+      </div>
+    </>
+  )
+
+  if (loadError) return note('ما قدرنا نجيب بيانات العقد. حدّث الصفحة وحاول مرة ثانية.')
+  if (!rental) return note('جاري تحميل العقد…')
+  if (rental.status === 'contracted') {
+    return note('ما بدأ العقد للحين. صوّر السيارة عند الاستلام أول، وبعدها يصير التسليم متاح.',
+      <Link className="aj-link" to={`/pickup/${rentalId}`}>فحص الاستلام {Icon.arrow}</Link>)
+  }
+  if (rental.status !== 'active') {
+    const text = rental.status === 'returned' || rental.status === 'closed'
+      ? 'المكتب استلم السيارة، وتقرير الإرجاع يتجهز. ارجع لهذي الصفحة بعد شوي.'
+      : 'هذا العقد ما وصل لمرحلة التسليم.'
+    return note(text)
+  }
+  if (rental.odometer_km != null) return <Sent head={head} rental={rental} />
+  return <Capture head={head} rentalId={rentalId} onSent={setRental} />
+}
+
+function Capture({ head, rentalId, onSent }) {
   const [shots, setShot] = useShots()
   const [geo, retryGeo] = useGeo()
-  const [accident, setAccident] = useState(false)
-  const [claim, setClaim] = useState(null)
-  const [existing, setExisting] = useState(null)
+  const [km, setKm] = useState('')
+  const [fuel, setFuel] = useState(8)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
 
-  useEffect(() => {
-    getRental(rentalId).then(setRental).catch(() => {})
-    getClaim(rentalId).then(setExisting).catch(() => {}) // 404 = no return inspection yet
-  }, [rentalId])
-
   const allDone = CAPTURE_ORDER.every((v) => shots[v]?.state === 'done')
+  const kmOk = /^\d{1,7}$/.test(km.trim())
 
   async function finish() {
     setSending(true)
     setError(null)
     try {
-      setClaim(await completeReturn(rentalId, accident))
-      getRental(rentalId).then(setRental).catch(() => {})
+      onSent(await submitReturn(rentalId, { odometerKm: Number(km), fuelEighths: fuel }))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
-      setError('تعذّر إنهاء الفحص ومقارنة الصور. تأكد أن صور الاستلام والتسليم كاملة وحاول مرة ثانية.')
+      setError('تعذّر إرسال التسليم. تأكد من الاتصال وحاول مرة ثانية.')
     } finally {
       setSending(false)
     }
   }
 
-  if (claim) return <ClaimView rental={rental} rentalId={rentalId} claim={claim} setClaim={setClaim} shots={shots} />
-
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الزوايا الثمان. نقارنها بصور الاستلام ونفرّق بين الضرر الجديد والسابق." />
-      {existing && (
-        <div className="aj-wrap">
-          <div className="aj-note">
-            <p>يوجد فحص تسليم سابق لهذا العقد ({CLAIM_STATUS[existing.status] ?? existing.status}).</p>
-            <button type="button" className="aj-link" onClick={() => setClaim(existing)}>عرض النتيجة {Icon.arrow}</button>
-          </div>
-        </div>
-      )}
-
+      {head}
       <CaptureFlow rentalId={rentalId} stage="return" shots={shots} setShot={setShot} geo={geo} onRetryGeo={retryGeo} />
 
-      <section className="aj-wrap ins-finish" aria-label="إنهاء الفحص">
-        <label className="ins-check">
-          <input type="checkbox" checked={accident} onChange={(e) => setAccident(e.target.checked)} />
-          <span>السيارة تعرضت لحادث مروري (نطلب تقرير نجم لتحديد نسبة الخطأ)</span>
-        </label>
-        <button type="button" className="aj-btn aj-btn-ink" disabled={!allDone || sending} onClick={finish}>
-          {sending ? 'جاري المقارنة…' : 'إنهاء الفحص ومقارنة الصور'}
+      <section className="aj-wrap ins-finish" aria-label="قراءات التسليم">
+        <h2 className="aj-h4">قراءات السيارة</h2>
+        <p className="aj-muted aj-small">المكتب يطابقها لما يستلم السيارة. الوقود والكيلومترات الزايدة تنحسب حسب سياسة المكتب.</p>
+        <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
+          <input className="aj-input" inputMode="numeric" dir="ltr" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)))} placeholder="مثال: 45210" />
+        </Field>
+        <div className="aj-field">
+          <span className="aj-field-l">الوقود</span>
+          <FuelPicker value={fuel} onChange={setFuel} />
+        </div>
+        <button type="button" className="aj-btn aj-btn-ink" disabled={!allDone || !kmOk || sending} onClick={finish}>
+          {sending ? 'جاري الإرسال…' : 'إرسال التسليم'}
         </button>
         {!allDone && <p className="aj-muted aj-small">صوّر الزوايا الثمان أولاً.</p>}
+        {allDone && !kmOk && <p className="aj-muted aj-small">اكتب قراءة العداد.</p>}
         {error && <p className="ins-err" role="alert">{error}</p>}
       </section>
     </>
   )
 }
 
-function ClaimView({ rental, rentalId, claim, setClaim, shots }) {
+function Sent({ head, rental }) {
+  return (
+    <>
+      {head}
+      <div className="aj-wrap ins-foot">
+        <div className="aj-note">
+          <p><strong>{Icon.check} وصلنا التسليم.</strong> العداد {rental.odometer_km.toLocaleString('en-US')} كم، والوقود {rental.fuel_eighths}/8.</p>
+          <p>سلّم المفتاح للمكتب. لما يستلم السيارة نقارن صور التسليم بصور الاستلام ويطلع لك تقرير الإرجاع هنا.</p>
+        </div>
+        <Link className="aj-btn aj-btn-ghost" to={ROUTES.myBookings}>حجوزاتي {Icon.arrow}</Link>
+      </div>
+    </>
+  )
+}
+
+function ReportView({ rental, rentalId, report }) {
   const [filter, setFilter] = useState('all')
   const [sel, setSel] = useState(null)
-  const [busy, setBusy] = useState(null)
-  const [error, setError] = useState(null)
 
-  const items = claim.damages
+  const items = report.damages
   const count = (ids) => items.filter((i) => ids.includes(i.status)).length
   const shown = useMemo(() => {
     const f = FILTERS.find((x) => x.id === filter)
     return f.match ? items.filter((i) => f.match.includes(i.status)) : items
   }, [items, filter])
   const current = items.find((i) => i.damage.damage_id === sel) ?? shown[0] ?? items[0]
-  const canReview = !REVIEW_CLOSED.includes(claim.status)
   const waiting = count(['needs_confirmation'])
-
-  async function review(item, confirmed) {
-    const id = item.damage.damage_id
-    setBusy(id)
-    setError(null)
-    try {
-      const updated = await reviewDamage(claim.claim_id, id, confirmed)
-      if (config.mock) {
-        // Mock mode returns the same fixture every time: show the decision locally.
-        setClaim((c) => ({ ...c, damages: c.damages.map((x) => (x.damage.damage_id === id ? { ...x, status: confirmed ? 'confirmed' : 'rejected' } : x)) }))
-      } else {
-        setClaim(updated)
-      }
-    } catch {
-      setError('تعذّر حفظ المراجعة. حاول مرة ثانية.')
-    } finally {
-      setBusy(null)
-    }
-  }
+  const reviewing = report.status === 'awaiting_office_review'
 
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="كل ضرر في صور التسليم، مقارنة بصور الاستلام. الضرر اللي يحتاج تأكيد ما ينحسب إلا إذا أكده الموظف.">
-        <p className="ins-chip-status">حالة المطالبة {claim.claim_id}: <strong>{CLAIM_STATUS[claim.status] ?? claim.status}</strong></p>
+      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="كل ضرر في صور التسليم، مقارنة بصور الاستلام. الضرر اللي يحتاج تأكيد ما ينحسب عليك إلا إذا أكده المكتب.">
+        <p className="ins-chip-status">تقرير الإرجاع {report.report_id}: <strong>{REPORT_STATUS[report.status] ?? report.status}</strong></p>
       </RentalHead>
 
       <div className="aj-wrap">
@@ -135,7 +162,7 @@ function ClaimView({ rental, rentalId, claim, setClaim, shots }) {
           <div><dt>سابق</dt><dd>{count(['pre_existing'])}</dd></div>
           <div><dt>مرفوض</dt><dd>{count(['rejected'])}</dd></div>
         </dl>
-        {waiting > 0 && canReview && <div className="aj-note"><p>فيه {waiting} {waiting === 1 ? 'ضرر يحتاج' : 'أضرار تحتاج'} تأكيد الموظف قبل اعتماد المطالبة.</p></div>}
+        {reviewing && <div className="aj-note"><p>المكتب يراجع التقرير الحين{waiting > 0 ? `، وفيه ${waiting} ${waiting === 1 ? 'ضرر يحتاج' : 'أضرار تحتاج'} تأكيد` : ''}. المبلغ النهائي يطلع بعد ما يعتمده.</p></div>}
       </div>
 
       {items.length === 0 ? (
@@ -172,24 +199,24 @@ function ClaimView({ rental, rentalId, claim, setClaim, shots }) {
             </ul>
           </div>
 
-          {current && <Detail item={current} items={items} shots={shots} canReview={canReview} busy={busy === current.damage.damage_id} onReview={review} onSelect={setSel} />}
+          {current && <Detail item={current} items={items} onSelect={setSel} />}
         </div>
       )}
 
       <div className="aj-wrap ins-foot">
-        {error && <p className="ins-err" role="alert">{error}</p>}
-        <Link className="aj-btn aj-btn-ink" to={`/settlement/${rentalId}`}>الانتقال للمخالصة {Icon.arrow}</Link>
+        <Link className="aj-btn aj-btn-ink" to={`/report/${rentalId}`}>{report.status === 'awaiting_renter' ? 'المبلغ والدفع' : 'تقرير الإرجاع'} {Icon.arrow}</Link>
       </div>
     </>
   )
 }
 
-function Detail({ item, items, shots, canReview, busy, onReview, onSelect }) {
+function Detail({ item, items, onSelect }) {
   const d = item.damage
   const [label, tone] = STATUS_TAG[item.status] ?? [item.status, '']
   const tampered = item.photo_status === 'tampered'
   const sameView = items.filter((i) => i.damage.view === d.view)
-  const afterSrc = shots[d.view]?.url ?? photoSrc(d.photo_after)
+  const share = item.decision?.renter_amount_sar
+  const charged = (item.status === 'new' || item.status === 'confirmed') && !tampered
 
   return (
     <aside className="ins-detail" aria-live="polite">
@@ -214,7 +241,7 @@ function Detail({ item, items, shots, canReview, busy, onReview, onSelect }) {
         <figure>
           <figcaption>التسليم</figcaption>
           <PhotoOverlay
-            src={afterSrc}
+            src={photoSrc(d.photo_after)}
             alt={`صورة التسليم — ${VIEW_LABEL[d.view]} مع الأضرار محددة`}
             path={d.photo_after}
             fallback="صورة التسليم غير متاحة هنا"
@@ -226,23 +253,12 @@ function Detail({ item, items, shots, canReview, busy, onReview, onSelect }) {
       </div>
 
       {tampered && <p className="ins-err">بصمة هذي الصورة ما تطابق المحفوظة، فتم تسجيلها في سجل التدقيق واستبعادها من الاحتساب.</p>}
-      {item.status === 'pre_existing' && <p className="aj-muted">موجود في صور الاستلام، فما ينحسب على المستأجر.</p>}
-      {item.status === 'rejected' && <p className="aj-muted">رفضه الموظف، فما ينحسب على المستأجر.</p>}
-      {(item.status === 'new' || item.status === 'confirmed') && !tampered && (
-        <p className="aj-muted">{item.decision ? 'يدخل في المخالصة حسب بند الوثيقة.' : 'ضرر جديد. يُحسب في المخالصة بعد التقدير.'}</p>
-      )}
-
-      {item.status === 'needs_confirmation' && (
-        canReview ? (
-          <div className="ins-review">
-            <p>النموذج غير متأكد. قارن الصورتين وقرّر:</p>
-            <div className="ins-actions">
-              <button type="button" className="aj-btn aj-btn-ink" disabled={busy} onClick={() => onReview(item, true)}>تأكيد: ضرر جديد</button>
-              <button type="button" className="aj-btn aj-btn-ghost" disabled={busy} onClick={() => onReview(item, false)}>رفض: ليس ضرراً جديداً</button>
-            </div>
-          </div>
-        ) : <p className="aj-muted">المطالبة معتمدة، فما تقدر تغيّر المراجعة.</p>
-      )}
+      {item.status === 'pre_existing' && <p className="aj-muted">موجود في صور الاستلام، فما ينحسب عليك.</p>}
+      {item.status === 'rejected' && <p className="aj-muted">رفضه المكتب، فما ينحسب عليك.</p>}
+      {item.status === 'needs_confirmation' && <p className="aj-muted">النموذج غير متأكد منه، فالمكتب يراجعه. ما ينحسب عليك إلا إذا أكده.</p>}
+      {charged && (share != null
+        ? <p>حصتك من الإصلاح: <strong>{sar(share)}</strong>{item.decision.clause ? ` (${item.decision.clause.ref})` : ''}</p>
+        : <p className="aj-muted">ضرر جديد. المكتب يدخل تكلفة الإصلاح من فاتورة الورشة، وحصتك محدودة بسقف عقدك.</p>)}
     </aside>
   )
 }
