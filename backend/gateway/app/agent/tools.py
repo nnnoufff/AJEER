@@ -222,6 +222,7 @@ _TGA_WORDING = [
     (re.compile(r"قبل (?:نهاية|انتهاء)|بدري|early"), "سياسة إعادة السيارة قبل انتهاء مدة العقد"),
     (re.compile(r"عطل|تعطل|سحب|breakdown"), "نقل السيارة المتعطلة واستبدال السيارة عند الخلل الفني"),
     (re.compile(r"ضرر|أضرار|اضرار|تقدير|damage"), "تقدير الضرر الواقع على السيارة عن طريق جهة التقييم المعتمدة"),
+    (re.compile(r"وقود|بنزين|البانزين|fuel"), "كمية الوقود في السيارة عند التسليم لا تقل عن الربع"),
 ]
 
 
@@ -292,7 +293,7 @@ def _why_status(item) -> str:
                                else "ما قدر نظام الفحص يقارنه بصورة الاستلام لنفس الزاوية")
                               + "، فيحتاج تأكيد موظف المكتب وما ينحسب قبل التأكيد",
         "confirmed": "أكّده موظف المكتب، وتكلفة الإصلاح من فاتورة أو عرض سعر الورشة",
-        "rejected": "موظف المكتب رفضه بعد المراجعة، فما ينحسب",
+        "rejected": "موظف المكتب استبعد هذا الضرر بعد المراجعة، فما ينحسب على العميل",
     }[item.status.value]
 
 
@@ -344,6 +345,9 @@ def rental_report(rental_id: str) -> dict:
         "found": True, "report_id": rep.report_id, "status": rep.status.value,
         "status_ar": _REPORT_STATUS_AR.get(rep.status.value, rep.status.value), "damages": damages, "fees": fees,
         "renter_total_sar": rep.renter_total_sar, "dispute_reason": rep.dispute_reason,
+        "dispute_ar": ("العميل اعترض على التقرير، والاعتراض للحين عند المكتب يراجعه: ما انرفض ولا انقبل. إذا ما اتفقوا، "
+                       "يقيّم الضرر مقيّم معتمد من الهيئة السعودية للمقيمين المعتمدين (تقييم)، ويتحمل تكلفة التقرير "
+                       "الطرف المخطئ (لائحة تأجير السيارات الخاصة، المادة 56)") if rep.status.value == "disputed" else None,
         "clauses": _clauses(*damages, *fees),
         "note": "AJEER never estimates a repair cost: the office enters it from the workshop invoice or quote. "
                 "A dispute goes to an appraiser accredited by تقييم (TGA regulation 4801, Art. 56).",

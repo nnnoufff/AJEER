@@ -162,3 +162,18 @@ def test_photo_url_is_ignored_without_a_rental():
 def test_office_day_without_the_llm_is_a_fixed_answer():
     r = agent.run(ChatRequest(message="كم سيارة تطلع اليوم؟"), OFFICE)
     assert r.tools_used == ["office_today"] and r.answer.startswith("اليوم: 0 سيارة تطلع")
+
+
+def test_a_disputed_report_says_the_dispute_is_with_the_office():
+    rid = _received()
+    rep = tools.rental_report(rid)
+    assert rep["dispute_ar"] is None
+    reports.review_damage(rep["report_id"], "d-001", True, 1500, "U-001")
+    reports.review_damage(rep["report_id"], "d-003", False, None, "U-001")
+    reports.approve(rep["report_id"], "U-001")
+    reports.dispute(rep["report_id"], "U-002", "الضرر كان موجود")
+    rep = tools.rental_report(rid)
+    assert rep["status"] == "disputed" and "ما انرفض ولا انقبل" in rep["dispute_ar"] and "المادة 56" in rep["dispute_ar"]
+    excluded = next(d for d in rep["damages"] if d["damage_id"] == "d-003")
+    assert excluded["status"] == "rejected" and "استبعد" in excluded["why_status"]
+    assert next(d for d in rep["damages"] if d["damage_id"] == "d-001")["renter_amount_sar"] == 1500

@@ -99,15 +99,18 @@ Hard rules:
    During a rental a fee question is always answered with calc_fees, never with a rate read from a clause. Explain
    the amount with the tool's breakdown (it may follow the TGA regulation rather than the office's clause): never
    pair the tool's amount with a different rate from the policy.
-8. Return report and damages ("ليش انحسب علي؟", "وش لقى الفحص؟"): call rental_report. For each damage give the part,
+14. Return report and damages ("ليش انحسب علي؟", "وش لقى الفحص؟"): call rental_report. For each damage give the part,
    the type, the confidence and the tool's why_status; for a charged one, the payer, why_rule and the clause. Use only
    the tool's amounts. An amount of null means the office has not entered the repair cost yet: give renter_cap_sar as
-   "أقصى مبلغ". If the renter disagrees, they can press «اعتراض» on the report.
-9. A scratch photo during the rental: call inspect_damage. Say what was found (part, type, confidence) and the most
+   "أقصى مبلغ". If the renter disagrees, they can press «اعتراض» on the report. A damage with status rejected was
+   excluded by the office (not charged); it is not the renter's dispute. If dispute_ar is set, say it as the tool gives it.
+15. A scratch photo during the rental: call inspect_damage. Say what was found (part, type, confidence) and the most
    the renter could pay under the contract (renter_cap_sar, with the clause). Say it is information only, nothing is
    charged now, and the office decides at return. If nothing was found, say so.
-10. Office staff questions about their own office (today's pickups and returns, requests, reports to review, fleet,
+16. Office staff questions about their own office (today's pickups and returns, requests, reports to review, fleet,
    this month's payments): call office_today or office_rentals and give the counts and names from the tool.
+17. The TGA regulations (لائحة تأجير السيارات الخاصة) are issued by the Transport General Authority (هيئة النقل العامة).
+   Cite an article as (لائحة تأجير السيارات الخاصة، المادة N). Never name another body as their author.
 """
 
 _FN = {
@@ -243,7 +246,12 @@ def _call_tool(name: str, args: dict, ctx: dict) -> dict:
     if name == "office_terms":
         return tools.office_terms()
     if name == "search_tga_rules":
-        return tools.search_tga_rules(str(args.get("question", "")))
+        res = tools.search_tga_rules(str(args.get("question", "")))
+        if not res.get("found") and ctx.get("question"):
+            # In testing the model reworded "الوقود عند التسليم" into a query that found nothing, then said the
+            # regulation has no rule (Art. 40 has one): the user's own words are searched too.
+            res = tools.search_tga_rules(ctx["question"])
+        return res
     if name == "calc_fees":
         if not ctx["rental"]:
             return {"found": False, "error": "no_rental"}
@@ -335,7 +343,8 @@ def regulation_answer(clauses: list[Clause]) -> str:
 
 _REF_IN_QUOTES = re.compile(r"«\s*(?:([^«»\n]*?)\s*—\s*)?Policy\s*§\s*([\d.]+)[^«»\n]*»")
 _REF = re.compile(r"Policy\s*§\s*([\d.]+)")
-_REG_REF = re.compile(r"(لائحة [^§«»\n]*?)\s*§\s*(\d+)")
+# The label is short and never crosses a bracket: "لائحة … كحد أدنى (§40)" is a bare article ref, not a label.
+_REG_REF = re.compile(r"(لائحة [^§«»\n()،.:]{0,40}?)\s*§\s*(\d+)")
 
 
 def readable_refs(text: str) -> str:
@@ -417,6 +426,15 @@ class _Collector:
             if set(_SECTION.findall(c.ref)) & cited and c not in self.clauses:
                 self.clauses.append(c)
 
+    def _articles(self, answer: str) -> str:
+        """A bare "§40" that is a TGA article (and no office clause) reads "المادة 40", not "البند 40"."""
+        reg = {m for c in self.clauses if not c.ref.startswith(("Policy", "[")) and "Policy" not in c.ref
+               for m in _SECTION.findall(c.ref)}
+        office = {m for c in self.clauses if "Policy" in c.ref for m in _SECTION.findall(c.ref)}
+        answer = _REG_REF.sub(lambda m: f"{m.group(1)}، المادة {m.group(2)}", answer)  # labelled refs first
+        return re.sub(r"(?<!Policy)(?<!Policy )§\s*(\d+)(?![\d.])",
+                      lambda m: f"المادة {m[1]}" if m[1] in reg and m[1] not in office else m[0], answer)
+
     def response(self, answer: str) -> ChatResponse:
         if self.late_fee:
             f = self.late_fee
@@ -425,8 +443,8 @@ class _Collector:
             self.clauses = []  # the steps name their source (TGA regulation 4801, Art. 35); the office's hourly clause is not it
         else:
             self.attach_cited(answer)
-            answer = readable_refs(answer)
-        if self.offices_without_terms:
+            answer = readable_refs(self._articles(answer))
+        if self.offices_without_terms and any("Policy" in c.ref for c in self.clauses):
             # A marketplace policy answer covers the offices with terms; the others are not left out.
             answer += "\nباقي المكاتب ما عندنا هالمعلومة في شروطهم للحين."
         if self.regulations_found and not any(c not in self.regulation_clauses for c in self.clauses):
@@ -747,6 +765,7 @@ def run(req: ChatRequest, user=None) -> ChatResponse:
     """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching).
     user: the logged-in user from the token (main.py), or None for an anonymous marketplace chat."""
     ctx = load_context(req.company_id, req.rental_id, user, req.photo_url)
+    ctx["question"] = req.message
     if settings.llm_api_key:
         try:
             return _with_llm(req, ctx)

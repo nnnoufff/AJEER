@@ -324,3 +324,32 @@ def test_cars_awaiting_review_are_not_offered():
 
 def test_double_brackets_around_a_ref_are_removed():
     assert agent.readable_refs("مبلغ التحمل ((«Policy §4.2»)).") == "مبلغ التحمل (البند 4.2)."
+
+
+def test_a_bare_tga_article_reads_as_an_article():
+    from ajeer_contracts.common import Clause
+    col = agent._Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §40 (p. 1)", text="..."), Clause(ref="Policy §4.2 (p. 2)", text="...")]
+    out = col.response("ربع خزان على الأقل (§40)، والتحمل «Policy §4.2».")
+    assert "(المادة 40)" in out.answer and "(البند 4.2)" in out.answer
+
+
+def test_tga_search_falls_back_to_the_users_words(monkeypatch):
+    asked = []
+
+    def search(q):
+        asked.append(q)
+        return {"found": q == "الوقود عند التسليم", "clauses": []}
+
+    monkeypatch.setattr(tools, "search_tga_rules", search)
+    out = agent._call_tool("search_tga_rules", {"question": "fuel rule"}, {"question": "الوقود عند التسليم"})
+    assert out["found"] and asked == ["fuel rule", "الوقود عند التسليم"]
+
+
+def test_a_regulation_name_far_before_the_ref_is_not_its_label():
+    from ajeer_contracts.common import Clause
+    col = agent._Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §40 (p. 1)", text="...")]
+    out = col.response("حسب لائحة تأجير السيارات الخاصة، لازم ربع الخزان كحد أدنى (§40).").answer
+    assert "(المادة 40)" in out and "(،" not in out
+    assert agent.readable_refs("(لائحة تأجير السيارات الخاصة §35)") == "(لائحة تأجير السيارات الخاصة، المادة 35)"
