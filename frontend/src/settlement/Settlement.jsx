@@ -1,13 +1,17 @@
 // Member 3 — return report for the renter: every amount with its reason and clause; pay or dispute.
 // AJEER never estimates a repair cost: the office entered it, and the contract caps the renter's share.
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, Field, Icon, Modal, Pill } from '../ui/index.js'
 import { DAMAGE_STATE, fRange, num, officeOf, reportOf, REPORT_STATUS } from '../demo/logic.js'
 import { useDemo } from '../demo/store.jsx'
 import './report.css'
 
-function Line({ title, amount, why, clause, tag, open, onToggle }) {
+// VITE_DEMO=true (default): the demo store, no backend. VITE_DEMO=false: the gateway API (SettlementApi.jsx).
+const DEMO = (import.meta.env.VITE_DEMO ?? 'true') === 'true'
+const SettlementApi = lazy(() => import('./SettlementApi.jsx'))
+
+export function Line({ title, amount, why, clause, tag, open, onToggle }) {
   return (
     <li className={open ? 'open' : ''}>
       <button type="button" aria-expanded={open} onClick={onToggle}>
@@ -24,6 +28,11 @@ function Line({ title, amount, why, clause, tag, open, onToggle }) {
 }
 
 export default function Settlement() {
+  if (!DEMO) return <Suspense fallback={null}><SettlementApi /></Suspense>
+  return <SettlementDemo />
+}
+
+function SettlementDemo() {
   const { rentalId } = useParams()
   const { bookings, cars, payReport, dispute } = useDemo()
   const [open, setOpen] = useState(0)

@@ -1,4 +1,5 @@
 // Member 3 — search and compare cars across offices (Booking / Turo style: filters on top, results grid).
+// Data: the demo store (VITE_DEMO, default) or GET /cars/search through the gateway (see source.js).
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Empty, Icon } from '../ui/index.js'
@@ -7,9 +8,11 @@ import { DEFAULT_FROM, DEFAULT_TO, toIso } from '../demo/dates.js'
 import { search } from '../demo/logic.js'
 import { useDemo } from '../demo/store.jsx'
 import CarCard from './CarCard.jsx'
+import { DEMO, useApiSearch } from './source.js'
 import './search.css'
 
-const SORTS = [['price', 'الأرخص'], ['rating', 'الأعلى تقييماً']]
+// Office ratings exist in the demo data only; the API has none yet.
+const SORTS = DEMO ? [['price', 'الأرخص'], ['rating', 'الأعلى تقييماً']] : [['price', 'الأرخص']]
 
 const carsWord = (n) => (n === 1 ? 'سيارة وحدة' : n === 2 ? 'سيارتين' : n <= 10 ? `${n} سيارات` : `${n} سيارة`)
 const officesWord = (n) => (n === 1 ? 'مكتب واحد' : n === 2 ? 'مكتبين' : `${n} مكاتب`)
@@ -24,11 +27,12 @@ export default function CarSearch() {
   const sort = p.get('sort') || 'price'
   const set = (k, v) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); setP(n, { replace: true }) }
 
+  const api = useApiSearch({ startAt: toIso(from), endAt: toIso(to), category: cat, maxDailyRate: budget, enabled: !DEMO })
   const res = useMemo(() => {
-    const r = search({ cars, bookings, start: toIso(from), end: toIso(to), cat, budget })
-    if (sort === 'rating') r.offers = [...r.offers].sort((a, b) => b.office.rating - a.office.rating)
+    const r = DEMO ? search({ cars, bookings, start: toIso(from), end: toIso(to), cat, budget }) : { offers: api.offers, alternatives: api.alternatives }
+    if (sort === 'rating') r.offers = [...r.offers].sort((a, b) => (b.office.rating ?? 0) - (a.office.rating ?? 0))
     return r
-  }, [cars, bookings, from, to, cat, budget, sort])
+  }, [cars, bookings, from, to, cat, budget, sort, api.offers, api.alternatives])
 
   const qs = `?from=${from}&to=${to}`
   const catLabel = CATEGORIES.find((c) => c.id === cat)?.label
@@ -78,7 +82,11 @@ export default function CarSearch() {
       )}
       {!res.alternatives && <p className="aj-muted aj-count">{carsWord(res.offers.length)} من {officesWord(new Set(res.offers.map((o) => o.office.id)).size)}</p>}
 
-      {res.offers.length ? (
+      {!DEMO && api.error ? (
+        <Empty title="تعذّر جلب السيارات" text="تأكد إن الخادم شغّال وحاول مرة ثانية." />
+      ) : !DEMO && api.loading ? (
+        <p className="aj-muted" role="status">جاري البحث…</p>
+      ) : res.offers.length ? (
         <div className="aj-results">{res.offers.map((o) => <CarCard key={o.car.id} offer={o} qs={qs} />)}</div>
       ) : (
         <Empty title="ما فيه سيارات متاحة بهالتواريخ" text="جرّب تواريخ ثانية." />
