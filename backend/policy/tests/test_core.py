@@ -266,3 +266,17 @@ def test_ingest_script_indexes_and_saves_terms(index_dir, tmp_path, monkeypatch,
     assert extract.load_evidence("CO-01")["deductible_sar"]["ref"] == "Policy §4.2 (p. 2)"
     assert "===== page 3" in (tmp_path / "out" / "terms.pages.txt").read_text(encoding="utf-8")
     assert rag.retrieve("CO-01", "نسبة التحمل", 1)[0].ref == "Policy §4.2 (p. 2)"
+
+
+def test_long_clause_parts_keep_who_they_bind():
+    """A long article is split into parts; a later part is a list item, so it repeats the article's opening
+    (otherwise "تحمل تكاليف قطع الغيار" reads as a renter's cost when the article binds the office)."""
+    from app.core.segment import MAX_CHARS, segment
+
+    items = "\n".join(f"التزام رقم {i} على مقدم الخدمة تجاه المستفيد في كل عقد تأجير." for i in range(60))
+    text = f"المادة الأربعون:\nيلتزم مقدم الخدمة بالآتي:\n{items}\nتحمل تكاليف قطع الغيار الاستهلاكية."
+    parts = [s for s in segment(text) if s.number == "40"]
+    assert len(parts) > 1 and len(text) > MAX_CHARS
+    assert parts[0].text.startswith("المادة الأربعون:")
+    for later in parts[1:]:
+        assert later.text.startswith("المادة الأربعون: يلتزم مقدم الخدمة بالآتي: … ")

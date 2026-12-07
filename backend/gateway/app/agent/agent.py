@@ -83,6 +83,10 @@ Hard rules:
    search_tga_rules found one; (b) "وكل مكتب له شروطه:" then the value per office with that office's clause ref
    (for example «مكتب الريم — Policy §4.2»). Do not mention the offices with found=false: the app lists them under
    your answer. Never present one office's value as the answer for the marketplace.
+   A TGA clause part that starts "المادة ...: <opening> … <item>" is one item of that article: the opening says who it
+   binds ("يلتزم مقدم الخدمة" = the office must, "يتحمل المستفيد" = the renter pays). Never turn an office's duty into a renter's cost.
+   If an office's value differs from the TGA rule (for example a late fee per hour against the TGA formula), give the
+   TGA rule first and say the regulation is what applies; still name the office's clause.
 13. During a rental the context gives the renter's booking (car, office, dates, total paid, status). Answer about it
    with its own details: "حجزك ينتهي ...". For an extension: if the user gave the number of days, call
    calc_fees(kind="extend", days=N) and say the extra cost, the end date after the extension (end_after_extension)
@@ -253,6 +257,7 @@ def regulation_answer(clauses: list[Clause]) -> str:
 
 _REF_IN_QUOTES = re.compile(r"«\s*(?:([^«»\n]*?)\s*—\s*)?Policy\s*§\s*([\d.]+)[^«»\n]*»")
 _REF = re.compile(r"Policy\s*§\s*([\d.]+)")
+_REG_REF = re.compile(r"(لائحة [^§«»\n]*?)\s*§\s*(\d+)")
 
 
 def readable_refs(text: str) -> str:
@@ -260,6 +265,7 @@ def readable_refs(text: str) -> str:
     The clause itself (office, page, text) is attached under the answer."""
     text = _REF_IN_QUOTES.sub(lambda m: f"{m.group(1) + ' ' if m.group(1) else ''}(البند {m.group(2)})", text)
     text = _REF.sub(lambda m: f"البند {m.group(1)}", text)
+    text = _REG_REF.sub(lambda m: f"{m.group(1)}، المادة {m.group(2)}", text)  # TGA regulations cite articles
     text = re.sub(r"\s*\(p\.\s*\d+\)", "", text)
     text = re.sub(r"§\s*([\d.]+)", r"البند \1", text)
     return text.replace("[مثال] ", "")
@@ -298,7 +304,7 @@ class _Collector:
             self.search_missed = True
         if name == "calc_fees":
             if result.get("found") and result.get("kind") == "late_return":
-                # In testing the model paired the tool's amount (TGA Art. 26 formula) with the clause's hourly rate.
+                # In testing the model paired the tool's amount (TGA regulation 4801 Art. 35 formula) with the clause's hourly rate.
                 self.late_fee = result
                 return
             if result.get("found") and result.get("clause"):
@@ -337,7 +343,7 @@ class _Collector:
             f = self.late_fee
             answer = (f"تأخير التسليم عليه {f['amount_sar']:g} ريال: {'، '.join(f['breakdown'])}. "
                       "المبلغ النهائي يتحسب من وقت ما يستلم المكتب السيارة.")
-            self.clauses = []  # the steps name their source (TGA Art. 26); the office's hourly clause is not it
+            self.clauses = []  # the steps name their source (TGA regulation 4801, Art. 35); the office's hourly clause is not it
         else:
             self.attach_cited(answer)
             answer = readable_refs(answer)

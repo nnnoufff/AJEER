@@ -4,6 +4,7 @@ Policy answers come from the policy service (Member 2): every confident answer c
 answer returns found=False and needs_staff=True, so the agent hands over to the office instead of guessing.
 """
 
+import re
 from datetime import date, datetime, timedelta, timezone
 
 from ajeer_contracts.common import CarCategory
@@ -196,9 +197,26 @@ def _best(scopes: list[str], question: str) -> dict:
     return results[0] if results else {"found": False, "needs_staff": True, "clauses": []}
 
 
+# Renters ask in their words ("رسوم التأخير"); the regulation says "تكلفة ساعات التأخير". The regulation's own wording
+# is added to the query for the core topics so its article is found (retrieval only: the answer still quotes the article).
+_TGA_WORDING = [
+    (re.compile(r"تأخ|تاخ|متأخر|late"), "تحتسب قيمة ساعات التأخير عن الموعد المحدد لإعادة السيارة"),
+    (re.compile(r"تمديد|امدد|أمدد|يمدد|extend"), "يمدد العقد بطلب من المستفيد بعد موافقة مقدم الخدمة"),
+    (re.compile(r"تحمل|التحمل|deductible"), "نسبة التحمل في العقد حسب وثيقة التأمين"),
+    (re.compile(r"قبل (?:نهاية|انتهاء)|بدري|early"), "سياسة إعادة السيارة قبل انتهاء مدة العقد"),
+    (re.compile(r"عطل|تعطل|سحب|breakdown"), "نقل السيارة المتعطلة واستبدال السيارة عند الخلل الفني"),
+    (re.compile(r"ضرر|أضرار|اضرار|تقدير|damage"), "تقدير الضرر الواقع على السيارة عن طريق جهة التقييم المعتمدة"),
+]
+
+
+def tga_query(question: str) -> str:
+    extra = [w for rx, w in _TGA_WORDING if rx.search(question)]
+    return " ".join([question, *extra])
+
+
 def search_tga_rules(question: str) -> dict:
-    """The TGA rental regulations (articles: contract, extension, late return, insurance...): the rule for every office."""
-    return {**_best(settings.tga_rule_scopes, question), "source": "TGA rental regulation"}
+    """The TGA private-car rental regulation (articles: contract, extension, late return, insurance...): the rule for every office."""
+    return {**_best(settings.tga_rule_scopes, tga_query(question)), "source": "TGA rental regulation"}
 
 
 def search_regulations(question: str) -> dict:

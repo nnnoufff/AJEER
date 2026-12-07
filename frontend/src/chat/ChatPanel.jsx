@@ -69,6 +69,8 @@ const HELLO = {
 export function clauseLabel(ref) {
   const m = ref.match(/^(?:(.*?)\s+—\s+)?Policy\s*§\s*([\d.]+)/)
   if (m) return [m[1]?.replace(/^\[مثال\]\s*/, ''), `البند ${m[2]}`].filter(Boolean).join(' · ')
+  const reg = ref.match(/^(لائحة [^§]*?)\s*§\s*(\d+)/) // TGA regulation: cite the article
+  if (reg) return `${reg[1]} · المادة ${reg[2]}`
   return ref.replace(/\s*\(p\.\s*(\d+)\)/, ' (ص $1)')
 }
 
