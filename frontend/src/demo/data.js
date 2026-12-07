@@ -1,8 +1,19 @@
+import { CATALOG } from './catalog.js'
+
 // Member 4 — demo data for the office visits. Runs in the browser only (no backend).
 // Offices are fictional. Numbers and clauses are examples. Dates are relative to today so "today" always has work.
 // A car from the gateway has no photo yet: a neutral placeholder, never a photo of another car.
 const NO_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#f1ece4"/><path d="M48 62h64M54 62l6-14h40l6 14M52 62v8M108 62v8" stroke="#a89c8c" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="62" cy="70" r="5" fill="#a89c8c"/><circle cx="98" cy="70" r="5" fill="#a89c8c"/></svg>')}`
-export const img = (id, w = 1200) => (id ? `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70` : NO_PHOTO)
+export const img = (id, w = 1200) => (!id ? NO_PHOTO : /^(\/|data:|https?:)/.test(id) ? id : `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`)
+
+// Car photos of the real offices: src/assets/cars/<office id>/<car id>/main.jpg is the photo the site shows, the other files
+// (02.jpg, 03.jpg ...) are the car's gallery. jpg, png, webp. No folder = no photo (the cards show an icon).
+const PHOTO_FILES = import.meta.glob('../assets/cars/**/*.{jpg,jpeg,png,webp,avif}', { eager: true, import: 'default' })
+const carPhotos = (office, id) => {
+  const hits = Object.keys(PHOTO_FILES).filter((k) => k.includes(`/${office}/${id}/`)).sort()
+  const main = hits.find((k) => /\/main\.\w+$/i.test(k)) ?? hits[0]
+  return { photo: main ? PHOTO_FILES[main] : null, gallery: hits.filter((k) => k !== main).map((k) => PHOTO_FILES[k]) }
+}
 
 export const PHOTOS = {
   lcBlack: 'photo-1650530579355-7ad9d4766043',
@@ -15,7 +26,8 @@ export const PHOTOS = {
 
 const clause = (ref, text) => ({ ref, text })
 
-export const OFFICES = [
+// Terms of the example offices, reused as templates until each real office uploads its own policy.
+const TEMPLATES = [
   {
     id: 'CO-01', name: 'مكتب الريم', city: 'الرياض', area: 'العليا', rating: 4.8, trips: 1240,
     terms: {
@@ -63,23 +75,23 @@ export const OFFICES = [
   },
 ]
 
+export const OFFICES = CATALOG.map((c, i) => ({
+  id: c.id, name: c.name, city: 'الرياض', area: '', rating: null, trips: null, terms: TEMPLATES[i % TEMPLATES.length].terms,
+}))
+
 export const CATEGORIES = [
   { id: 'suv', label: 'دفع رباعي' },
   { id: 'family', label: 'عائلية' },
   { id: 'sedan', label: 'سيدان' },
 ]
 
-export const CARS = [
-  { id: 'CAR-01', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 520, plate: 'ر ي د 1234', photo: PHOTOS.lcBlack, status: 'available', km: 18200 },
-  { id: 'CAR-02', office: 'CO-01', name: 'كروس أوفر', year: 2024, cat: 'family', seats: 5, price: 290, plate: 'ر ي د 2290', photo: PHOTOS.crossover, status: 'rented', km: 9400 },
-  { id: 'CAR-03', office: 'CO-01', name: 'SUV مدمجة', year: 2021, cat: 'family', seats: 5, price: 190, plate: 'ر ي د 7730', photo: PHOTOS.compact, status: 'awaiting_review', km: 41200 },
-  { id: 'CAR-04', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2019, cat: 'suv', seats: 7, price: 390, plate: 'ر ي د 5521', photo: PHOTOS.lcSilver, status: 'available', km: 88300 },
-  { id: 'CAR-05', office: 'CO-02', name: 'تويوتا لاندكروزر', year: 2022, cat: 'suv', seats: 8, price: 480, plate: 'ج د ه 4410', photo: PHOTOS.lcWhite, status: 'available', km: 30100 },
-  { id: 'CAR-06', office: 'CO-02', name: 'كروس أوفر', year: 2023, cat: 'family', seats: 5, price: 340, plate: 'ج د ه 2291', photo: PHOTOS.crossover, status: 'available', km: 15800 },
-  { id: 'CAR-07', office: 'CO-02', name: 'SUV مدمجة', year: 2022, cat: 'family', seats: 5, price: 175, plate: 'ج د ه 8812', photo: PHOTOS.compact, status: 'available', km: 27300 },
-  { id: 'CAR-08', office: 'CO-03', name: 'SUV كلاسيكية', year: 2022, cat: 'family', seats: 5, price: 160, plate: 'ق ص م 3307', photo: PHOTOS.classic, status: 'available', km: 52000 },
-  { id: 'CAR-09', office: 'CO-03', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 450, plate: 'ق ص م 9001', photo: PHOTOS.lcBlack, status: 'maintenance', km: 22700 },
-]
+// Car status of the demo bookings below (CAR-07 is out on a rental, CAR-03 is waiting for the office to review its return).
+const STATUS = { 'CAR-07': 'rented', 'CAR-03': 'awaiting_review' }
+
+export const CARS = CATALOG.flatMap((o) => o.cars.map((c) => ({
+  id: c.id, office: o.id, name: c.name, year: c.year, cat: c.cat, seats: c.seats, price: c.price,
+  plate: 'غير محدد', ...carPhotos(o.id, c.id), status: STATUS[c.id] ?? 'available', km: 20000,
+})))
 
 export const VIEWS = [
   { id: 'front', label: 'الأمام' },
@@ -117,7 +129,7 @@ export function seedBookings() {
     { id: 'R-0433', car: 'CAR-01', renter: 'فهد', phone: '0559876543', start: at(5), end: at(8), status: 'requested', paid: true, created: at(0, 8, 12) },
     { id: 'R-0434', car: 'CAR-04', renter: 'ريم', phone: '0501112233', start: at(2), end: at(4), status: 'requested', paid: true, created: at(0, 9, 3) },
     { id: 'R-0431', car: 'CAR-04', renter: 'سارة', phone: '0504445566', start: at(0, 12), end: at(1, 12), status: 'contracted', paid: true, tajeer: 'TJ-MOCK-000431' },
-    { id: 'R-0412', car: 'CAR-02', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-3, 10, 30), end: at(0, 18), status: 'active', paid: true, tajeer: 'TJ-MOCK-000412',
+    { id: 'R-0412', car: 'CAR-07', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-3, 10, 30), end: at(0, 18), status: 'active', paid: true, tajeer: 'TJ-MOCK-000412',
       pickup: { km: 9100, fuel: 8, damages: [DMG.oldScratch] } },
     { id: 'R-0405', car: 'CAR-03', renter: 'نورة', phone: '0507778899', start: at(-4), end: at(-1), status: 'returned', paid: true, tajeer: 'TJ-MOCK-000405',
       pickup: { km: 40300, fuel: 8, damages: [DMG.oldScratch] },
@@ -125,13 +137,13 @@ export function seedBookings() {
       report: { status: 'awaiting_office_review', damages: [
         { ...DMG.dent, state: 'new' }, { ...DMG.oldScratch, state: 'pre_existing' }, { ...DMG.lowConf, state: 'needs_confirmation' },
       ] } },
-    { id: 'R-0390', car: 'CAR-01', renter: 'ماجد', phone: '0503216549', start: at(-12), end: at(-9), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000390', total: 1560 },
+    { id: 'R-0390', car: 'CAR-01', renter: 'ماجد', phone: '0503216549', start: at(-12), end: at(-9), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000390', total: 22500 },
     // Renter عبدالله at other offices
-    { id: 'R-0377', car: 'CAR-06', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-9), end: at(-6, 18), status: 'returned', paid: true, tajeer: 'TJ-MOCK-000377',
+    { id: 'R-0377', car: 'CAR-34', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-9), end: at(-6, 18), status: 'returned', paid: true, tajeer: 'TJ-MOCK-000377',
       pickup: { km: 15000, fuel: 8, damages: [] },
       ret: { km: 15710, fuel: 7, receivedAt: at(-6, 21) },
       report: { status: 'awaiting_renter', damages: [{ ...DMG.scratch, state: 'confirmed', cost: 900 }, { ...DMG.lowConf, state: 'rejected' }] } },
-    { id: 'R-0301', car: 'CAR-07', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-40), end: at(-37), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000301', total: 525 },
+    { id: 'R-0301', car: 'CAR-35', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-40), end: at(-37), status: 'closed', paid: true, tajeer: 'TJ-MOCK-000301', total: 7800 },
   ]
 }
 
