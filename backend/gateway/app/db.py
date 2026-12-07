@@ -37,10 +37,11 @@ from ajeer_contracts.mock import load_fixture
 from app import lifecycle
 from app.config import settings
 from app.integrations import payment, tajeer
-from app.models import AuditRow, Base, CarRow, CompanyRow, CounterRow, PaymentRow, RentalRow, UserRow
+from app.models import AuditRow, Base, CarRow, CompanyRow, CounterRow, OfficeTermsRow, PaymentRow, RentalRow, UserRow
 
 # Bookings in these statuses hold the car for their dates. rejected, cancelled and closed free it.
 SEED_OFFICES = Path(__file__).with_name("seed_offices.json")
+CATALOG = Path(__file__).with_name("catalog.json")  # the real offices and cars
 HOLDS_CAR = (RentalStatus.requested, RentalStatus.contracted, RentalStatus.active, RentalStatus.returned)
 # The office day (dashboard "today") is in Saudi time.
 RIYADH = timezone(timedelta(hours=3))
@@ -110,14 +111,37 @@ def session() -> Iterator[Session]:
 
 
 def init_db(seed: bool = True) -> None:
-    """Create the tables; on an empty database add the example offices, cars and two demo accounts."""
+    """Create the tables; on an empty database add the real offices and their cars (catalog.json)."""
     configure()
     if seed:
-        seed_demo()
+        seed_catalog()
+
+
+def seed_catalog() -> bool:
+    """The real offices, their cars and one staff login per office, on an empty database. False if it had data.
+    Office logins get SEED_OFFICE_PASSWORD; without it no office login is created (the offices sign up instead)."""
+    with session() as s:
+        if s.scalar(select(func.count()).select_from(CompanyRow)):
+            return False
+        data = json.loads(CATALOG.read_text(encoding="utf-8"))
+        for c in data["companies"]:
+            s.add(CompanyRow(**c))
+        s.flush()
+        for c in data["cars"]:
+            fields = {k: v for k, v in c.items() if k != "source"}  # source: the photo folder, for load_catalog.py
+            s.add(CarRow(**{**fields, "daily_rate_sar": Decimal(str(c["daily_rate_sar"]))}))
+        if settings.seed_office_password:
+            from app.auth import hash_password  # noqa: PLC0415 — auth imports db
+
+            pw = hash_password(settings.seed_office_password)
+            for u in data["users"]:
+                s.add(UserRow(**u, role=Role.office.value, password_hash=pw))
+        return True
 
 
 def seed_demo() -> None:
-    """Example data from contracts/fixtures/gateway (all names are marked [مثال])."""
+    """Example data from contracts/fixtures/gateway (all names are marked [مثال]). Tests only: the app seeds the real
+    catalog (seed_catalog)."""
     with session() as s:
         if s.scalar(select(func.count()).select_from(CompanyRow)):
             return
@@ -232,6 +256,34 @@ def _car(row: CarRow) -> Car:
 def list_companies() -> list[Company]:
     with session() as s:
         return [_company(r) for r in s.scalars(select(CompanyRow).order_by(CompanyRow.company_id))]
+
+
+def office_form(company_id: str) -> dict | None:
+    """The terms the office entered itself (OfficeTermsRow), or None."""
+    with session() as s:
+        row = s.get(OfficeTermsRow, company_id)
+        if row is None:
+            return None
+        return {"insurance_type": row.insurance_type, "min_driver_age": row.min_driver_age,
+                "deductible_sar": float(row.deductible_sar) if row.deductible_sar is not None else None,
+                "updated_at": row.updated_at}
+
+
+def save_office_form(company_id: str, insurance_type: InsuranceType, deductible_sar: float | None,
+                     min_driver_age: int | None, actor_id: str | None) -> dict:
+    """A deductible only applies to comprehensive insurance (TGA 4801 Art. 42: as written in the car's insurance)."""
+    if insurance_type is InsuranceType.comprehensive and deductible_sar is None:
+        raise Conflict("deductible_missing", "comprehensive insurance needs the deductible from the insurance policy")
+    with session() as s:
+        _get(s, CompanyRow, company_id, "company")
+        row = s.get(OfficeTermsRow, company_id) or OfficeTermsRow(company_id=company_id)
+        row.insurance_type = insurance_type.value
+        row.deductible_sar = Decimal(str(deductible_sar)) if insurance_type is InsuranceType.comprehensive else None
+        row.min_driver_age, row.updated_at, row.updated_by = min_driver_age, datetime.now(timezone.utc), actor_id
+        s.add(row)
+        _audit(s, "office_terms_saved", actor_id, {"company_id": company_id, "insurance_type": insurance_type.value,
+                                                    "deductible_sar": deductible_sar, "min_driver_age": min_driver_age})
+    return office_form(company_id)
 
 
 def company_cars(company_id: str) -> list[Car]:

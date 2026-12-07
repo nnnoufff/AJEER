@@ -181,6 +181,19 @@ class PhotoBlobRow(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
+class OfficeTermsRow(Base):
+    """What the office entered itself in its terms form (no policy document needed). Overrides the uploaded policy for
+    these fields; an office with neither gets the TGA regulation's minimum (app/terms.py)."""
+
+    __tablename__ = "office_terms"
+    company_id: Mapped[str] = mapped_column(ForeignKey("companies.company_id"), primary_key=True)
+    insurance_type: Mapped[str | None] = mapped_column(String(16))  # InsuranceType
+    deductible_sar: Mapped[Decimal | None] = mapped_column(Money)
+    min_driver_age: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_by: Mapped[str | None] = mapped_column(String(16))
+
+
 class CounterRow(Base):
     """Sequence numbers for readable ids (R-2026-0001, CAR-0001, ...), portable across PostgreSQL and SQLite."""
 

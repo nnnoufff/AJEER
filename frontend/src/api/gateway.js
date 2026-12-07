@@ -13,6 +13,13 @@ export const listCompanies = () => request(`${g}/companies`)
 export const companyCars = (companyId) => request(`${g}/companies/${companyId}/cars`)
 // The office's terms (PolicyTerms), read through the gateway: the policy service is internal.
 export const companyTerms = (companyId) => request(`${g}/companies/${companyId}/terms`)
+// Office: the terms it enters itself (insurance type, deductible, minimum driver age). source: 'office' | 'tga'
+export const termsForm = (companyId) => request(`${g}/companies/${companyId}/terms/form`)
+export const saveTermsForm = (companyId, { insuranceType, deductible = null, minAge = null }) =>
+  request(`${g}/companies/${companyId}/terms/form`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ insurance_type: insuranceType, deductible_sar: deductible, min_driver_age: minAge }),
+  })
 // Office: upload its policy document; the policy service extracts the terms (UploadPolicyResponse).
 export function uploadCompanyPolicy(companyId, file) {
   const form = new FormData()

@@ -34,9 +34,11 @@ from ajeer_contracts.gateway import (
 from ajeer_contracts.policy import PolicyTerms
 from ajeer_contracts.vision import CompareRequest, Damage
 from app import db, lifecycle, storage
-from app.clients import ServiceError, decision_decide, decision_fees, policy_terms, vision_compare
+from app.clients import ServiceError, decision_decide, decision_fees, vision_compare
 from app.config import settings
 from app.integrations import payment as provider
+from app.terms import for_car
+from app.terms import office_terms as policy_terms
 from app.integrations import tajeer
 from app.models import CarRow, PaymentRow, RentalRow, ReportDamageRow, ReturnReportRow
 
@@ -74,7 +76,7 @@ def _get_report(s, report_id: str) -> ReturnReportRow:
 
 def _terms(rental) -> PolicyTerms:
     """The office's current terms with the insurance type the rental was booked under (contract snapshot)."""
-    return policy_terms(rental.company_id).model_copy(update={"insurance_type": rental.insurance_type})
+    return for_car(policy_terms(rental.company_id), rental.car_id).model_copy(update={"insurance_type": rental.insurance_type})
 
 
 def _decide(rental_id: str, damage: Damage, terms: PolicyTerms, cost: float | None) -> DecideResponse:

@@ -459,3 +459,32 @@ def test_less_than_a_day_early_is_not_an_early_return(monkeypatch):
     rid = early_rental(0, True, monkeypatch)
     rep = reports.create_on_receive(rid, None)
     assert not [f for f in rep.fees if f.kind is FeeKind.early_return]
+
+
+# ---------- office terms: form > policy > TGA minimum ----------
+
+def test_office_terms_form_wins_and_only_its_office_can_save_it(monkeypatch):
+    from app import clients, terms
+    monkeypatch.setattr(main.settings, "mock", False)
+    monkeypatch.setattr(clients, "policy_terms", lambda cid: (_ for _ in ()).throw(
+        ServiceError("policy", 404, "terms_not_found", "no terms")))
+    t, source = terms.terms_with_source("CO-01")
+    assert source == "tga" and t.insurance_type.value == "third_party" and t.deductible_sar is None
+    assert t.clauses[0].ref.endswith("§35")
+
+    api = TestClient(main.app)
+    office = {"Authorization": "Bearer " + api.post("/auth/login", json={"phone": "0500000101", "password": "ajeer123", "role": "office"}).json()["token"]}
+    body = {"insurance_type": "comprehensive", "deductible_sar": 1500, "min_driver_age": 23}
+    assert api.put("/companies/CO-01/terms/form", json=body).status_code == 401
+    assert api.put("/companies/CO-02/terms/form", json=body, headers=office).status_code == 403  # not its office
+    assert api.put("/companies/CO-01/terms/form", json={"insurance_type": "comprehensive"}, headers=office).status_code == 409
+    res = api.put("/companies/CO-01/terms/form", json=body, headers=office)
+    assert res.status_code == 200, res.text
+    got = res.json()
+    assert got["insurance_type"] == "comprehensive" and got["deductible_sar"] == 1500 and got["min_driver_age"] == 23
+    assert got["clauses"][0]["ref"] == terms.FORM_REF and "1,500" in got["clauses"][0]["text"]
+    assert api.get("/companies/CO-01/terms/form", headers=office).json()["source"] == "office"
+
+    # the report and its fees use the car's own daily rate, not an office-wide one
+    car = db.get_car(CAMRY)
+    assert terms.for_car(terms.office_terms("CO-01"), CAMRY).daily_rate_sar == float(car.daily_rate_sar)

@@ -135,3 +135,8 @@
 
 /* Office answer to a renter dispute (DamageReviewApi) */
 .aj-dispute { display: grid; gap: 10px; margin-top: 12px; }
+
+/* Terms form (TermsForm.jsx) */
+.aj-terms-form { display: grid; gap: 16px; margin-bottom: 20px; justify-items: start; }
+.aj-terms-form .aj-card-h { margin: 0; width: 100%; }
+.aj-terms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; width: 100%; }

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from ajeer_contracts.common import Car, CarCategory, CarStatus, View
+from ajeer_contracts.common import Car, CarCategory, CarStatus, InsuranceType, View
 from ajeer_contracts.policy import PolicyTerms, UploadPolicyResponse
 from ajeer_contracts.vision import InspectResponse
 from ajeer_contracts.decision import CarSearchResponse, SearchFilters
@@ -53,7 +53,9 @@ from ajeer_contracts.mock import load_fixture
 
 from app import auth, clients, db, extensions, payments, reports, storage
 from app.agent import agent, tools
-from app.clients import ServiceError, policy_terms
+from app.clients import ServiceError
+from app.terms import office_terms as policy_terms
+from app.terms import terms_with_source
 from app.config import settings
 from app.search import marketplace_search
 from app.lifecycle import InvalidTransition
@@ -182,6 +184,33 @@ def company_terms(company_id: str):
     The browser reads them here: the policy service is not reachable from the internet."""
     if settings.mock:
         return load_fixture(f"policy/terms/{company_id}.json" if company_id in ("CO-01", "CO-02", "CO-03") else "policy/terms/CO-01.json")
+    return policy_terms(company_id)
+
+
+class OfficeTermsForm(BaseModel):
+    """Gateway-only body (not in contracts yet): the terms an office enters itself, without a policy document."""
+    insurance_type: InsuranceType
+    deductible_sar: float | None = Field(default=None, ge=0, le=100000)
+    min_driver_age: int | None = Field(default=None, ge=18, le=80)
+
+
+@app.get("/companies/{company_id}/terms/form")
+def get_terms_form(company_id: str, authorization: Auth = None):
+    """Office: what it entered in its terms form (null fields = not entered), and where its terms come from now."""
+    if settings.mock:
+        return {"form": None, "source": "tga"}
+    auth.require_office_of(authorization, company_id)
+    return {"form": db.office_form(company_id), "source": terms_with_source(company_id)[1]}
+
+
+@app.put("/companies/{company_id}/terms/form", response_model=PolicyTerms)
+def save_terms_form(company_id: str, req: OfficeTermsForm, authorization: Auth = None):
+    """Office: save its insurance type, deductible and minimum driver age. New bookings use them from now on;
+    a booking already made keeps the insurance it was booked under."""
+    if settings.mock:
+        return load_fixture("policy/terms/CO-01.json")
+    user = auth.require_office_of(authorization, company_id)
+    db.save_office_form(company_id, req.insurance_type, req.deductible_sar, req.min_driver_age, user.user_id)
     return policy_terms(company_id)
 
 

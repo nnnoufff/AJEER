@@ -1,12 +1,13 @@
 """Marketplace car search across offices — Member 4. Used by GET /cars/search and by the agent's search_cars tool.
 
 The gateway gathers the inputs (cars, their bookings, each office's policy terms); the ranking and the budget logic
-are in decision /search (Member 3). An office without a policy (or whose terms are not extracted yet) is left out.
+are in decision /search (Member 3). An office with no terms of its own gets the TGA minimum (app/terms.py).
 """
 
 from ajeer_contracts.decision import CarSearchRequest, CarSearchResponse, SearchFilters
 
 from app import clients, db
+from app.terms import office_terms
 
 # Policy service answers meaning "this office has no usable terms": its cars are not offered.
 SKIP_OFFICE = ("policy_not_found", "terms_not_found")
@@ -17,7 +18,7 @@ def marketplace_search(filters: SearchFilters) -> CarSearchResponse:
     terms = {}
     for cid in {c.company_id for c in cars}:
         try:
-            terms[cid] = clients.policy_terms(cid)
+            terms[cid] = office_terms(cid)
         except clients.ServiceError as e:
             if e.code not in SKIP_OFFICE:
                 raise  # an office without terms is left out (decision skips its cars); other errors are real

@@ -12,7 +12,7 @@ export default function TermsList({ terms }) {
         {TERM_ROWS.map((r) => (
           <div key={r.key} className={terms[r.key] == null ? 'unknown' : ''}>
             <dt className="aj-muted">{r.label}</dt>
-            <dd>{terms[r.key] == null ? 'غير مذكور في الوثيقة' : r.fmt(terms[r.key])}</dd>
+            <dd>{terms[r.key] == null ? 'غير محدد' : r.fmt(terms[r.key])}</dd>
           </div>
         ))}
       </dl>

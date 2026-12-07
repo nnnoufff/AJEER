@@ -15,6 +15,9 @@ from ajeer_contracts.policy import SearchRequest
 from app import clients, db
 from app.config import settings
 from app.search import marketplace_search
+from app.terms import for_car
+from app.terms import office_terms as terms_of
+from app.terms import terms_with_source
 
 # Saudi Arabia has one time zone and no daylight saving.
 RIYADH = timezone(timedelta(hours=3), "Asia/Riyadh")
@@ -54,7 +57,7 @@ TOOL_SPECS = [
         "name": "get_policy_terms",
         "description": "The office's extracted terms: insurance type, deductible, daily rate, driver age, late fee, exclusions.",
         "input": {"company_id": "str"},
-        "calls": "clients.policy_terms",
+        "calls": "terms.office_terms (form > uploaded policy > TGA minimum)",
     },
     {
         "name": "search_regulations",
@@ -183,12 +186,21 @@ def _search(scope: str, question: str, top_k: int = 3) -> dict:
 
 
 def search_policy(company_id: str, question: str) -> dict:
-    return _search(company_id, question)
+    """The office's own policy first; when it has none, or no clause answers, the TGA regulation (every office's floor)."""
+    res = _search(company_id, question)
+    if res["found"]:
+        return res
+    tga = search_tga_rules(question)
+    if tga["found"]:
+        return {**tga, "note": "No clause in the office's own policy: this is the TGA regulation, which applies to every office."}
+    return res
 
 
 def get_policy_terms(company_id: str) -> dict:
     try:
-        return {"found": True, **clients.policy_terms(company_id).model_dump(mode="json")}
+        terms, source = terms_with_source(company_id)
+        # source "tga": the office gave no terms of its own; these are the TGA regulation's minimum, cite its articles.
+        return {"found": True, "source": source, **terms.model_dump(mode="json")}
     except clients.ServiceError as e:
         return {"found": False, "needs_staff": True, "reason": e.code, "company_id": company_id}
 
@@ -454,7 +466,7 @@ def calc_fees(rental_id: str, kind: str, days: int = 0, hours: int = 0) -> dict:
     except ValueError:
         return {"found": False, "error": "unknown_kind", "kinds": [k.value for k in FeeKind]}
     rental = db.get_rental(rental_id)
-    terms = clients.policy_terms(rental.company_id)
+    terms = for_car(terms_of(rental.company_id), rental.car_id)
     try:
         fee = clients.decision_fees(FeeRequest(rental_id=rental_id, terms=terms, kind=fee_kind, days=max(0, int(days or 0)),
                                                hours=max(0, int(hours or 0))))

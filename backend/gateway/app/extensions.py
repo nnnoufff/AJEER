@@ -19,6 +19,7 @@ from ajeer_contracts.gateway import Extension, ExtensionStatus, PaymentPurpose, 
 from app import clients, db
 from app.integrations import payment as provider
 from app.models import ExtensionRow, PaymentRow, RentalRow
+from app.terms import for_car, office_terms
 
 EXTENDABLE = (RentalStatus.contracted.value, RentalStatus.active.value)
 
@@ -38,7 +39,7 @@ def request(rental_id: str, renter_id: str, days: int, now: datetime | None = No
         raise db.Conflict("not_extendable", f"a {rental.status.value} booking cannot be extended")
     if now >= rental.end_at:
         raise db.Conflict("too_late_to_extend", "the booking already ended: return the car or call the office")
-    terms = clients.policy_terms(rental.company_id)
+    terms = for_car(office_terms(rental.company_id), rental.car_id)
     notice = terms.extension_notice_hours
     if notice and now > rental.end_at - timedelta(hours=notice):
         raise db.Conflict("too_late_to_extend", f"the office needs {notice:g} hours' notice before the return time")

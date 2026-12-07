@@ -1,0 +1,477 @@
+{
+ "_note": "Member 4. The real rental offices and their cars (Jana's catalog, AJEER_Data.xlsx): the gateway seeds an empty database from this file (db.seed_catalog). Each office allowed its name, prices and car photos on AJEER. Photos are not in git: scripts/load_catalog.py loads them from a folder (source = <office>/<car> in that folder). Offices start with no policy: the TGA regulation's minimum applies until they fill their terms form (app/terms.py). Plates are not known yet (TBD-...): the office fills them in. Office logins: phones are placeholders, the password comes from SEED_OFFICE_PASSWORD.",
+ "companies": [
+  {
+   "company_id": "CO-11",
+   "name": "شركة 76 لتأجير السيارات",
+   "city": "الرياض",
+   "address": ""
+  },
+  {
+   "company_id": "CO-12",
+   "name": "النايف لتأجير السيارات",
+   "city": "الرياض",
+   "address": ""
+  },
+  {
+   "company_id": "CO-13",
+   "name": "كار 1",
+   "city": "الرياض",
+   "address": ""
+  },
+  {
+   "company_id": "CO-14",
+   "name": "ليكس",
+   "city": "الرياض",
+   "address": ""
+  }
+ ],
+ "cars": [
+  {
+   "car_id": "CAR-1101",
+   "company_id": "CO-11",
+   "make": "Rolls-Royce",
+   "model": "Cullinan",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 7500,
+   "plate": "TBD-1101",
+   "source": "CO-01/CAR-01"
+  },
+  {
+   "car_id": "CAR-1102",
+   "company_id": "CO-11",
+   "make": "Rolls-Royce",
+   "model": "Ghost",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 5000,
+   "plate": "TBD-1102",
+   "source": "CO-01/CAR-03"
+  },
+  {
+   "car_id": "CAR-1103",
+   "company_id": "CO-11",
+   "make": "Mercedes-Benz",
+   "model": "G63",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 4000,
+   "plate": "TBD-1103",
+   "source": "CO-01/CAR-04"
+  },
+  {
+   "car_id": "CAR-1104",
+   "company_id": "CO-11",
+   "make": "Mercedes-Benz",
+   "model": "S 450",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 4000,
+   "plate": "TBD-1104",
+   "source": "CO-01/CAR-07"
+  },
+  {
+   "car_id": "CAR-1105",
+   "company_id": "CO-11",
+   "make": "Mercedes-Benz",
+   "model": "C 200",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1500,
+   "plate": "TBD-1105",
+   "source": "CO-01/CAR-09"
+  },
+  {
+   "car_id": "CAR-1106",
+   "company_id": "CO-11",
+   "make": "Lexus",
+   "model": "LX 600",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 3500,
+   "plate": "TBD-1106",
+   "source": "CO-01/CAR-10"
+  },
+  {
+   "car_id": "CAR-1107",
+   "company_id": "CO-11",
+   "make": "Lexus",
+   "model": "ES 300",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1200,
+   "plate": "TBD-1107",
+   "source": "CO-01/CAR-11"
+  },
+  {
+   "car_id": "CAR-1108",
+   "company_id": "CO-11",
+   "make": "BMW",
+   "model": "520",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1150,
+   "plate": "TBD-1108",
+   "source": "CO-01/CAR-14"
+  },
+  {
+   "car_id": "CAR-1109",
+   "company_id": "CO-11",
+   "make": "Nissan",
+   "model": "Patrol SE",
+   "year": 2026,
+   "category": "suv",
+   "seats": 8,
+   "daily_rate_sar": 1500,
+   "plate": "TBD-1109",
+   "source": "CO-01/CAR-19"
+  },
+  {
+   "car_id": "CAR-1110",
+   "company_id": "CO-11",
+   "make": "Toyota",
+   "model": "Land Cruiser GXR",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 1700,
+   "plate": "TBD-1110",
+   "source": "CO-01/CAR-20"
+  },
+  {
+   "car_id": "CAR-1111",
+   "company_id": "CO-11",
+   "make": "Toyota",
+   "model": "Land Cruiser Pickup",
+   "year": 2024,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 1500,
+   "plate": "TBD-1111",
+   "source": "CO-01/CAR-26"
+  },
+  {
+   "car_id": "CAR-1112",
+   "company_id": "CO-11",
+   "make": "Toyota",
+   "model": "Hilux",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 575,
+   "plate": "TBD-1112",
+   "source": "CO-01/CAR-28"
+  },
+  {
+   "car_id": "CAR-1113",
+   "company_id": "CO-11",
+   "make": "Jeep",
+   "model": "Wrangler",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 1250,
+   "plate": "TBD-1113",
+   "source": "CO-01/CAR-29"
+  },
+  {
+   "car_id": "CAR-1114",
+   "company_id": "CO-11",
+   "make": "Jeep",
+   "model": "Grand Cherokee",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 1150,
+   "plate": "TBD-1114",
+   "source": "CO-01/CAR-31"
+  },
+  {
+   "car_id": "CAR-1115",
+   "company_id": "CO-11",
+   "make": "Ford",
+   "model": "Taurus",
+   "year": 2024,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 575,
+   "plate": "TBD-1115",
+   "source": "CO-01/CAR-33"
+  },
+  {
+   "car_id": "CAR-1201",
+   "company_id": "CO-12",
+   "make": "Mercedes-Benz",
+   "model": "G-Class",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 3000,
+   "plate": "TBD-1201",
+   "source": "CO-02/CAR-34"
+  },
+  {
+   "car_id": "CAR-1202",
+   "company_id": "CO-12",
+   "make": "Land Rover",
+   "model": "Range Rover",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 2600,
+   "plate": "TBD-1202",
+   "source": "CO-02/CAR-35"
+  },
+  {
+   "car_id": "CAR-1203",
+   "company_id": "CO-12",
+   "make": "Mercedes-Benz",
+   "model": "S-Class",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 2000,
+   "plate": "TBD-1203",
+   "source": "CO-02/CAR-36"
+  },
+  {
+   "car_id": "CAR-1204",
+   "company_id": "CO-12",
+   "make": "Lexus",
+   "model": "F Sport",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 2000,
+   "plate": "TBD-1204",
+   "source": "CO-02/CAR-37"
+  },
+  {
+   "car_id": "CAR-1205",
+   "company_id": "CO-12",
+   "make": "Land Rover",
+   "model": "Defender",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 1600,
+   "plate": "TBD-1205",
+   "source": "CO-02/CAR-38"
+  },
+  {
+   "car_id": "CAR-1206",
+   "company_id": "CO-12",
+   "make": "Toyota",
+   "model": "Land Cruiser VXR",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 1200,
+   "plate": "TBD-1206",
+   "source": "CO-02/CAR-39"
+  },
+  {
+   "car_id": "CAR-1207",
+   "company_id": "CO-12",
+   "make": "GMC",
+   "model": "Yukon",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 800,
+   "plate": "TBD-1207",
+   "source": "CO-02/CAR-40"
+  },
+  {
+   "car_id": "CAR-1208",
+   "company_id": "CO-12",
+   "make": "Chevrolet",
+   "model": "Tahoe",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 800,
+   "plate": "TBD-1208",
+   "source": "CO-02/CAR-41"
+  },
+  {
+   "car_id": "CAR-1301",
+   "company_id": "CO-13",
+   "make": "Lexus",
+   "model": "LX 600",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 2050,
+   "plate": "TBD-1301",
+   "source": "CO-03/CAR-43"
+  },
+  {
+   "car_id": "CAR-1302",
+   "company_id": "CO-13",
+   "make": "BMW",
+   "model": "7 Series",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1560,
+   "plate": "TBD-1302",
+   "source": "CO-03/CAR-44"
+  },
+  {
+   "car_id": "CAR-1303",
+   "company_id": "CO-13",
+   "make": "Land Rover",
+   "model": "Discovery",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 1250,
+   "plate": "TBD-1303",
+   "source": "CO-03/CAR-45"
+  },
+  {
+   "car_id": "CAR-1304",
+   "company_id": "CO-13",
+   "make": "Mercedes-Benz",
+   "model": "C 200",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 600,
+   "plate": "TBD-1304",
+   "source": "CO-03/CAR-46"
+  },
+  {
+   "car_id": "CAR-1305",
+   "company_id": "CO-13",
+   "make": "Ford",
+   "model": "Taurus",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 470,
+   "plate": "TBD-1305",
+   "source": "CO-03/CAR-47"
+  },
+  {
+   "car_id": "CAR-1306",
+   "company_id": "CO-13",
+   "make": "Hyundai",
+   "model": "Accent",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 130,
+   "plate": "TBD-1306",
+   "source": "CO-03/CAR-48"
+  },
+  {
+   "car_id": "CAR-1401",
+   "company_id": "CO-14",
+   "make": "Land Rover",
+   "model": "Range Rover Vogue",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 2300,
+   "plate": "TBD-1401",
+   "source": "CO-04/CAR-49"
+  },
+  {
+   "car_id": "CAR-1402",
+   "company_id": "CO-14",
+   "make": "Mercedes-Benz",
+   "model": "G63 AMG",
+   "year": 2023,
+   "category": "suv",
+   "seats": 5,
+   "daily_rate_sar": 1800,
+   "plate": "TBD-1402",
+   "source": "CO-04/CAR-50"
+  },
+  {
+   "car_id": "CAR-1403",
+   "company_id": "CO-14",
+   "make": "BMW",
+   "model": "760i",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1800,
+   "plate": "TBD-1403",
+   "source": "CO-04/CAR-51"
+  },
+  {
+   "car_id": "CAR-1404",
+   "company_id": "CO-14",
+   "make": "Lexus",
+   "model": "LX 600",
+   "year": 2023,
+   "category": "suv",
+   "seats": 7,
+   "daily_rate_sar": 1700,
+   "plate": "TBD-1404",
+   "source": "CO-04/CAR-52"
+  },
+  {
+   "car_id": "CAR-1405",
+   "company_id": "CO-14",
+   "make": "Mercedes-Benz",
+   "model": "S 450",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 5,
+   "daily_rate_sar": 1600,
+   "plate": "TBD-1405",
+   "source": "CO-04/CAR-53"
+  },
+  {
+   "car_id": "CAR-1406",
+   "company_id": "CO-14",
+   "make": "Porsche",
+   "model": "718 Boxster",
+   "year": 2023,
+   "category": "sedan",
+   "seats": 2,
+   "daily_rate_sar": 1400,
+   "plate": "TBD-1406",
+   "source": "CO-04/CAR-54"
+  }
+ ],
+ "users": [
+  {
+   "user_id": "U-110",
+   "name": "موظف شركة 76 لتأجير السيارات",
+   "phone": "0500011000",
+   "company_id": "CO-11"
+  },
+  {
+   "user_id": "U-120",
+   "name": "موظف النايف لتأجير السيارات",
+   "phone": "0500012000",
+   "company_id": "CO-12"
+  },
+  {
+   "user_id": "U-130",
+   "name": "موظف كار 1",
+   "phone": "0500013000",
+   "company_id": "CO-13"
+  },
+  {
+   "user_id": "U-140",
+   "name": "موظف ليكس",
+   "phone": "0500014000",
+   "company_id": "CO-14"
+  }
+ ]
+}

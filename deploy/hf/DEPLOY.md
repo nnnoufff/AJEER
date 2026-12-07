@@ -63,6 +63,8 @@ Vercel (frontend) ──HTTPS──> Space: gateway :7860 ──> vision :8101 �
    | `HF_TOKEN` | The read token from step 2 |
    | `AJEER_ASSETS_REPO` | `USER/ajeer-assets` |
 
+   | `SEED_OFFICE_PASSWORD` | First password of the 4 office logins seeded from `backend/gateway/app/catalog.json` |
+
    Optional variables: `FUEL_PRICE_SAR_PER_LITRE` (default 2.18) and `FUEL_PRICE_LABEL`.
    Update both when Aramco announces a new monthly price.
 8. **Build.** The Space builds the image (about 10–20 minutes the first time: torch, tesseract, the e5 model).
@@ -75,6 +77,14 @@ Vercel (frontend) ──HTTPS──> Space: gateway :7860 ──> vision :8101 �
    - `VITE_DEMO=false`
    - `VITE_AGENT_LIVE=true`
    - `VITE_GATEWAY_URL=https://USER-ajeer-api.hf.space`
+
+**Real offices and car photos.** On an empty database the gateway seeds the 4 real offices and their 35 cars from
+`backend/gateway/app/catalog.json` (no photos, no bookings). Load the photos once into Neon from your machine
+(they are kept in the database with `PHOTO_DB_COPY=true`, so the Space serves them after any restart):
+```powershell
+cd backend\gateway; $env:MOCK='false'; $env:PHOTO_DB_COPY='true'; $env:DATABASE_URL='<Neon connection string>'; $env:PHOTO_DIR="$env:TEMP\ajeer-photos"; $env:SEED_OFFICE_PASSWORD='<same as the Space secret>'; python scripts\load_catalog.py --photos ..\..\data\local\catalog_src\frontend\src\assets\cars
+```
+Without `--apply` it only prints what it would do. With `--apply` it **deletes everything** in that database first.
 
 **Update after a code change:** run step 4 into a new, empty folder, then run the upload in step 6 again.
 

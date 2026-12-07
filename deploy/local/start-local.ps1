@@ -69,6 +69,7 @@ Start-AjeerService 'gateway' 'backend\gateway' (Get-Py 'AJEER_PY_GATEWAY') @{
     DATABASE_URL = "sqlite:///$fwd/ajeer.db"; PHOTO_DIR = "$fwd/photos"
     VISION_URL = 'http://127.0.0.1:8101'; POLICY_URL = 'http://127.0.0.1:8102'; DECISION_URL = 'http://127.0.0.1:8103'
     LLM_API_KEY = [string]$envFile['LLM_API_KEY']; LLM_MODEL = [string]$envFile['LLM_MODEL']
+    SEED_OFFICE_PASSWORD = [string]$envFile['SEED_OFFICE_PASSWORD']
     JWT_SECRET = $(if ($envFile['JWT_SECRET']) { $envFile['JWT_SECRET'] } else { 'change-me' })
 }
 

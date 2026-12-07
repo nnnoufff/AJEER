@@ -152,7 +152,8 @@ def test_tool_results_are_json():
     json.dumps(tools.prepare_booking("CAR-0007", day(1), day(2)))
 
 
-def test_office_without_extracted_terms_is_left_out(monkeypatch):
+def test_office_without_terms_is_offered_under_the_tga_minimum(monkeypatch):
+    """No policy and no form: the office's cars are still offered, with third-party insurance (TGA 4801 Art. 42)."""
     def terms(cid):
         if cid == "CO-01":
             raise clients.ServiceError("policy", 404, "terms_not_found", "no terms")
@@ -160,7 +161,11 @@ def test_office_without_extracted_terms_is_left_out(monkeypatch):
 
     monkeypatch.setattr(clients, "policy_terms", terms)
     res = tools.search_cars(day(1), day(3))
-    assert res["found"] and "CO-01" not in {o["car"]["company_id"] for o in res["offers"]}
+    assert res["found"] and "CO-01" in {o["car"]["company_id"] for o in res["offers"]}
+    from app import terms as office  # this file stubs tools.get_policy_terms: read the merged terms directly
+    t, source = office.terms_with_source("CO-01")
+    assert source == "tga" and t.insurance_type is InsuranceType.third_party and t.deductible_sar is None
+    assert office.terms_with_source("CO-04")[1] == "office"
 
 
 def test_a_failing_tool_does_not_break_the_chat(monkeypatch, llm):

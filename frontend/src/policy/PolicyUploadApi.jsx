@@ -1,7 +1,8 @@
-// Member 2 (wired to the gateway by Member 4) — the office's real terms (policy service via the gateway) and the
-// upload of a new policy document. The terms shown are the ones AJEER charges by.
+// Member 2 (wired to the gateway by Member 4) — the terms AJEER charges by: the office's own form (insurance,
+// deductible, minimum age), an optional policy document, and the TGA regulation's minimum underneath (app/terms.py).
 import { useEffect, useRef, useState } from 'react'
 import { companyTerms, uploadCompanyPolicy } from '../api/gateway.js'
+import TermsForm from '../app/office/TermsForm.jsx'
 import { useDemo } from '../demo/store.jsx'
 import { Empty, Icon } from '../ui/index.js'
 import TermsList from './TermsList.jsx'
@@ -42,14 +43,15 @@ export default function PolicyUploadApi() {
     <div className="aj-policy">
       <div className="aj-title-row">
         <h1 className="aj-h2">شروط المكتب</h1>
-        <button type="button" className="aj-btn aj-btn-ink" disabled={state === 'uploading'} onClick={() => input.current?.click()}>
-          {Icon.upload} {state === 'uploading' ? 'جاري القراءة…' : terms ? 'رفع وثيقة جديدة' : 'ارفع وثيقة المكتب'}
+        <button type="button" className="aj-btn aj-btn-ghost" disabled={state === 'uploading'} onClick={() => input.current?.click()}>
+          {Icon.upload} {state === 'uploading' ? 'جاري القراءة…' : 'ارفع عقدك (اختياري)'}
         </button>
         <input ref={input} type="file" accept={ACCEPT} hidden onChange={onFile} />
       </div>
+      <TermsForm companyId={companyId} onSaved={(t) => { setTerms(t); setState('ready') }} toast={toast} />
       {state === 'loading' && <p className="aj-muted" role="status">جاري التحميل…</p>}
       {state === 'error' && <Empty title="تعذّر تحميل الشروط" />}
-      {state === 'none' && <Empty title="ما رفعت وثيقة المكتب" text="سياراتك ما تظهر للعملاء قبل ما ترفعها." />}
+      {state === 'none' && <Empty title="ما فيه شروط" />}
       {terms && state !== 'loading' && <div className="aj-card"><TermsList terms={terms} /></div>}
     </div>
   )

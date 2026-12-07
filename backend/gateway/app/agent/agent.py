@@ -201,7 +201,7 @@ _FN = {
 
 def load_context(company_id: str | None = None, rental_id: str | None = None, user=None,
                  photo_url: str | None = None) -> dict:
-    """Office policy terms (clients.policy_terms) when company_id is given, plus the rental (db.get_rental).
+    """Office terms (terms.office_terms: form, policy or the TGA minimum) when company_id is given, plus the rental (db.get_rental).
     user: the logged-in user (auth.User) or None. An office user always talks about their own office."""
     office = user.company_id if user is not None and getattr(user.role, "value", user.role) == "office" else None
     ctx: dict = {"company_id": office or company_id, "rental_id": rental_id, "terms": None, "rental": None,
@@ -303,8 +303,15 @@ def _context_note(ctx: dict) -> str:
     parts = [f"Today is {now:%A} {now:%Y-%m-%d} (Riyadh). Tomorrow (بكرة) and the next days: {week}."]
     if ctx["company_id"]:
         parts.append(f"Current office: {ctx['company_id']} (search_cars searches this office only).")
-        if not ctx["terms"]:
-            parts.append("This office has no policy uploaded yet: say the office staff will confirm.")
+        if ctx["terms"] and ctx["terms"].get("source") == "tga":
+            parts.append("This office has not given its own terms: the TGA rental regulation applies. Insurance is "
+                         "third-party only (Art. 42, the legal minimum): it covers damage to OTHERS, not the rented car. "
+                         "So damage to the rented car is borne by the renter in full, with no deductible cap (Art. 46: "
+                         "damages not covered by the insurance). Never say the renter pays nothing or that the office "
+                         "has full insurance. Answer from the regulation, cite its article (for example «لائحة تأجير "
+                         "السيارات الخاصة §35»), and say the office may have its own terms to confirm.")
+        elif not ctx["terms"]:
+            parts.append("This office's terms could not be read: say the office staff will confirm.")
     else:
         parts.append("No office selected (marketplace): search_cars searches every office. For an office's rules, "
                      "ask the user to open that office's page.")
