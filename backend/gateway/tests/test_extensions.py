@@ -175,3 +175,42 @@ def test_api_extension_flow_and_car_photos(monkeypatch):
     c2 = booked(start_in=timedelta(days=10), status=RentalStatus.contracted)
     out = c.post(f"/rentals/{c2.rental_id}/office-cancel", json={"reason": "السيارة في الصيانة"}, headers=office)
     assert out.json()["status"] == "cancelled"
+
+
+def test_month_income_counts_extensions_and_leaves_out_refunds():
+    from app.agent import tools
+    r = booked()
+    extensions.approve(extensions.request(r.rental_id, "U-002", 2).extension_id, "U-001")
+    gone = booked(start_in=timedelta(days=10), status=RentalStatus.contracted)
+    db.office_cancel_rental(gone.rental_id, "U-001", "السيارة في الصيانة")
+    inc = db.company_income("CO-01", tools.month_start())
+    assert inc["extensions_paid_sar"] == 360 and inc["bookings_paid_sar"] == r.total_sar
+    assert inc["total_paid_sar"] == r.total_sar + 360 and inc["refunded_sar"] == gone.total_sar
+    assert tools.office_today("CO-01")["this_month_payments"] == inc  # the agent says the dashboard's figure
+
+
+def test_api_photo_without_location_and_income_route(monkeypatch):
+    monkeypatch.setattr(main.settings, "mock", False)
+    c = TestClient(main.app)
+    renter, office = _login(c, "0500000002", "renter"), _login(c, "0500000101", "office")
+    r = booked(start_in=timedelta(minutes=-5), status=RentalStatus.contracted)  # pickup day is today
+    form = {"stage": "pickup", "view": "front", "taken_at": NOW.isoformat(), "device_id": "DEV-1"}
+    up = c.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("a.jpg", JPEG, "image/jpeg")}, headers=renter)
+    assert up.status_code == 200, up.text
+    assert up.json()["lat"] is None and up.json()["sha256"]
+    assert c.get("/companies/CO-01/income", headers=office).json()["total_paid_sar"] == r.total_sar
+    assert c.get("/companies/CO-01/income", headers=renter).status_code == 403
+
+
+def test_no_pickup_before_the_start_day():
+    from ajeer_contracts.common import View
+    from ajeer_contracts.gateway import PhotoStage, PickupRequest
+    from app import storage
+    r = booked(start_in=timedelta(days=3), status=RentalStatus.contracted)
+    with pytest.raises(db.Conflict) as e:
+        storage.lock_photo(r.rental_id, PhotoStage.pickup, View.front, JPEG, NOW, None, None, "DEV-1")
+    assert e.value.code == "too_early_for_pickup"
+    with pytest.raises(db.Conflict) as e:
+        db.acknowledge_pickup(r.rental_id, PickupRequest(odometer_km=1000, fuel_eighths=8))
+    assert e.value.code == "too_early_for_pickup"
+    db.check_pickup_day(r.start_at, now=r.start_at)  # on the start day it opens

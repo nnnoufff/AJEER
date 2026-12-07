@@ -13,6 +13,12 @@ export const listCompanies = () => request(`${g}/companies`)
 export const companyCars = (companyId) => request(`${g}/companies/${companyId}/cars`)
 // The office's terms (PolicyTerms), read through the gateway: the policy service is internal.
 export const companyTerms = (companyId) => request(`${g}/companies/${companyId}/terms`)
+// Office: upload its policy document; the policy service extracts the terms (UploadPolicyResponse).
+export function uploadCompanyPolicy(companyId, file) {
+  const form = new FormData()
+  form.append('file', file)
+  return request(`${g}/companies/${companyId}/policy`, { method: 'POST', body: form })
+}
 export const addCar = (companyId, car) => postJson(`${g}/companies/${companyId}/cars`, car)
 export const setCarStatus = (carId, status) => postJson(`${g}/cars/${carId}/status`, { status })
 // Office photos of a car (shown to renters; the first is the cover).
@@ -44,6 +50,8 @@ export const myRentals = () => request(`${g}/me/rentals`)
 export const companyRentals = (companyId, status) =>
   request(`${g}/companies/${companyId}/rentals${status ? `?status=${status}` : ''}`)
 export const officeDashboard = (companyId) => request(`${g}/companies/${companyId}/dashboard`)
+// This month's payments (bookings, extensions, return reports; refunds not counted): the agent gives the same figure.
+export const officeIncome = (companyId) => request(`${g}/companies/${companyId}/income`)
 export const acceptRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/accept`, {})
 export const rejectRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/reject`, {})
 // Renter cancels before the office accepts -> cancelled, booking payment refunded.
@@ -70,8 +78,10 @@ export function uploadPhoto(rentalId, { stage, view, takenAt, lat, lng, deviceId
   form.append('stage', stage)
   form.append('view', view)
   form.append('taken_at', takenAt)
-  form.append('lat', lat)
-  form.append('lng', lng)
+  if (lat != null && lng != null) { // the location is optional
+    form.append('lat', lat)
+    form.append('lng', lng)
+  }
   form.append('device_id', deviceId)
   form.append('photo', file)
   return request(`${g}/rentals/${rentalId}/photos`, { method: 'POST', body: form })
@@ -90,6 +100,8 @@ export const getReport = (rentalId) => request(`${g}/rentals/${rentalId}/report`
 export const reviewDamage = (reportId, damageId, { confirmed, repairCost = null }) =>
   postJson(`${g}/reports/${reportId}/damages/${damageId}/review`, { confirmed, repair_cost_sar: repairCost })
 export const approveReport = (reportId) => postJson(`${g}/reports/${reportId}/approve`, {})
+// The office answers a dispute with the agreed amount (0 drops the claim).
+export const resolveDispute = (reportId, amountSar) => postJson(`${g}/reports/${reportId}/resolve`, { amount_sar: amountSar })
 export const disputeReport = (reportId, reason) => postJson(`${g}/reports/${reportId}/dispute`, { reason })
 
 // Payments (mocked provider). purpose: 'booking' | 'return_report'

@@ -44,7 +44,7 @@ export default function ReturnCompare() {
 
   if (report) return <ReportView rental={rental} rentalId={rentalId} report={report} />
 
-  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الزوايا الثمان، ونقارنها بصور الاستلام لما يستلم المكتب السيارة." />
+  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الـ 8 زوايا." />
   const note = (text, link) => (
     <>
       {head}
@@ -101,7 +101,6 @@ function Capture({ head, rentalId, onSent }) {
 
       <section className="aj-wrap ins-finish" aria-label="قراءات التسليم">
         <h2 className="aj-h4">قراءات السيارة</h2>
-        <p className="aj-muted aj-small">المكتب يطابقها لما يستلم السيارة. الوقود والكيلومترات الزايدة تنحسب حسب سياسة المكتب.</p>
         <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
           <input className="aj-input" inputMode="numeric" dir="ltr" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)))} placeholder="مثال: 45210" />
         </Field>
@@ -151,7 +150,7 @@ function ReportView({ rental, rentalId, report }) {
 
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="كل ضرر في صور التسليم، مقارنة بصور الاستلام. الضرر اللي يحتاج تأكيد ما ينحسب عليك إلا إذا أكده المكتب.">
+      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="صور التسليم مقارنة بصور الاستلام.">
         <p className="ins-chip-status">تقرير الإرجاع {report.report_id}: <strong>{REPORT_STATUS[report.status] ?? report.status}</strong></p>
       </RentalHead>
 
@@ -255,10 +254,10 @@ function Detail({ item, items, onSelect }) {
       {tampered && <p className="ins-err">بصمة هذي الصورة ما تطابق المحفوظة، فتم تسجيلها في سجل التدقيق واستبعادها من الاحتساب.</p>}
       {item.status === 'pre_existing' && <p className="aj-muted">موجود في صور الاستلام، فما ينحسب عليك.</p>}
       {item.status === 'rejected' && <p className="aj-muted">رفضه المكتب، فما ينحسب عليك.</p>}
-      {item.status === 'needs_confirmation' && <p className="aj-muted">النموذج غير متأكد منه، فالمكتب يراجعه. ما ينحسب عليك إلا إذا أكده.</p>}
+      {item.status === 'needs_confirmation' && <p className="aj-muted">يحتاج تأكيد المكتب.</p>}
       {charged && (share != null
         ? <p>حصتك من الإصلاح: <strong>{sar(share)}</strong>{item.decision.clause ? ` (${item.decision.clause.ref})` : ''}</p>
-        : <p className="aj-muted">ضرر جديد. المكتب يدخل تكلفة الإصلاح من فاتورة الورشة، وحصتك محدودة بسقف عقدك.</p>)}
+        : <p className="aj-muted">ضرر جديد. حصتك محدودة بسقف عقدك.</p>)}
     </aside>
   )
 }

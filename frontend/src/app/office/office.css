@@ -132,3 +132,6 @@
 .aj-cphoto-add { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; border: 1px dashed var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; }
 /* Bookings: cancel an accepted booking with a reason */
 .aj-cancel { display: grid; gap: 6px; min-width: 220px; }
+
+/* Office answer to a renter dispute (DamageReviewApi) */
+.aj-dispute { display: grid; gap: 10px; margin-top: 12px; }

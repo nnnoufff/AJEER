@@ -10,9 +10,10 @@ from typing import Annotated
 from fastapi import FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
-from ajeer_contracts.common import Car, CarCategory, View
-from ajeer_contracts.policy import PolicyTerms
+from ajeer_contracts.common import Car, CarCategory, CarStatus, View
+from ajeer_contracts.policy import PolicyTerms, UploadPolicyResponse
 from ajeer_contracts.vision import InspectResponse
 from ajeer_contracts.decision import CarSearchResponse, SearchFilters
 from ajeer_contracts.gateway import (
@@ -51,7 +52,7 @@ from ajeer_contracts.gateway import (
 from ajeer_contracts.mock import load_fixture
 
 from app import auth, clients, db, extensions, payments, reports, storage
-from app.agent import agent
+from app.agent import agent, tools
 from app.clients import ServiceError, policy_terms
 from app.config import settings
 from app.search import marketplace_search
@@ -192,13 +193,35 @@ def add_car(company_id: str, car: Car, authorization: Auth = None):
     return db.add_car(company_id, car)
 
 
+@app.post("/companies/{company_id}/policy", response_model=UploadPolicyResponse)
+async def upload_company_policy(company_id: str, file: UploadFile = File(...), authorization: Auth = None):
+    """Office: upload its policy document (PDF, image or text). The policy service reads it and the new terms are
+    what AJEER charges by from now on. The policy service is internal: the browser reaches it only through here."""
+    if settings.mock:
+        return load_fixture("policy/upload.json")
+    auth.require_office_of(authorization, company_id)
+    try:
+        return clients.policy_upload(company_id, file.filename or "policy", await file.read(), file.content_type)
+    except ServiceError as e:
+        if 400 <= e.status < 500:  # the document's problem (unreadable, no insurance type...): the office can fix it
+            return _error(e.status, e.code, str(e))
+        raise
+
+
 @app.post("/cars/{car_id}/status", response_model=Car)
 def set_car_status(car_id: str, req: CarStatusRequest, authorization: Auth = None):
     if settings.mock:
         cars = load_fixture("gateway/cars.json")["cars"]
         car = next((c for c in cars if c["car_id"] == car_id), cars[0])
         return {**car, "status": req.status.value}
-    auth.require_office_of(authorization, db.get_car(car_id).company_id)
+    car = db.get_car(car_id)
+    auth.require_office_of(authorization, car.company_id)
+    # The office sets available / maintenance only. Rented and awaiting review come from bookings and reports:
+    # seen in testing, a car set to awaiting_review by hand stayed hidden from renters with no report to clear it.
+    if req.status not in (CarStatus.available, CarStatus.maintenance):
+        return _error(409, "status_not_manual", "rented and awaiting review are set by the bookings and reports")
+    if car.status in (CarStatus.rented, CarStatus.awaiting_review):
+        return _error(409, "car_in_use", f"the car is {car.status.value}: it changes when the rental or report moves")
     return db.set_car_status(car_id, req.status)
 
 
@@ -264,6 +287,16 @@ def dashboard(company_id: str, authorization: Auth = None):
         return load_fixture("gateway/dashboard.json")
     auth.require_office_of(authorization, company_id)
     return db.dashboard(company_id, datetime.now())
+
+
+@app.get("/companies/{company_id}/income")
+def income(company_id: str, authorization: Auth = None):
+    """This month's payments (Riyadh month), the one figure the dashboard and the office agent both show."""
+    if settings.mock:
+        return {"since": None, "bookings_paid_sar": 0, "extensions_paid_sar": 0, "return_reports_paid_sar": 0,
+                "refunded_sar": 0, "total_paid_sar": 0, "payments": 0}
+    auth.require_office_of(authorization, company_id)
+    return db.company_income(company_id, tools.month_start())
 
 
 @app.post("/rentals/{rental_id}/accept", response_model=Rental)
@@ -392,8 +425,8 @@ async def upload_photo(
     stage: PhotoStage = Form(...),
     view: View = Form(...),
     taken_at: datetime = Form(...),
-    lat: float = Form(...),
-    lng: float = Form(...),
+    lat: float | None = Form(None),  # optional: the location is not required to photograph the car
+    lng: float | None = Form(None),
     device_id: str = Form(...),
     photo: UploadFile = File(...),
     authorization: Auth = None,
@@ -416,7 +449,7 @@ def inspect_photo(rental_id: str, stage: PhotoStage, view: View, authorization: 
         raise db.NotFound("photo", f"{stage.value}/{view.value}")
     if storage.verify_photo(photo.photo_id) is PhotoStatus.tampered:
         raise db.Conflict("photo_tampered", "the stored photo failed its hash check")
-    return clients.vision_inspect(rental_id, view, storage.file_path(photo.url).read_bytes())
+    return clients.vision_inspect(rental_id, view, storage.local_file(photo.url).read_bytes())
 
 
 @app.post("/rentals/{rental_id}/return", response_model=Rental)
@@ -441,7 +474,7 @@ def photo_file(path: str):
     """A stored photo, by the url in PhotoRecord and Damage.photo_before / photo_after. Read-only.
     Not behind the token yet: <img> tags cannot send it (MVP; photo ids are not guessable from the report alone)."""
     try:
-        file = storage.file_path(storage.URL_PREFIX + path)
+        file = storage.local_file(storage.URL_PREFIX + path)
     except ValueError:
         file = None
     if file is None or not file.is_file():
@@ -472,6 +505,20 @@ def approve_report(report_id: str, authorization: Auth = None):
     if settings.mock:
         return _report(ReportStatus.awaiting_renter, approved_by="U-101")
     return reports.approve(report_id, office_user_id=_office_of(authorization, _report_rental(report_id)).user_id)
+
+
+class ResolveRequest(BaseModel):
+    """Gateway-only body (not in contracts yet): the amount the office and the renter agreed on."""
+    amount_sar: float = Field(ge=0)
+
+
+@app.post("/reports/{report_id}/resolve", response_model=ReturnReport)
+def resolve_dispute(report_id: str, req: ResolveRequest, authorization: Auth = None):
+    """Office: answer a dispute with the agreed amount (0 drops the claim)."""
+    if settings.mock:
+        return _report(ReportStatus.awaiting_renter if req.amount_sar else ReportStatus.closed, approved_by="U-101")
+    return reports.resolve_dispute(report_id, _office_of(authorization, _report_rental(report_id)).user_id,
+                                   req.amount_sar)
 
 
 @app.post("/reports/{report_id}/dispute", response_model=ReturnReport)

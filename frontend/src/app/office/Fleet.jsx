@@ -45,7 +45,6 @@ function CarPhotos({ car, onAdd, onRemove, busy }) {
   const photos = car.photos ?? []
   return (
     <div className="aj-cphotos">
-      <span className="aj-small aj-muted">صور السيارة ({photos.length}/6)</span>
       <div className="aj-cphotos-row">
         {photos.map((u, i) => (
           <span key={u} className="aj-cphoto">

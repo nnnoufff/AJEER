@@ -167,8 +167,10 @@ class PhotoRecord(BaseModel):
     url: str  # path under the shared /data volume
     sha256: str
     taken_at: datetime
-    lat: float
-    lng: float
+    # Where the photo was taken, when the browser gives it. Optional: a renter who does not share the location can
+    # still photograph the car (the time, device and sha256 still document the photo).
+    lat: float | None = None
+    lng: float | None = None
     device_id: str
     locked: bool = True
     status: PhotoStatus = PhotoStatus.verified

@@ -94,6 +94,11 @@ def _add_missing_columns(engine: Engine) -> None:
             for col in table.columns:
                 if table.name in have and col.name not in have[table.name] and col.nullable:
                     conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'))
+        # Columns that became optional later (photo location). PostgreSQL only: SQLite cannot drop NOT NULL in place
+        # (a SQLite file from before needs a new database).
+        if engine.dialect.name == "postgresql" and "photos" in have:
+            for col in ("lat", "lng"):
+                conn.execute(text(f"ALTER TABLE photos ALTER COLUMN {col} DROP NOT NULL"))
 
 
 @contextmanager
@@ -374,11 +379,20 @@ def _move(s: Session, row: RentalRow, status: RentalStatus, actor_id: str | None
     row.status = status.value
 
 
+def check_pickup_day(start_at: datetime, now: datetime | None = None) -> None:
+    """The car is picked up from the booking's start day (Riyadh), not before: seen in testing, a booking for next
+    month could be picked up (photos, readings, active) today."""
+    now = now or datetime.now(timezone.utc)
+    if now.astimezone(RIYADH).date() < start_at.astimezone(RIYADH).date():
+        raise Conflict("too_early_for_pickup", f"pickup opens on {start_at.astimezone(RIYADH):%Y-%m-%d}")
+
+
 def acknowledge_pickup(rental_id: str, req: PickupRequest) -> Rental:
     """contracted -> active with the car's odometer and fuel at pickup (TGA: both are part of the contract).
     Extra km and missing fuel at return are measured from these readings."""
     with session() as s:
         row = _get(s, RentalRow, rental_id, "rental")
+        check_pickup_day(row.start_at)
         _move(s, row, RentalStatus.active, row.renter_id)
         row.pickup_odometer_km, row.pickup_fuel_eighths = req.odometer_km, req.fuel_eighths
         s.get(CarRow, row.car_id).status = CarStatus.rented.value
@@ -487,8 +501,9 @@ def dashboard(company_id: str, day: datetime) -> OfficeDashboard:
 
 
 def company_income(company_id: str, since: datetime) -> dict:
-    """Payments the office's renters made since a date (test payments): paid bookings and return reports, minus
-    refunds. Summed here from the payment rows, so the agent never adds money itself."""
+    """Payments the office's renters made since a date (test payments): bookings, extensions and return reports.
+    A refunded payment is not counted (refunded_sar says how much was given back). Summed here from the payment rows:
+    the dashboard and the agent show this same figure, and neither adds money itself."""
     with session() as s:
         rows = s.execute(select(PaymentRow.purpose, PaymentRow.status, func.sum(PaymentRow.amount_sar), func.count())
                          .join(RentalRow, RentalRow.rental_id == PaymentRow.rental_id)
@@ -496,6 +511,7 @@ def company_income(company_id: str, since: datetime) -> dict:
                          .group_by(PaymentRow.purpose, PaymentRow.status)).all()
     paid = {p: float(a or 0) for p, st, a, _ in rows if st == "paid"}
     return {"since": since.isoformat(), "bookings_paid_sar": round(paid.get("booking", 0.0), 2),
+            "extensions_paid_sar": round(paid.get("extension", 0.0), 2),
             "return_reports_paid_sar": round(paid.get("return_report", 0.0), 2),
             "refunded_sar": round(sum(float(a or 0) for _, st, a, _ in rows if st == "refunded"), 2),
             "total_paid_sar": round(sum(paid.values()), 2),

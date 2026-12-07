@@ -7,7 +7,7 @@ Car availability for dates is not stored: it is computed from rentals (bookings)
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, TypeDecorator
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -106,8 +106,8 @@ class PhotoRow(Base):
     url: Mapped[str] = mapped_column(String(300))
     sha256: Mapped[str] = mapped_column(String(64))
     taken_at: Mapped[datetime] = mapped_column(UTCDateTime)
-    lat: Mapped[float]
-    lng: Mapped[float]
+    lat: Mapped[float | None]  # None: the renter did not share the location
+    lng: Mapped[float | None]
     device_id: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="verified")  # PhotoStatus
 
@@ -170,6 +170,15 @@ class AuditRow(Base):
     event: Mapped[str] = mapped_column(String(64))
     actor_id: Mapped[str | None] = mapped_column(String(16))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class PhotoBlobRow(Base):
+    """A copy of each stored photo's bytes, kept only when PHOTO_DB_COPY=true (hosts whose disk is wiped on restart,
+    such as a Hugging Face Space). The file on disk stays the working copy; a missing file is restored from here."""
+
+    __tablename__ = "photo_blobs"
+    url: Mapped[str] = mapped_column(String(200), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class CounterRow(Base):

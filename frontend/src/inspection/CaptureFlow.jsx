@@ -12,15 +12,14 @@ import { CAPTURE_ORDER, SEVERITY_LABEL, TYPE_LABEL, VIEW_GUIDE, VIEW_LABEL, part
 const STATE_TEXT = { uploading: 'جاري رفع الصورة وقفلها…', inspecting: 'جاري فحص الصورة…' }
 
 // shots: { [view]: { state: 'uploading' | 'inspecting' | 'done' | 'error', url, file, photo, damages, error, inspectError } }
-export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRetryGeo, inspectEach = false, locked = false }) {
+export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, inspectEach = false, locked = false }) {
   const [idx, setIdx] = useState(() => Math.max(0, CAPTURE_ORDER.findIndex((v) => !shots[v])))
   const input = useRef(null)
   const view = CAPTURE_ORDER[idx]
   const shot = shots[view]
   const doneCount = CAPTURE_ORDER.filter((v) => shots[v]?.state === 'done').length
-  const geoReady = geo.state === 'ok' || geo.state === 'mock'
   const busy = shot && (shot.state === 'uploading' || shot.state === 'inspecting')
-  const canShoot = geoReady && !locked && !busy && (!shot || shot.state === 'error')
+  const canShoot = !locked && !busy && (!shot || shot.state === 'error')
 
   // The gateway inspects the photo it locked (hash checked), so the result is about the stored photo.
   async function runInspect(v) {
@@ -93,16 +92,8 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
         <div className="ins-status" aria-live="polite">
           {busy && <p className="aj-muted"><span className="ins-spin" /> {STATE_TEXT[shot.state]}</p>}
           {shot?.error && <p className="ins-err" role="alert">{shot.error}</p>}
-          {geo.state === 'asking' && <p className="aj-muted">جاري تحديد الموقع…</p>}
-          {geo.state === 'denied' && (
-            <p className="ins-err" role="alert">
-              نحتاج موقعك لتوثيق الصور. فعّل الموقع للمتصفح ثم{' '}
-              <button type="button" className="ins-textbtn" onClick={onRetryGeo}>حاول مرة ثانية</button>
-            </p>
-          )}
-          {geo.state === 'mock' && <p className="aj-muted aj-small">وضع تجريبي: الموقع غير متاح، استخدمنا موقعاً تجريبياً.</p>}
           {shot?.state === 'done' && inspectEach && !shot.inspectError && (
-            <p className="aj-muted">{damages.length ? `رصدنا ${damages.length} ${damages.length === 1 ? 'ضرر سابق' : 'أضرار سابقة'} في هذه الزاوية.` : 'ما رصدنا أضرار في هذه الزاوية.'}</p>
+            <p className="aj-muted">{damages.length ? `${damages.length} ${damages.length === 1 ? 'ضرر سابق' : 'أضرار سابقة'}` : 'ما فيه أضرار.'}</p>
           )}
           {shot?.inspectError && (
             <p className="ins-err">
@@ -134,7 +125,6 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
             <button type="button" className="aj-btn aj-btn-ghost" onClick={() => setIdx(idx + 1)}>الزاوية التالية {Icon.arrow}</button>
           )}
         </div>
-        {shot?.state === 'done' && <p className="aj-muted aj-small">الصورة مقفلة بعد الرفع ولا يمكن تغييرها.</p>}
       </div>
     </section>
   )

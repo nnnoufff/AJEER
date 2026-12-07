@@ -29,7 +29,9 @@ RENTAL_MOVES = {
 REPORT_MOVES = {
     ReportStatus.awaiting_office_review: {ReportStatus.awaiting_renter, ReportStatus.closed},  # closed when total is 0
     ReportStatus.awaiting_renter: {ReportStatus.closed, ReportStatus.disputed},  # renter pays or disputes
-    ReportStatus.disputed: {ReportStatus.closed},  # office settles it outside the app
+    # The office answers a dispute (reports.resolve_dispute): an agreed lower amount goes back to the renter to pay,
+    # or the claim is dropped (closed). If they still disagree: TGA 4801 Art. 56, an accredited assessor.
+    ReportStatus.disputed: {ReportStatus.awaiting_renter, ReportStatus.closed},
     ReportStatus.closed: set(),
 }
 

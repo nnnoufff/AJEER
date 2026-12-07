@@ -69,9 +69,9 @@ export function Nav({ links, cta, secondary }) {
 export function PageHead({ eyebrow, title, lead, children }) {
   return (
     <section className="aj-pagehead aj-wrap">
-      {eyebrow && <p className="aj-eyebrow" data-reveal>{eyebrow}</p>}
-      <h1 className="aj-h1" data-reveal>{title}</h1>
-      {lead && <p className="aj-lead" data-reveal>{lead}</p>}
+      {eyebrow && <p className="aj-eyebrow">{eyebrow}</p>}
+      <h1 className="aj-h1">{title}</h1>
+      {lead && <p className="aj-lead">{lead}</p>}
       {children}
     </section>
   )

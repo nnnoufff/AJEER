@@ -14,7 +14,7 @@ import { chat, uploadPhoto } from '../api/gateway.js'
 import { getDeviceId } from '../inspection/device.js'
 import { CAPTURE_ORDER, VIEW_LABEL } from '../inspection/labels.js'
 
-// The location stored with a scratch photo (PhotoRecord.lat/lng), asked once when the renter sends one.
+// The location stored with a scratch photo (PhotoRecord.lat/lng) when the browser gives it (optional).
 const here = () => new Promise((ok, fail) => {
   if (!('geolocation' in navigator)) return fail(new Error('no_geo'))
   navigator.geolocation.getCurrentPosition((p) => ok({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }),
@@ -163,7 +163,7 @@ function Bubble({ m, onGo }) {
       {m.offers?.length > 0 && <div className="aj-coffers">{m.offers.map((o) => <Offer key={o.car.id} o={o} onGo={onGo} />)}</div>}
       {m.draft && (
         <div className="aj-draft">
-          <span className="aj-muted aj-small">مسودة حجز · ما ينحجز إلا إذا أكدت</span>
+          <span className="aj-muted aj-small">مسودة حجز</span>
           <b>{m.draft.car.name} · {m.draft.office.name}</b>
           <span className="aj-small">{fRange(toIso(m.draft.from), toIso(m.draft.to))} · {num(m.draft.total)} ريال</span>
           <Link to={m.draft.link} className="aj-btn aj-btn-sm aj-btn-ink" onClick={onGo}>أكّد واحجز</Link>
@@ -244,13 +244,9 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
     setBusy(true)
     let a
     try {
-      const geo = await here().catch(() => null)
-      if (!geo) {
-        a = { text: 'نحتاج موقعك عشان نوثّق الصورة. اسمح بالموقع للمتصفح وأرسلها مرة ثانية.' }
-      } else {
-        const photo = await uploadPhoto(ctx.rentalId, { stage: 'incident', view, takenAt: new Date().toISOString(), ...geo, deviceId: getDeviceId(), file })
-        a = liveAnswer(await chat({ rentalId: ctx.rentalId, message: 'وش يقول عقدي عن هالضرر؟', photoUrl: photo.url }))
-      }
+      const geo = await here().catch(() => null) // optional: the photo is sent without a location too
+      const photo = await uploadPhoto(ctx.rentalId, { stage: 'incident', view, takenAt: new Date().toISOString(), ...(geo ?? {}), deviceId: getDeviceId(), file })
+      a = liveAnswer(await chat({ rentalId: ctx.rentalId, message: 'وش يقول عقدي عن هالضرر؟', photoUrl: photo.url }))
     } catch (e) {
       a = { text: e?.code === 'wrong_stage' ? 'الصور ترسلها خلال الإيجار، بعد ما تستلم السيارة.' : 'ما وصلت الصورة. حاول مرة ثانية.' }
     }

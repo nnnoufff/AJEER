@@ -379,7 +379,7 @@ def inspect_damage(rental_id: str, photo_url: str) -> dict:
     if storage.verify_photo(photo.photo_id) is PhotoStatus.tampered:
         return {"found": False, "reason": "photo_tampered"}
     rental = db.get_rental(rental_id)
-    seen = clients.vision_inspect(rental_id, photo.view, storage.file_path(photo.url).read_bytes())
+    seen = clients.vision_inspect(rental_id, photo.view, storage.local_file(photo.url).read_bytes())
     if not seen.damages:
         return {"found": True, "damages": [], "note": "No clear damage in the photo. The office checks the car at return."}
     terms = reports._terms(rental)
@@ -406,12 +406,16 @@ def _rental_line(r) -> dict:
             "end": r.end_at.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M"), "total_sar": r.total_sar}
 
 
+def month_start() -> datetime:
+    """The first moment of this month in Riyadh: "دخل الشهر" on the dashboard and in the agent."""
+    return datetime.now(RIYADH).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
 def office_today(company_id: str) -> dict:
     """The office's day: cars leaving and coming back today, new requests, reports waiting, fleet counts, and the
     payments of this month. Counted and summed by the database, never by the LLM."""
     now = datetime.now(RIYADH)
     d = db.dashboard(company_id, now)
-    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     return {
         "found": True, "date": now.strftime("%Y-%m-%d"),
         "pickups_today": {"count": len(d.pickups_today), "rentals": [_rental_line(r) for r in d.pickups_today]},
@@ -422,8 +426,10 @@ def office_today(company_id: str) -> dict:
             {"rental_id": e.rental_id, "days": e.days, "amount_sar": e.amount_sar,
              "new_end": e.new_end_at.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M")} for e in d.extensions]},
         "fleet": d.fleet.model_dump(), "fleet_total": sum(d.fleet.model_dump().values()),
-        "this_month_payments": db.company_income(company_id, month),
-        "note": "Payments are test payments (no real money).",
+        "this_month_payments": db.company_income(company_id, month_start()),
+        "note": ("Payments are test payments (no real money). this_month_payments.total_paid_sar is «دخل الشهر», the "
+                 "same figure as the dashboard: say that number. Refunded payments are already left out of it "
+                 "(refunded_sar is only what was given back); never add or subtract them yourself."),
     }
 
 

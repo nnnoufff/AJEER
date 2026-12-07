@@ -51,7 +51,7 @@ export default function PickupCapture() {
 
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="فحص الاستلام" lead="صوّر السيارة من 8 زوايا. نفحص كل صورة ونوثّق الأضرار الموجودة قبل الاستلام، فما تنحسب عليك عند التسليم." />
+      <RentalHead rental={rental} rentalId={rentalId} title="فحص الاستلام" lead="صوّر السيارة من 8 زوايا." />
       {loadError && <p className="aj-wrap ins-err" role="alert">تعذّر تحميل بيانات العقد. تقدر تكمل التصوير، وتأكد من رقم العقد.</p>}
       {statusBlocks && (
         <div className="aj-wrap"><div className="aj-note"><p>تم الإقرار بتقرير الاستلام لهذا العقد مسبقاً، أو العقد في مرحلة لاحقة.</p></div></div>
@@ -63,10 +63,10 @@ export default function PickupCapture() {
         <section className="aj-wrap ins-report" aria-labelledby="pickup-report">
           <h2 id="pickup-report" className="aj-h2">تقرير الاستلام</h2>
           <p className="aj-lead">
-            {damages.length ? `وثّقنا ${damages.length} ${damages.length === 1 ? 'ضرراً سابقاً' : 'أضرار سابقة'} على السيارة قبل استلامك. هذي الأضرار ما تنحسب عليك.` : 'ما رصدنا أي ضرر ظاهر في الصور الثمان.'}
+            {damages.length ? `${damages.length} ${damages.length === 1 ? 'ضرر سابق' : 'أضرار سابقة'}، ما تنحسب عليك.` : 'ما فيه أضرار.'}
           </p>
           {failedInspect.length > 0 && (
-            <p className="ins-err" role="alert">تعذّر الفحص الآلي لزوايا: {failedInspect.map((v) => VIEW_LABEL[v]).join('، ')}. الصور محفوظة؛ أعد الفحص من الأعلى أو راجع الموظف.</p>
+            <p className="ins-err" role="alert">ما انفحصت: {failedInspect.map((v) => VIEW_LABEL[v]).join('، ')}. أعد الفحص.</p>
           )}
 
           {damages.length > 0 && (
@@ -111,7 +111,6 @@ export default function PickupCapture() {
               <>
                 <div className="ins-readings" aria-label="قراءات الاستلام">
                   <h3 className="aj-h4">قراءات السيارة عند الاستلام</h3>
-                  <p className="aj-muted aj-small">تنكتب في العقد، ومنها تنحسب الكيلومترات الزايدة والوقود الناقص عند التسليم.</p>
                   <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
                     <input className="aj-input" inputMode="numeric" dir="ltr" value={km} placeholder="مثال: 45210"
                       onChange={(e) => setKm(e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 7))} />

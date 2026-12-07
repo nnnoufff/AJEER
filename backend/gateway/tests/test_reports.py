@@ -373,3 +373,26 @@ def test_office_terms_are_read_through_the_gateway(monkeypatch):
     monkeypatch.setattr(main, "policy_terms", lambda cid: PolicyTerms(company_id=cid, insurance_type="comprehensive", deductible_sar=2000))
     r = TestClient(main.app).get("/companies/CO-01/terms")
     assert r.status_code == 200 and r.json()["deductible_sar"] == 2000
+
+
+def test_photo_db_copy_restores_a_file_the_disk_lost(monkeypatch):
+    """PHOTO_DB_COPY (Hugging Face Space: the disk is wiped on restart, the database is not)."""
+    monkeypatch.setattr(settings, "photo_db_copy", True)
+    rid = returned_rental()
+    p = storage.latest_photos(rid, PhotoStage.return_)[View.rear_right]
+    path = storage.file_path(p.url)
+    os.chmod(path, 0o644)
+    path.unlink()
+    assert storage.verify_photo(p.photo_id) is PhotoStatus.verified and path.read_bytes() == JPEG
+    cover = storage.save_car_photo(CAMRY, JPEG)[0]
+    os.chmod(storage.file_path(cover), 0o644)
+    storage.file_path(cover).unlink()
+    assert storage.local_file(cover).read_bytes() == JPEG
+
+
+def test_without_db_copy_a_lost_photo_is_tampered():
+    rid = returned_rental()
+    p = storage.latest_photos(rid, PhotoStage.return_)[View.rear_right]
+    os.chmod(storage.file_path(p.url), 0o644)
+    storage.file_path(p.url).unlink()
+    assert storage.verify_photo(p.photo_id) is PhotoStatus.tampered

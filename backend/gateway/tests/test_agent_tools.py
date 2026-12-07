@@ -177,3 +177,71 @@ def test_a_disputed_report_says_the_dispute_is_with_the_office():
     excluded = next(d for d in rep["damages"] if d["damage_id"] == "d-003")
     assert excluded["status"] == "rejected" and "استبعد" in excluded["why_status"]
     assert next(d for d in rep["damages"] if d["damage_id"] == "d-001")["renter_amount_sar"] == 1500
+
+
+def test_general_chat_of_a_renter_is_about_their_current_booking(llm):
+    rid = returned_rental()  # active: the car is with the renter
+    fake = llm([_msg(calls=[("get_policy_terms", {})]), _msg("تقدر ترجعها الحين حسب «Policy §4.2».")])
+    agent.run(ChatRequest(message="ابي ارجع السياره الحين عادي ؟"), RENTER)
+    assert rid in fake.requests[0]["messages"][0]["content"]  # the booking is in the context
+    names = {t["function"]["name"] for t in fake.requests[0]["tools"]}
+    assert "calc_fees" in names and "search_cars" not in names
+
+
+def test_a_car_search_stays_a_marketplace_search(llm):
+    returned_rental()
+    fake = llm([_msg("وش التواريخ؟")])
+    agent.run(ChatRequest(message="ابي سيارة من بكرة لين الخميس"), RENTER)
+    assert "search_cars" in {t["function"]["name"] for t in fake.requests[0]["tools"]}
+    assert agent._current_rental(None) is None and agent._current_rental(OFFICE) is None
+
+
+def test_a_budget_reply_is_not_about_the_current_booking(llm):
+    rid = returned_rental()
+    fake = llm([_msg("وش التواريخ؟")])
+    agent.run(ChatRequest(message="بحدود 1000 ريال"), RENTER)
+    assert rid not in fake.requests[0]["messages"][0]["content"]
+    assert "search_cars" in {t["function"]["name"] for t in fake.requests[0]["tools"]}
+
+
+# ---------- dispute answered by the office ----------
+
+def _disputed():
+    rid = _received()
+    rep = tools.rental_report(rid)
+    reports.review_damage(rep["report_id"], "d-001", True, 1500, "U-001")
+    reports.review_damage(rep["report_id"], "d-003", False, None, "U-001")
+    reports.approve(rep["report_id"], "U-001")
+    reports.dispute(rep["report_id"], "U-002", "الضرر كان موجود")
+    return rid, rep["report_id"]
+
+
+def test_office_agrees_a_lower_amount_and_the_renter_pays_it():
+    _, report_id = _disputed()
+    out = reports.resolve_dispute(report_id, "U-001", 500)
+    assert out.status.value == "awaiting_renter" and out.renter_total_sar == 500
+    with pytest.raises(db.Conflict):
+        reports.resolve_dispute(report_id, "U-001", 0)  # no longer disputed
+
+
+def test_office_drops_the_claim_and_the_car_is_free_again():
+    rid, report_id = _disputed()
+    with pytest.raises(db.Conflict) as e:
+        reports.resolve_dispute(report_id, "U-001", 999999)
+    assert e.value.code == "bad_amount"
+    out = reports.resolve_dispute(report_id, "U-001", 0)
+    assert out.status.value == "closed" and db.get_rental(rid).status.value == "closed"
+    assert db.get_car(db.get_rental(rid).car_id).status.value == "available"
+
+
+def test_office_cannot_set_rented_or_awaiting_review_by_hand(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    monkeypatch.setattr(main.settings, "mock", False)
+    c = TestClient(main.app)
+    h = {"Authorization": "Bearer " + c.post("/auth/login", json={"phone": "0500000101", "password": "ajeer123",
+                                                                  "role": "office"}).json()["token"]}
+    db.set_car_status("CAR-0011", CarStatus.available)
+    r = c.post("/cars/CAR-0011/status", json={"status": "awaiting_review"}, headers=h)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "status_not_manual"
+    assert c.post("/cars/CAR-0011/status", json={"status": "maintenance"}, headers=h).json()["status"] == "maintenance"

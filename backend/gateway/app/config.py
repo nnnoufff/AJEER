@@ -8,6 +8,9 @@ class Settings:
     decision_url: str = os.getenv("DECISION_URL", "http://decision:8000")
     database_url: str = os.getenv("DATABASE_URL", "postgresql://ajeer:ajeer@db:5432/ajeer")
     photo_dir: str = os.getenv("PHOTO_DIR", "/data/photos")
+    # Also keep each photo's bytes in the database, and restore a missing file from it. For hosts without a lasting
+    # disk (Hugging Face Space): the database (e.g. Neon Postgres) outlives the container.
+    photo_db_copy: bool = os.getenv("PHOTO_DB_COPY", "false").lower() == "true"
     # Ask AJEER runs on the OpenAI API. The only LLM in AJEER: the policy service answers without one.
     # No key = the agent answers from the policy search alone (quoted clause or "ask the office").
     llm_api_key: str = os.getenv("LLM_API_KEY", "")

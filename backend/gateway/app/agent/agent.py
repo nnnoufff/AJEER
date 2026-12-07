@@ -24,6 +24,7 @@ Without LLM_API_KEY (or when the API fails) the agent answers from the policy se
 import json
 import logging
 import re
+import time
 
 from datetime import datetime, timedelta
 
@@ -307,6 +308,13 @@ def _context_note(ctx: dict) -> str:
     else:
         parts.append("No office selected (marketplace): search_cars searches every office. For an office's rules, "
                      "ask the user to open that office's page.")
+    parts.append(
+        f"Missing fuel when the office's policy has no fuel price: AJEER charges today's price, "
+        f"{settings.fuel_price_sar_per_litre:g} SAR per litre ({settings.fuel_price_label}), per missing eighth of the "
+        f"tank = tank litres / 8 x price. Per eighth: "
+        f"{', '.join(f'{k} ({v} L) {round(v / 8 * settings.fuel_price_sar_per_litre, 2):g} SAR' for k, v in db.DEFAULT_TANK_LITERS.items())}"
+        f" (unless the car has its own tank size). Say this is "
+        f"AJEER's rule, not an office clause.")
     if ctx.get("office"):
         parts.append(f"The user is staff of office {ctx['office']}: the office tools read this office only.")
     if ctx["rental"]:
@@ -699,9 +707,12 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
         elif step == 1 and ctx["rental"] and _is_fee_question(req.message) and "calc_fees" not in col.used:
             # In testing "لو تأخرت 3 ساعات" was answered with the clause's hourly rate, not the fee AJEER charges.
             choice = {"type": "function", "function": {"name": "calc_fees"}}
+        t0 = time.perf_counter()
         msg = _openai().chat.completions.create(
             model=settings.llm_model, messages=messages, tools=specs, tool_choice=choice, temperature=0.2,
         ).choices[0].message
+        log.info("agent step %d: model %.1fs, tools %s", step, time.perf_counter() - t0,
+                 [c.function.name for c in msg.tool_calls or []])
         if not msg.tool_calls:
             answer = (msg.content or "").strip()
             col.attach_cited(answer)
@@ -750,11 +761,13 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
                 args = json.loads(call.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
+            t0 = time.perf_counter()
             try:
                 result = _call_tool(call.function.name, args, ctx)
             except clients.ServiceError as e:  # a service is down: the model tells the user, the chat goes on
                 log.warning("tool %s failed: %s", call.function.name, e)
                 result = {"found": False, "error": f"service_error:{e.code}"}
+            log.info("agent tool %s: %.1fs", call.function.name, time.perf_counter() - t0)
             col.add(call.function.name, result)
             check.add(call.function.name, result)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, ensure_ascii=False)})
@@ -763,9 +776,41 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
     return out
 
 
+# A renter's booking the general chat is about, most current first: the car is with them, then the report is open,
+# then a booking the office accepted, then one waiting for the office.
+_CURRENT = ("active", "returned", "contracted", "requested")
+
+
+def _current_rental(user) -> str | None:
+    if user is None or getattr(user.role, "value", user.role) != "renter":
+        return None
+    try:
+        rentals = db.renter_rentals(user.user_id)
+    except Exception as e:  # noqa: BLE001 — never fail the chat on it
+        log.warning("current rental of %s not loaded: %s", user.user_id, e)
+        return None
+    for status in _CURRENT:
+        found = [r for r in rentals if r.status.value == status]
+        if found:
+            return min(found, key=lambda r: r.start_at).rental_id
+    return None
+
+
+# A renter asking about their own booking (return, extension, fuel, damage...), not looking for a car:
+# in testing a budget reply ("بحدود 1000 ريال") in the marketplace chat was answered from the booking's clauses.
+_MY_RENTAL_WORDS = re.compile(r"ارجع|أرجع|ارجاع|إرجاع|ترجيع|أمدد|امدد|تمديد|مدد|بنزين|وقود|خزان|تانك|خدش|صدم|ضرر|عقدي"
+                              r"|سيارتي|حجزي|استلم|استلام|تأخير|تاخير|متأخر|تأخرت|تاخرت|ألغي|الغي|إلغاء|الغاء|كيلو", re.I)
+
+
 def run(req: ChatRequest, user=None) -> ChatResponse:
     """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching).
     user: the logged-in user from the token (main.py), or None for an anonymous marketplace chat."""
+    if not req.rental_id and not req.company_id and _MY_RENTAL_WORDS.search(req.message) and not _is_car_search(req.message):
+        current = _current_rental(user)
+        if current:
+            # A logged-in renter asking "can I return the car now?" from the general chat means their own booking:
+            # in testing the marketplace answer was a vague "maybe a fee" with no clause, or a car search.
+            req = req.model_copy(update={"rental_id": current})
     ctx = load_context(req.company_id, req.rental_id, user, req.photo_url)
     ctx["question"] = req.message
     if settings.llm_api_key:

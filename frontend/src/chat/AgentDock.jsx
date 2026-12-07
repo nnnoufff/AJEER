@@ -27,7 +27,7 @@ export default function AgentDock() {
         <section className="aj-dock" role="dialog" aria-label={ctx.title}>
           <header className="aj-dock-h">
             <span className="aj-dock-av">{Icon.spark}</span>
-            <div><b>{ctx.title}</b><span className="aj-muted aj-small">نص أو صوت · يرد من شروط المكتب</span></div>
+            <div><b>{ctx.title}</b></div>
             <button type="button" className="aj-icon-btn" aria-label="إغلاق" onClick={() => setOpen(false)}>{Icon.close}</button>
           </header>
           <ChatPanel key={key} ctx={ctx} onNavigate={() => setOpen(false)} />

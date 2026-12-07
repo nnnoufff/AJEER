@@ -22,15 +22,16 @@ export function BookingRow({ b, sub, children }) {
 }
 
 export default function Dashboard() {
-  const { session, cars, bookings, accept, reject, receive, busy, extensions = [], approveExtension, rejectExtension } = useOffice()
+  const { session, cars, bookings, income, accept, reject, receive, busy, extensions = [], approveExtension, rejectExtension } = useOffice()
   const go = useNavigate()
   const pickups = bookings.filter((b) => b.status === 'contracted' && sameDay(b.start))
   const returns = bookings.filter((b) => b.status === 'active' && new Date(b.end) <= endOfToday())
   const requests = bookings.filter((b) => b.status === 'requested')
-  const review = bookings.filter((b) => b.report?.status === 'awaiting_office_review')
+  const review = bookings.filter((b) => ['awaiting_office_review', 'disputed'].includes(b.report?.status))
   const fleet = Object.keys(CAR_STATUS).map((k) => ({ k, n: cars.filter((c) => c.status === k).length }))
   const used = cars.length ? Math.round((fleet.find((f) => f.k === 'rented').n / cars.length) * 100) : 0
-  const month = bookings.filter((b) => b.paid && b.status !== 'rejected' && new Date(b.start).getMonth() === new Date().getMonth()).reduce((s, b) => s + b.rent, 0)
+  // API mode: the gateway's sum of this month's payments (the office agent says the same number). Demo: the demo store.
+  const month = income ? income.total_paid_sar : bookings.filter((b) => b.paid && b.status !== 'rejected' && new Date(b.start).getMonth() === new Date().getMonth()).reduce((s, b) => s + b.rent, 0)
 
   const hour = new Date().getHours()
   return (
@@ -134,7 +135,7 @@ export default function Dashboard() {
                 {review.map((b) => {
                   const n = b.report.damages.filter((d) => d.state !== 'pre_existing').length
                   return (
-                    <BookingRow key={b.id} b={b} sub={`الكاميرا لقت ${n} ${n === 1 ? 'ملاحظة' : 'ملاحظات'}`}>
+                    <BookingRow key={b.id} b={b} sub={b.report.status === 'disputed' ? 'اعتراض من العميل' : `${n} ${n === 1 ? 'ملاحظة' : 'ملاحظات'}`}>
                       <Link to={`/office/review/${b.id}`} className="aj-btn aj-btn-sm aj-btn-ink">راجع</Link>
                     </BookingRow>
                   )

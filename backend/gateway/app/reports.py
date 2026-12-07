@@ -159,8 +159,8 @@ def create_on_receive(rental_id: str, office_user_id: str | None) -> ReturnRepor
     good_pickup = {v: p for v, p in pickup.items() if status[p.photo_id] is PhotoStatus.verified}
     result = vision_compare(CompareRequest(
         rental_id=rental_id,
-        pickup_photos={v: str(storage.file_path(p.url)) for v, p in good_pickup.items()},
-        return_photos={v: str(storage.file_path(p.url)) for v, p in returned.items()},
+        pickup_photos={v: str(storage.local_file(p.url)) for v, p in good_pickup.items()},
+        return_photos={v: str(storage.local_file(p.url)) for v, p in returned.items()},
     ))
 
     received_at = datetime.now(timezone.utc)
@@ -258,6 +258,27 @@ def dispute(report_id: str, renter_id: str | None, reason: str) -> ReturnReport:
         lifecycle.move_report(ReportStatus(row.status), ReportStatus.disputed)
         row.status, row.dispute_reason = ReportStatus.disputed.value, reason.strip()
         db._audit(s, "report_disputed", renter_id, {"report_id": report_id})
+        return _report(s, row)
+
+
+def resolve_dispute(report_id: str, office_user_id: str | None, amount_sar: float) -> ReturnReport:
+    """The office answers the renter's dispute with the amount they agreed on, at most the amount disputed.
+    0 drops the claim: report closed, rental closed, car available. More than 0: back to the renter to pay."""
+    with db.session() as s:
+        row = _get_report(s, report_id)
+        if row.status != ReportStatus.disputed.value:
+            raise db.Conflict("not_disputed", f"the report is {row.status}, not disputed")
+        amount = Decimal(str(round(float(amount_sar), 2)))
+        if amount < 0 or amount > row.renter_total_sar:
+            raise db.Conflict("bad_amount", f"the agreed amount must be between 0 and {row.renter_total_sar} SAR")
+        before = row.renter_total_sar
+        status = ReportStatus.closed if amount == 0 else ReportStatus.awaiting_renter
+        lifecycle.move_report(ReportStatus.disputed, status)
+        row.status, row.renter_total_sar = status.value, amount
+        db._audit(s, "dispute_resolved", office_user_id, {"report_id": report_id, "from_sar": float(before),
+                                                          "to_sar": float(amount)})
+        if status is ReportStatus.closed:
+            _close_rental(s, row.rental_id, office_user_id)
         return _report(s, row)
 
 

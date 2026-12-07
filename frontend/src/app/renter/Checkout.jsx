@@ -15,7 +15,7 @@ import { DEMO, offerFromApi, termsFromPolicy, useCompanies } from '../../search/
 import '../pages.css'
 
 const METHODS = [['mada', 'مدى'], ['apple', 'Apple Pay'], ['card', 'بطاقة ائتمانية']]
-export const CANCEL_POLICY = 'تقدر تلغي الطلب مجاناً قبل ما يقبله المكتب، ويرجع لك المبلغ كامل. إذا رفض المكتب، يرجع المبلغ كامل. بعد القبول، الإلغاء يكون عن طريق المكتب حسب شروطه.'
+export const CANCEL_POLICY = 'إلغاء مجاني قبل ما يقبل المكتب. بعد القبول، حسب شروط المكتب.'
 const ERRORS = {
   car_unavailable: 'السيارة انحجزت بهالتواريخ. اختر تواريخ ثانية.',
   invalid_dates: 'تاريخ الإرجاع لازم يكون بعد الاستلام.',
@@ -62,7 +62,8 @@ function ApiCheckout() {
   const [terms, setTerms] = useState(null)
   const [termsError, setTermsError] = useState(false)
   const [licence, setLicence] = useState('') // YYYY-MM-DD, stored by the gateway after the first booking
-  useEffect(() => { myLicence().then((r) => r.licence_expiry && setLicence(r.licence_expiry)).catch(() => {}) }, [])
+  const [stored, setStored] = useState('') // the licence date the gateway already has
+  useEffect(() => { myLicence().then((r) => { if (r.licence_expiry) { setLicence(r.licence_expiry); setStored(r.licence_expiry) } }).catch(() => {}) }, [])
   const from = toIso(p.get('from') || DEFAULT_FROM())
   const to = toIso(p.get('to') || DEFAULT_TO())
 
@@ -109,7 +110,7 @@ function ApiCheckout() {
     return { id: r.rental_id, total: r.total_sar }
   }
   return <CheckoutView car={offer.car} office={offer.office} terms={terms} from={from} to={to} onPay={payNow}
-    licence={{ value: licence, set: setLicence }} />
+    licence={{ value: licence, set: setLicence, stored }} />
 }
 
 function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
@@ -143,7 +144,7 @@ function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
         <div className="aj-done">
           <span className="aj-done-i">{Icon.check}</span>
           <h1 className="aj-h2">تم الدفع</h1>
-          <p className="aj-muted">طلبك عند {office.name}. يوصلك إشعار إذا قبله.</p>
+          <p className="aj-muted">طلبك عند {office.name}. تابعه في حجوزاتي.</p>
         </div>
         <div className="aj-card">
           <Progress steps={['الدفع', 'موافقة المكتب', 'الاستلام']} at={1} />
@@ -171,20 +172,18 @@ function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
               </button>
             ))}
           </div>
-          <p className="aj-test">{Icon.lock} دفع تجريبي: ما ينخصم أي مبلغ، وما نطلب بيانات بطاقة</p>
+          <p className="aj-test">{Icon.lock} دفع تجريبي</p>
 
           <div className="aj-policy-box">
             <h3 className="aj-h4">سياسة الإلغاء</h3>
             <p className="aj-small">{CANCEL_POLICY}</p>
           </div>
-          {licence && (
+          {licence && !(licence.stored && licence.stored >= returnDay) && (
             <div className="aj-field">
               <label htmlFor="aj-licence" className="aj-h4">تاريخ انتهاء رخصة القيادة</label>
               <input id="aj-licence" className="aj-input" type="date" value={licence.value} min={returnDay}
                 onChange={(e) => licence.set(e.target.value)} aria-describedby="aj-licence-h" />
-              <p id="aj-licence-h" className={`aj-small ${licence.value && !licenceOk ? 'aj-auth-error' : 'aj-muted'}`}>
-                {licence.value && !licenceOk ? 'رخصتك تنتهي قبل موعد الإرجاع.' : 'لازم تكون سارية لين موعد الإرجاع. نحفظها لحجوزاتك الجاية.'}
-              </p>
+              {licence.value && !licenceOk && <p id="aj-licence-h" className="aj-small aj-auth-error">رخصتك تنتهي قبل موعد الإرجاع.</p>}
             </div>
           )}
           <label className="aj-consent">

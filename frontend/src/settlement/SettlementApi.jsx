@@ -113,7 +113,7 @@ export default function SettlementApi() {
           )}
           {status === 'closed' && <p className="aj-ok-note">{Icon.check} تم الدفع وتقفل العقد في تأجير.</p>}
           {status === 'disputed' && <p className="aj-muted">اعتراضك: “{rep.dispute_reason}”. المكتب بيتواصل معك.</p>}
-          {status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة. يوصلك إشعار إذا خلص.</p>}
+          {status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة.</p>}
         </div>
 
         <ul className="aj-lines">
@@ -131,7 +131,7 @@ export default function SettlementApi() {
       )}
       {modal === 'dispute' && (
         <Modal title="اعتراض على التقرير" onClose={() => setModal(null)}>
-          <p className="aj-muted aj-small">إذا ما اتفقتوا على تقدير الضرر، لائحة الهيئة (المادة 56) تلزم المكتب يقدّره عن طريق جهة تقييم معتمدة من الهيئة السعودية للمقيمين المعتمدين، والمتسبب بالضرر يتحمل تكلفة التقرير.</p>
+          <p className="aj-muted aj-small">ما اتفقتوا؟ يقدّره مقيّم معتمد (المادة 56).</p>
           <Field label="وش السبب؟"><textarea className="aj-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!reason.trim() || busy} onClick={doDispute}>أرسل الاعتراض</button>
         </Modal>

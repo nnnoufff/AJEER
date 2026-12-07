@@ -16,8 +16,15 @@ import '../pages.css'
 const TABS = [['now', 'الحالية'], ['past', 'السابقة']]
 const isPast = (b) => ['closed', 'rejected', 'cancelled'].includes(b.status)
 
+// The pickup opens on the booking's start day (the gateway refuses it earlier).
+const pickupDay = (b) => new Date(b.start).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })
+// Most current first: the car with the renter, then the next pickup, then requests waiting for the office.
+const RANK = { active: 0, returned: 1, contracted: 2, requested: 3 }
+const byNow = (a, b) => (RANK[a.status] ?? 4) - (RANK[b.status] ?? 4) || new Date(a.start) - new Date(b.start)
+
 function next(b) {
-  if (b.status === 'contracted') return { to: `/pickup/${b.id}`, label: 'ابدأ الاستلام' }
+  if (b.status === 'contracted') return pickupDay(b) <= today() ? { to: `/pickup/${b.id}`, label: 'ابدأ الاستلام' } : null
   if (b.status === 'active') return b.returnSubmitted ? null : { to: `/return/${b.id}`, label: 'ابدأ الإرجاع' }
   if (b.report?.status === 'awaiting_renter') return { to: `/report/${b.id}`, label: 'شوف التقرير وادفع' }
   if (b.report && b.status === 'closed') return { to: `/report/${b.id}`, label: 'التقرير', ghost: true }
@@ -34,10 +41,9 @@ const EXT_ERRORS = {
 const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${n} أيام`)
 
 function note(b) {
-  if (b.ext) return `طلب تمديد ${dayWord(b.ext.days)} (${num(b.ext.amount_sar)} ريال مدفوعة) ينتظر موافقة المكتب`
-  if (b.status === 'requested') return 'بانتظار موافقة المكتب · تقدر تلغي مجاناً قبل القبول'
-  if (b.status === 'rejected') return 'رفض المكتب الطلب، ورجع لك المبلغ'
-  if (b.status === 'cancelled') return 'ألغيت الطلب، ورجع لك المبلغ'
+  if (b.ext) return `تمديد ${dayWord(b.ext.days)} بانتظار المكتب`
+  if (b.status === 'rejected') return 'رفضه المكتب، ورجع المبلغ'
+  if (b.status === 'cancelled') return 'انلغى، ورجع المبلغ'
   if (b.status === 'active' && b.returnSubmitted) return 'سلّم المفتاح لموظف المكتب'
   if (b.report?.status === 'awaiting_office_review') return 'المكتب يراجع السيارة'
   if (b.report?.status === 'disputed') return 'المكتب يراجع اعتراضك'
@@ -85,7 +91,7 @@ function useApiBookings(toast) {
   const extend = async (id, days) => {
     try {
       const e = await requestExtension(id, days)
-      toast(`انرسل طلب التمديد ودفعت ${num(e.amount_sar)} ريال. إذا رفض المكتب يرجع لك المبلغ.`)
+      toast(`انرسل طلب التمديد (${num(e.amount_sar)} ريال)`)
     } catch (e) {
       toast(EXT_ERRORS[e?.code] ?? 'ما انرسل الطلب. حاول مرة ثانية.')
     }
@@ -111,6 +117,7 @@ export default function MyBookings() {
   const [asking, setAsking] = useState(null) // the booking whose cancel button was pressed once
   const [extending, setExtending] = useState(null) // { id, days }
   const list = src.list.filter((b) => (tab === 'past' ? isPast(b) : !isPast(b)))
+  if (tab !== 'past') list.sort(byNow)
 
   if (!config.demo && session?.role !== 'renter') {
     return <div className="aj-wrap aj-section aj-mid"><Empty title="سجّل دخولك عشان تشوف حجوزاتك" action={<Link to="/login?next=%2Fmy%2Fbookings" className="aj-btn aj-btn-ink">تسجيل الدخول</Link>} /></div>
