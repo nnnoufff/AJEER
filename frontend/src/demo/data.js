@@ -1,6 +1,8 @@
 // Member 4 — demo data for the office visits. Runs in the browser only (no backend).
 // Offices are fictional. Numbers and clauses are examples. Dates are relative to today so "today" always has work.
-export const img = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`
+// A car from the gateway has no photo yet: a neutral placeholder, never a photo of another car.
+const NO_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#f1ece4"/><path d="M48 62h64M54 62l6-14h40l6 14M52 62v8M108 62v8" stroke="#a89c8c" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="62" cy="70" r="5" fill="#a89c8c"/><circle cx="98" cy="70" r="5" fill="#a89c8c"/></svg>')}`
+export const img = (id, w = 1200) => (id ? `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70` : NO_PHOTO)
 
 export const PHOTOS = {
   lcBlack: 'photo-1650530579355-7ad9d4766043',
@@ -69,11 +71,11 @@ export const CATEGORIES = [
 
 export const CARS = [
   { id: 'CAR-01', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 520, plate: 'ر ي د 1234', photo: PHOTOS.lcBlack, status: 'available', km: 18200 },
-  { id: 'CAR-02', office: 'CO-01', name: 'كروس أوفر عائلية', year: 2024, cat: 'family', seats: 5, price: 290, plate: 'ر ي د 2290', photo: PHOTOS.crossover, status: 'rented', km: 9400 },
+  { id: 'CAR-02', office: 'CO-01', name: 'كروس أوفر', year: 2024, cat: 'family', seats: 5, price: 290, plate: 'ر ي د 2290', photo: PHOTOS.crossover, status: 'rented', km: 9400 },
   { id: 'CAR-03', office: 'CO-01', name: 'SUV مدمجة', year: 2021, cat: 'family', seats: 5, price: 190, plate: 'ر ي د 7730', photo: PHOTOS.compact, status: 'awaiting_review', km: 41200 },
   { id: 'CAR-04', office: 'CO-01', name: 'تويوتا لاندكروزر', year: 2019, cat: 'suv', seats: 7, price: 390, plate: 'ر ي د 5521', photo: PHOTOS.lcSilver, status: 'available', km: 88300 },
   { id: 'CAR-05', office: 'CO-02', name: 'تويوتا لاندكروزر', year: 2022, cat: 'suv', seats: 8, price: 480, plate: 'ج د ه 4410', photo: PHOTOS.lcWhite, status: 'available', km: 30100 },
-  { id: 'CAR-06', office: 'CO-02', name: 'كروس أوفر عائلية', year: 2023, cat: 'family', seats: 5, price: 340, plate: 'ج د ه 2291', photo: PHOTOS.crossover, status: 'available', km: 15800 },
+  { id: 'CAR-06', office: 'CO-02', name: 'كروس أوفر', year: 2023, cat: 'family', seats: 5, price: 340, plate: 'ج د ه 2291', photo: PHOTOS.crossover, status: 'available', km: 15800 },
   { id: 'CAR-07', office: 'CO-02', name: 'SUV مدمجة', year: 2022, cat: 'family', seats: 5, price: 175, plate: 'ج د ه 8812', photo: PHOTOS.compact, status: 'available', km: 27300 },
   { id: 'CAR-08', office: 'CO-03', name: 'SUV كلاسيكية', year: 2022, cat: 'family', seats: 5, price: 160, plate: 'ق ص م 3307', photo: PHOTOS.classic, status: 'available', km: 52000 },
   { id: 'CAR-09', office: 'CO-03', name: 'تويوتا لاندكروزر', year: 2023, cat: 'suv', seats: 8, price: 450, plate: 'ق ص م 9001', photo: PHOTOS.lcBlack, status: 'maintenance', km: 22700 },

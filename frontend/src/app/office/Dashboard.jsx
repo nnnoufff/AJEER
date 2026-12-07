@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { img } from '../../demo/data.js'
 import { CAR_STATUS, fDate, fLong, fTime, num, sameDay } from '../../demo/logic.js'
 import { Empty, Icon, Pill, Stat } from '../../ui/index.js'
-import { useOffice } from './useOffice.js'
+import { receiveAndReview, useOffice } from './useOffice.js'
 
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d }
 
@@ -22,7 +22,7 @@ export function BookingRow({ b, sub, children }) {
 }
 
 export default function Dashboard() {
-  const { session, cars, bookings, accept, reject, receive } = useOffice()
+  const { session, cars, bookings, accept, reject, receive, busy } = useOffice()
   const go = useNavigate()
   const pickups = bookings.filter((b) => b.status === 'contracted' && sameDay(b.start))
   const returns = bookings.filter((b) => b.status === 'active' && new Date(b.end) <= endOfToday())
@@ -76,7 +76,7 @@ export default function Dashboard() {
                     <BookingRow key={b.id} b={b} sub={<>
                       الموعد {fTime(b.end)} {late && <Pill tone="bad">متأخرة</Pill>} {b.returnSubmitted && <Pill tone="ok">العميل صوّر الإرجاع</Pill>}
                     </>}>
-                      <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" onClick={() => { receive(b.id); go(`/office/review/${b.id}`) }}>استلمت السيارة</button>
+                      <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" disabled={busy === 'receive'} onClick={() => receiveAndReview(receive, b.id, go)}>{busy === 'receive' ? 'جاري الفحص…' : 'استلمت السيارة'}</button>
                     </BookingRow>
                   )
                 })}

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CATEGORIES, img, PHOTOS } from '../../demo/data.js'
 import { CAR_STATUS, num } from '../../demo/logic.js'
 import { Field, Icon, Modal, Pill } from '../../ui/index.js'
+import { config } from '../../api/config.js'
 import { useOffice } from './useOffice.js'
 
 const NEW = { name: '', year: 2024, cat: 'suv', seats: 5, price: 250, plate: '', photo: PHOTOS.lcWhite }
@@ -13,7 +14,7 @@ function AddCar({ office, onAdd, onClose }) {
   const ok = c.name.trim() && c.plate.trim() && c.price > 0
   return (
     <Modal title="أضف سيارة" onClose={onClose} wide>
-      <form className="aj-form" onSubmit={(e) => { e.preventDefault(); if (ok) { onAdd({ ...c, office, status: 'available' }); onClose() } }}>
+      <form className="aj-form" onSubmit={(e) => { e.preventDefault(); if (ok) { Promise.resolve(onAdd({ ...c, office, status: 'available' })).then(onClose, () => {}) } }}>
         <Field label="الموديل"><input className="aj-input" value={c.name} onChange={set('name')} placeholder="مثلاً: تويوتا لاندكروزر" autoFocus /></Field>
         <div className="aj-row2">
           <Field label="سنة الصنع"><select className="aj-input" value={c.year} onChange={set('year')}>{[2025, 2024, 2023, 2022, 2021, 2020].map((y) => <option key={y}>{y}</option>)}</select></Field>
@@ -23,6 +24,7 @@ function AddCar({ office, onAdd, onClose }) {
           <Field label="اللوحة"><input className="aj-input" value={c.plate} onChange={set('plate')} placeholder="ر ي د 1234" /></Field>
           <Field label="السعر اليومي (ريال)"><input className="aj-input" type="number" min="1" inputMode="numeric" value={c.price} onChange={set('price')} /></Field>
         </div>
+        {config.demo && (
         <Field label="الصورة">
           <div className="aj-pickphoto">
             {Object.values(PHOTOS).map((p) => (
@@ -30,6 +32,7 @@ function AddCar({ office, onAdd, onClose }) {
             ))}
           </div>
         </Field>
+        )}
         <button type="submit" className="aj-btn aj-btn-ink aj-btn-block" disabled={!ok}>أضف للأسطول</button>
       </form>
     </Modal>
@@ -61,10 +64,12 @@ export default function Fleet() {
               <div className="aj-fcar-img"><img src={img(c.photo, 600)} alt="" loading="lazy" /><Pill tone={CAR_STATUS[c.status].tone}>{CAR_STATUS[c.status].label}</Pill></div>
               <div className="aj-fcar-b">
                 <h2 className="aj-h4">{c.name} {c.year}</h2>
-                <p className="aj-muted aj-small">{c.plate} · {num(c.km)} كم · {c.seats} مقاعد</p>
+                <p className="aj-muted aj-small">{c.plate}{c.km != null && ` · ${num(c.km)} كم`} · {c.seats} مقاعد</p>
                 <div className="aj-row2">
                   <Field label="السعر اليومي">
-                    <input className="aj-input" type="number" min="1" inputMode="numeric" defaultValue={c.price} onBlur={(e) => Number(e.target.value) > 0 && setPrice(c.id, Number(e.target.value))} />
+                    {setPrice
+                      ? <input className="aj-input" type="number" min="1" inputMode="numeric" defaultValue={c.price} onBlur={(e) => Number(e.target.value) > 0 && setPrice(c.id, Number(e.target.value))} />
+                      : <p className="aj-fcar-price num">{num(c.price)} ريال</p>}
                   </Field>
                   <Field label="الحالة">
                     <select className="aj-input" value={c.status} disabled={locked} onChange={(e) => setCarStatus(c.id, e.target.value)}>

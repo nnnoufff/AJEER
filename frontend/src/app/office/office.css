@@ -115,3 +115,10 @@
   .aj-brow-a { width: 100%; padding-inline-start: 78px; }
   .aj-pickphoto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* API mode: loading / error, and a price the gateway can't change yet */
+.aj-office-msg { padding: 24px; display: grid; gap: 12px; justify-items: start; }
+.aj-fcar-b .aj-fcar-price { margin: 0; min-height: var(--tap); display: flex; align-items: center; font-weight: 600; }
+
+.aj-fee-note { margin: -4px 0 6px; }
+.aj-card-h > a { min-height: var(--tap); display: inline-flex; align-items: center; }

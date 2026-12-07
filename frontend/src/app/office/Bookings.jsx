@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { img } from '../../demo/data.js'
-import { fDate, num, REPORT_STATUS, STATUS } from '../../demo/logic.js'
+import { fDate, num, OFFICE_REPORT_STATUS as REPORT_STATUS, STATUS } from '../../demo/logic.js'
 import { Empty, Pill } from '../../ui/index.js'
-import { useOffice } from './useOffice.js'
+import { receiveAndReview, useOffice } from './useOffice.js'
 
 const TABS = [
   { id: 'requested', label: 'الطلبات', has: (b) => b.status === 'requested' },
@@ -15,14 +15,16 @@ const TABS = [
 ]
 
 export default function Bookings() {
-  const { bookings, accept, reject, receive } = useOffice()
-  const [tab, setTab] = useState(() => (bookings.some((b) => b.status === 'requested') ? 'requested' : 'upcoming'))
+  const { bookings, accept, reject, receive, busy } = useOffice()
+  const [picked, setTab] = useState(null)
+  // Until the office picks a tab: the first one with bookings (in API mode they arrive after the first render).
+  const tab = picked ?? TABS.find((t) => bookings.some(t.has))?.id ?? 'requested'
   const go = useNavigate()
   const list = bookings.filter(TABS.find((t) => t.id === tab).has)
 
   const action = (b) => {
     if (b.status === 'requested') return <div className="aj-btns"><button type="button" className="aj-btn aj-btn-sm aj-btn-ok" onClick={() => accept(b.id)}>قبول</button><button type="button" className="aj-btn aj-btn-sm aj-btn-danger" onClick={() => reject(b.id)}>رفض</button></div>
-    if (b.status === 'active') return <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" onClick={() => { receive(b.id); go(`/office/review/${b.id}`) }}>استلمت السيارة</button>
+    if (b.status === 'active') return <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" disabled={busy === 'receive'} onClick={() => receiveAndReview(receive, b.id, go)}>{busy === 'receive' ? 'جاري الفحص…' : 'استلمت السيارة'}</button>
     if (b.report) return <Link to={`/office/review/${b.id}`} className="aj-btn aj-btn-sm aj-btn-ghost">{b.report.status === 'awaiting_office_review' ? 'راجع' : 'التقرير'}</Link>
     return null
   }
