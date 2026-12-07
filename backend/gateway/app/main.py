@@ -8,7 +8,7 @@ from datetime import datetime
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.common import Car, CarCategory, View
@@ -274,7 +274,20 @@ def receive_car(rental_id: str):
     """Office: "استلمت السيارة" -> rental returned, report built (awaiting_office_review)."""
     if settings.mock:
         return load_fixture("gateway/return_report.json")
-    return reports.create_on_receive(rental_id, office_user_id="TODO-from-token")
+    return reports.create_on_receive(rental_id, office_user_id=None)
+
+
+@app.get("/data/photos/{path:path}")
+def photo_file(path: str):
+    """A stored photo, by the url in PhotoRecord and Damage.photo_before / photo_after. Read-only.
+    TODO(auth): only the rental's renter and office should see it."""
+    try:
+        file = storage.file_path(storage.URL_PREFIX + path)
+    except ValueError:
+        file = None
+    if file is None or not file.is_file():
+        return _error(404, "photo_not_found", f"photo {path} not found")
+    return FileResponse(file, headers={"Cache-Control": "private, max-age=86400, immutable"})
 
 
 # ---------- Return reports ----------
@@ -290,21 +303,21 @@ def get_report(rental_id: str):
 def review_damage(report_id: str, damage_id: str, req: ReviewDamageRequest):
     if settings.mock:
         return load_fixture("gateway/return_report.json")
-    return reports.review_damage(report_id, damage_id, req.confirmed, req.repair_cost_sar, office_user_id="TODO-from-token")
+    return reports.review_damage(report_id, damage_id, req.confirmed, req.repair_cost_sar, office_user_id=None)
 
 
 @app.post("/reports/{report_id}/approve", response_model=ReturnReport)
 def approve_report(report_id: str):
     if settings.mock:
         return _report(ReportStatus.awaiting_renter, approved_by="U-101")
-    return reports.approve(report_id, office_user_id="TODO-from-token")
+    return reports.approve(report_id, office_user_id=None)
 
 
 @app.post("/reports/{report_id}/dispute", response_model=ReturnReport)
 def dispute_report(report_id: str, req: DisputeRequest):
     if settings.mock:
         return _report(ReportStatus.disputed, approved_by="U-101", dispute_reason=req.reason)
-    return reports.dispute(report_id, renter_id="TODO-from-token", reason=req.reason)
+    return reports.dispute(report_id, renter_id=None, reason=req.reason)
 
 
 # ---------- Payments (mocked provider) ----------
@@ -315,7 +328,7 @@ def pay(req: PaymentRequest):
     if settings.mock:
         amount = load_fixture("gateway/rental.json")["total_sar"] if req.purpose.value == "booking" else load_fixture("gateway/return_report.json")["renter_total_sar"]
         return {**load_fixture("gateway/payment.json"), "rental_id": req.rental_id, "purpose": req.purpose.value, "amount_sar": amount}
-    return payments.pay(req, renter_id="TODO-from-token")
+    return payments.pay(req, renter_id=None)
 
 
 @app.post("/payments/{payment_id}/refund", response_model=Payment)

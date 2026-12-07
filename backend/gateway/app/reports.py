@@ -6,37 +6,242 @@ Flow: office presses "received" -> rental returned, car awaiting_review
 -> office reviews each new / needs_confirmation damage and enters the repair cost -> decision /decide
 -> office approves -> renter pays (closed) or disputes.
 AJEER never estimates a repair cost: the office enters it, and decision caps the renter's share by the contract.
+
+A value the office's policy does not give is never guessed: the fee line says it is not in the contract
+(amount 0, no clause) and the office settles it.
 """
 
-from ajeer_contracts.gateway import ReturnReport
+import math
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from ajeer_contracts.common import CarStatus, View
+from ajeer_contracts.decision import DecideRequest, DecideResponse, FeeKind, FeeRequest, FeeResponse
+from ajeer_contracts.gateway import (
+    DamageStatus,
+    PhotoStage,
+    PhotoStatus,
+    RentalStatus,
+    ReportDamage,
+    ReportStatus,
+    ReturnReport,
+)
+from ajeer_contracts.policy import PolicyTerms
+from ajeer_contracts.vision import CompareRequest, Damage
+from app import db, lifecycle, storage
+from app.clients import ServiceError, decision_decide, decision_fees, policy_terms, vision_compare
+from app.integrations import tajeer
+from app.models import CarRow, RentalRow, ReportDamageRow, ReturnReportRow
+
+FULL_TANK = 8  # eighths. No fuel reading at pickup in the MVP: the car is handed over full (see the fuel fee).
+NOT_IN_CONTRACT = "هالمعلومة مو موجودة في عقد المكتب، والمكتب يحددها معك."
 
 
-def create_on_receive(rental_id: str, office_user_id: str) -> ReturnReport:
-    """Set received_at, rental -> returned, car -> awaiting_review, run /compare, verify hashes, add fees."""
-    raise NotImplementedError
+# ---------- reading ----------
+
+def _report(s, row: ReturnReportRow) -> ReturnReport:
+    items = s.scalars(select(ReportDamageRow).where(ReportDamageRow.report_id == row.report_id)
+                      .order_by(ReportDamageRow.damage_id))
+    damages = [ReportDamage(damage=d.damage, status=d.status, photo_status=d.photo_status,
+                            repair_cost_sar=None if d.repair_cost_sar is None else float(d.repair_cost_sar),
+                            decision=d.decision) for d in items]
+    return ReturnReport(report_id=row.report_id, rental_id=row.rental_id, status=row.status, damages=damages,
+                        fees=row.fees or [], renter_total_sar=float(row.renter_total_sar),
+                        approved_by=row.approved_by, dispute_reason=row.dispute_reason)
 
 
 def get_for_rental(rental_id: str) -> ReturnReport:
-    raise NotImplementedError
+    with db.session() as s:
+        row = s.scalar(select(ReturnReportRow).where(ReturnReportRow.rental_id == rental_id))
+        if row is None:
+            db._get(s, RentalRow, rental_id, "rental")  # 404 rental_not_found if the rental does not exist
+            raise db.NotFound("report", rental_id)
+        return _report(s, row)
 
 
-def review_damage(report_id: str, damage_id: str, confirmed: bool, repair_cost_sar: float | None, office_user_id: str) -> ReturnReport:
+def _get_report(s, report_id: str) -> ReturnReportRow:
+    return db._get(s, ReturnReportRow, report_id, "report")
+
+
+# ---------- helpers ----------
+
+def _terms(rental) -> PolicyTerms:
+    """The office's current terms with the insurance type the rental was booked under (contract snapshot)."""
+    return policy_terms(rental.company_id).model_copy(update={"insurance_type": rental.insurance_type})
+
+
+def _decide(rental_id: str, damage: Damage, terms: PolicyTerms, cost: float | None) -> DecideResponse:
+    return decision_decide(DecideRequest(rental_id=rental_id, damage=damage, terms=terms, repair_cost_sar=cost))
+
+
+def _fee(rental_id: str, terms: PolicyTerms, kind: FeeKind, **kw) -> FeeResponse:
+    try:
+        return decision_fees(FeeRequest(rental_id=rental_id, terms=terms, kind=kind, **kw))
+    except ServiceError as e:
+        if e.service == "decision" and e.status == 422:  # the policy has no value for this fee
+            return FeeResponse(kind=kind, amount_sar=0, breakdown=[NOT_IN_CONTRACT], clause=None)
+        raise
+
+
+def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse]:
+    """Late return (from end_at to received_at, any part of an hour is an hour) and missing fuel.
+    Extra km needs the pickup odometer, which the MVP does not record yet: not charged."""
+    fees = []
+    late_hours = math.ceil((received_at - rental.end_at).total_seconds() / 3600)
+    if late_hours > 0:
+        fees.append(_fee(rental.rental_id, terms, FeeKind.late_return, hours=late_hours))
+    missing = FULL_TANK - (rental.fuel_eighths if rental.fuel_eighths is not None else FULL_TANK)
+    if missing > 0:
+        fees.append(_fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing))
+    return fees
+
+
+def _total(s, row: ReturnReportRow) -> None:
+    rep = _report(s, row)
+    row.renter_total_sar = Decimal(str(round(lifecycle.renter_total(rep.damages, rep.fees), 2)))
+
+
+def _close_rental(s, rental_id: str, actor_id: str | None) -> None:
+    """Report closed -> Tajeer contract closed (mock), rental closed, car available."""
+    rental = db._get(s, RentalRow, rental_id, "rental")
+    if rental.tajeer_contract_no:
+        tajeer.close_contract(rental.tajeer_contract_no)
+    db._move(s, rental, RentalStatus.closed, actor_id)
+    s.get(CarRow, rental.car_id).status = CarStatus.available.value
+
+
+# ---------- the report ----------
+
+def create_on_receive(rental_id: str, office_user_id: str | None) -> ReturnReport:
+    """Set received_at, rental -> returned, car -> awaiting_review, run /compare, verify hashes, add fees.
+    The services are called before anything is stored: if one fails, the rental stays active."""
+    rental = db.get_rental(rental_id)
+    if rental.status is not RentalStatus.active:
+        raise lifecycle.InvalidTransition(f"the office can receive an active rental, not {rental.status.value}")
+    if rental.odometer_km is None:
+        raise db.Conflict("return_not_sent", "the renter has not sent the return photos and readings yet")
+    returned = storage.latest_photos(rental_id, PhotoStage.return_)
+    missing = [v.value for v in View if v not in returned]
+    if missing:
+        raise db.Conflict("return_photos_missing", f"return photos missing for: {', '.join(missing)}")
+    pickup = storage.latest_photos(rental_id, PhotoStage.pickup)
+
+    # Hashes first: a tampered photo is not used (pickup) or its damages are not charged (return).
+    status = {p.photo_id: storage.verify_photo(p.photo_id) for p in [*pickup.values(), *returned.values()]}
+    good_pickup = {v: p for v, p in pickup.items() if status[p.photo_id] is PhotoStatus.verified}
+    result = vision_compare(CompareRequest(
+        rental_id=rental_id,
+        pickup_photos={v: str(storage.file_path(p.url)) for v, p in good_pickup.items()},
+        return_photos={v: str(storage.file_path(p.url)) for v, p in returned.items()},
+    ))
+
+    received_at = datetime.now(timezone.utc)
+    terms = _terms(rental)
+    fees = _fees(rental, received_at, terms)
+    items = []
+    for d in result.damages:
+        # The browser loads photos by url, not by the file path vision read.
+        d = d.model_copy(update={"photo_before": good_pickup[d.view].url if d.view in good_pickup else None,
+                                 "photo_after": returned[d.view].url})
+        item = ReportDamage(damage=d, status=lifecycle.damage_status(d), photo_status=status[returned[d.view].photo_id])
+        if lifecycle.is_chargeable(item):  # the cap from the contract, before the office enters the repair cost
+            item.decision = _decide(rental_id, d, terms, None)
+        items.append(item)
+
+    with db.session() as s:
+        row = db._get(s, RentalRow, rental_id, "rental")
+        db._move(s, row, RentalStatus.returned, office_user_id)
+        row.received_at = received_at
+        s.get(CarRow, row.car_id).status = CarStatus.awaiting_review.value
+        report = ReturnReportRow(report_id=db._next_id(s, ReturnReportRow, f"report-{received_at.year}", f"RR-{received_at.year}-{{:04d}}"),
+                                 rental_id=rental_id, status=ReportStatus.awaiting_office_review.value,
+                                 fees=[f.model_dump(mode="json") for f in fees])
+        s.add(report)
+        s.flush()
+        for i in items:
+            s.add(ReportDamageRow(report_id=report.report_id, damage_id=i.damage.damage_id,
+                                  damage=i.damage.model_dump(mode="json"), status=i.status.value,
+                                  photo_status=i.photo_status.value,
+                                  decision=i.decision.model_dump(mode="json") if i.decision else None))
+        s.flush()
+        _total(s, report)
+        db._audit(s, "report_created", office_user_id, {"report_id": report.report_id, "rental_id": rental_id,
+                                                        "damages": len(items), "fees": len(fees)})
+        return _report(s, report)
+
+
+def review_damage(report_id: str, damage_id: str, confirmed: bool, repair_cost_sar: float | None, office_user_id: str | None) -> ReturnReport:
     """lifecycle.review_damage, then decision /decide for a confirmed damage, then recompute the total."""
-    raise NotImplementedError
+    with db.session() as s:
+        report = _get_report(s, report_id)
+        if report.status != ReportStatus.awaiting_office_review.value:
+            raise lifecycle.InvalidTransition(f"damages can be reviewed while the report waits for the office, not {report.status}")
+        item = s.get(ReportDamageRow, (report_id, damage_id))
+        if item is None:
+            raise db.NotFound("damage", damage_id)
+        if item.photo_status == PhotoStatus.tampered.value and confirmed:
+            raise db.Conflict("photo_tampered", "this damage is on a photo that failed the hash check: it cannot be charged")
+        rental = db.get_rental(report.rental_id)
+    try:
+        new = lifecycle.review_damage(DamageStatus(item.status), confirmed, repair_cost_sar)
+    except ValueError as e:
+        if isinstance(e, lifecycle.InvalidTransition):
+            raise
+        raise db.Conflict("repair_cost_missing", str(e)) from e
+    decision = _decide(rental.rental_id, Damage.model_validate(item.damage), _terms(rental), repair_cost_sar) if confirmed else None
+
+    with db.session() as s:
+        report = _get_report(s, report_id)
+        item = s.get(ReportDamageRow, (report_id, damage_id))
+        item.status = new.value
+        item.repair_cost_sar = None if repair_cost_sar is None else Decimal(str(repair_cost_sar))
+        item.decision = decision.model_dump(mode="json") if decision else None
+        s.flush()
+        _total(s, report)
+        db._audit(s, "damage_reviewed", office_user_id, {"report_id": report_id, "damage_id": damage_id,
+                                                         "status": new.value, "repair_cost_sar": repair_cost_sar})
+        return _report(s, report)
 
 
-def approve(report_id: str, office_user_id: str) -> ReturnReport:
+def approve(report_id: str, office_user_id: str | None) -> ReturnReport:
     """Blocked until lifecycle.can_approve. Then lifecycle.after_office_approval(total).
     If closed straight away: close the rental (Tajeer) and set the car available."""
-    raise NotImplementedError
+    with db.session() as s:
+        row = _get_report(s, report_id)
+        rep = _report(s, row)
+        lifecycle.move_report(rep.status, ReportStatus.awaiting_renter)  # only from awaiting_office_review
+        if not lifecycle.can_approve(rep.damages):
+            raise db.Conflict("review_incomplete", "every damage needs the office's decision and every confirmed damage a repair cost")
+        status = lifecycle.after_office_approval(rep.renter_total_sar)
+        row.status, row.approved_by = status.value, office_user_id
+        db._audit(s, "report_approved", office_user_id, {"report_id": report_id, "status": status.value,
+                                                         "total_sar": rep.renter_total_sar})
+        if status is ReportStatus.closed:
+            _close_rental(s, row.rental_id, office_user_id)
+        return _report(s, row)
 
 
-def dispute(report_id: str, renter_id: str, reason: str) -> ReturnReport:
+def dispute(report_id: str, renter_id: str | None, reason: str) -> ReturnReport:
     """awaiting_renter -> disputed."""
-    raise NotImplementedError
+    if not reason.strip():
+        raise db.Conflict("reason_missing", "a dispute needs a reason")
+    with db.session() as s:
+        row = _get_report(s, report_id)
+        lifecycle.move_report(ReportStatus(row.status), ReportStatus.disputed)
+        row.status, row.dispute_reason = ReportStatus.disputed.value, reason.strip()
+        db._audit(s, "report_disputed", renter_id, {"report_id": report_id})
+        return _report(s, row)
 
 
-def close_after_payment(report_id: str) -> ReturnReport:
+def close_after_payment(report_id: str, actor_id: str | None = None) -> ReturnReport:
     """Called by payments when the renter paid: report -> closed, Tajeer contract closed, rental -> closed,
     car -> available (or maintenance if the office chose it)."""
-    raise NotImplementedError
+    with db.session() as s:
+        row = _get_report(s, report_id)
+        lifecycle.move_report(ReportStatus(row.status), ReportStatus.closed)
+        row.status = ReportStatus.closed.value
+        _close_rental(s, row.rental_id, actor_id)
+        db._audit(s, "report_closed", actor_id, {"report_id": report_id})
+        return _report(s, row)

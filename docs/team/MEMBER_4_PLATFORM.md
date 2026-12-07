@@ -82,7 +82,10 @@ The policy service must index each document under this `company_id` and hide the
 - [x] PostgreSQL schema (`app/models.py`): companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [x] `app/db.py`: companies, cars, users, search inputs, bookings (overlap check, days x rate), accept (Tajeer mock), reject (refund), return readings, dashboard; errors 404/409 as JSON (`tests/test_db.py`, SQLite)
 - [ ] Read `renter_id` / `company_id` from the token (`auth.py`) instead of `TODO-from-token`
-- [ ] Photo locking + audit log; return report builder (`reports.py`)
+- [x] Photo locking + audit log; return report builder (`reports.py`); payments (mocked provider); photos served at `/data/photos/...`
+  (tests: `tests/test_reports.py`; checked end to end on real vision, policy and decision services)
+- [ ] Pickup odometer and fuel reading (extra km is not charged and fuel assumes a full tank until then)
+- [ ] Pickup page: upload photos to the gateway (`uploadPhoto`), not straight to the vision service
 - [x] Clients for the three services (`app/clients.py`, errors keep the service's code)
 - [x] Agent on the OpenAI API (`LLM_API_KEY`) with the policy tools: office policy, extracted terms, TGA violation tables; no key = quoted clause or hand-over (`tests/test_agent.py`)
 - [ ] Agent tools that need the database: car search, booking draft, scratch photo, liability, fees (scenarios: budget search, booking draft, scratch photo, extension, late return)
