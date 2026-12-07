@@ -14,8 +14,10 @@ Rules:
     the agent never opens a report and never changes any status
   - AJEER never estimates repair costs: answers give the most the renter can pay under the contract
 
-Wired today: the policy tools (search_policy, get_policy_terms, office_terms, search_regulations) and the marketplace tools
-(search_cars -> offers, prepare_booking -> booking_draft). inspect_damage, decide_liability and calc_fees come next.
+Tools: the policy tools (search_policy, get_policy_terms, office_terms, search_tga_rules, search_regulations), the
+marketplace tools (search_cars -> offers, prepare_booking -> booking_draft), the rental tools (calc_fees, rental_report,
+damage_liability, inspect_damage for a scratch photo) and the office tools (office_today, office_rentals). The rental and
+the office come from the login (main.py checks the token), never from the model.
 Without LLM_API_KEY (or when the API fails) the agent answers from the policy search alone.
 """
 
@@ -97,6 +99,15 @@ Hard rules:
    During a rental a fee question is always answered with calc_fees, never with a rate read from a clause. Explain
    the amount with the tool's breakdown (it may follow the TGA regulation rather than the office's clause): never
    pair the tool's amount with a different rate from the policy.
+8. Return report and damages ("ليش انحسب علي؟", "وش لقى الفحص؟"): call rental_report. For each damage give the part,
+   the type, the confidence and the tool's why_status; for a charged one, the payer, why_rule and the clause. Use only
+   the tool's amounts. An amount of null means the office has not entered the repair cost yet: give renter_cap_sar as
+   "أقصى مبلغ". If the renter disagrees, they can press «اعتراض» on the report.
+9. A scratch photo during the rental: call inspect_damage. Say what was found (part, type, confidence) and the most
+   the renter could pay under the contract (renter_cap_sar, with the clause). Say it is information only, nothing is
+   charged now, and the office decides at return. If nothing was found, say so.
+10. Office staff questions about their own office (today's pickups and returns, requests, reports to review, fleet,
+   this month's payments): call office_today or office_rentals and give the counts and names from the tool.
 """
 
 _FN = {
@@ -146,6 +157,33 @@ _FN = {
             "max_daily_rate_sar": {"type": "number", "description": "Budget per day in SAR"},
         }, "required": ["start_at"]},
     },
+    "rental_report": {
+        "description": "The return report of this rental, explained: every damage the inspection found (part, type, "
+                       "confidence), why it has its status, who pays and under which rule and clause, the fees and the total.",
+        "parameters": {"type": "object", "properties": {
+            "rental_id": {"type": "string", "description": "Only for office staff asking about another booking of their office"},
+        }},
+    },
+    "damage_liability": {
+        "description": "Who pays for one damage of this rental's return report and why (rule, cap, amount, clause).",
+        "parameters": {"type": "object", "properties": {"damage_id": {"type": "string"}}, "required": ["damage_id"]},
+    },
+    "inspect_damage": {
+        "description": "Inspect the scratch photo the renter just sent: the damage found and the most the renter could "
+                       "pay under the contract. Information only.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+    "office_today": {
+        "description": "The office's day: cars leaving today, cars coming back today, new requests, return reports to "
+                       "review, fleet counts, and this month's payments.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+    "office_rentals": {
+        "description": "The office's bookings, optionally of one status.",
+        "parameters": {"type": "object", "properties": {
+            "status": {"type": "string", "enum": ["requested", "contracted", "active", "returned", "closed", "rejected", "cancelled"]},
+        }},
+    },
     "prepare_booking": {
         "description": "A booking draft for one car and dates, shown with a confirm button. It does NOT book.",
         "parameters": {"type": "object", "properties": {
@@ -155,9 +193,13 @@ _FN = {
 }
 
 
-def load_context(company_id: str | None = None, rental_id: str | None = None) -> dict:
-    """Office policy terms (clients.policy_terms) when company_id is given, plus the rental (db.get_rental)."""
-    ctx: dict = {"company_id": company_id, "rental_id": rental_id, "terms": None, "rental": None}
+def load_context(company_id: str | None = None, rental_id: str | None = None, user=None,
+                 photo_url: str | None = None) -> dict:
+    """Office policy terms (clients.policy_terms) when company_id is given, plus the rental (db.get_rental).
+    user: the logged-in user (auth.User) or None. An office user always talks about their own office."""
+    office = user.company_id if user is not None and getattr(user.role, "value", user.role) == "office" else None
+    ctx: dict = {"company_id": office or company_id, "rental_id": rental_id, "terms": None, "rental": None,
+                 "office": office, "photo_url": photo_url if rental_id else None}
     if rental_id:
         try:
             ctx["rental"] = db.get_rental(rental_id).model_dump(mode="json")
@@ -176,8 +218,14 @@ def load_context(company_id: str | None = None, rental_id: str | None = None) ->
 def _tool_specs(ctx: dict) -> list[dict]:
     names = ["search_tga_rules", "search_regulations"]
     if ctx["rental"]:
-        names = ["calc_fees", *names]
-    if not ctx["rental_id"]:
+        names = ["calc_fees", "rental_report", "damage_liability", *names]
+        if ctx.get("photo_url"):
+            names = ["inspect_damage", *names]
+    if ctx.get("office"):
+        names = ["office_today", "office_rentals", *(["rental_report"] if not ctx["rental"] else []), *names]
+    if not ctx["rental_id"] and ctx.get("office"):
+        names = ["search_cars", *names]  # the office's own free cars; staff do not book through the chat
+    elif not ctx["rental_id"]:
         names = ["search_cars", "prepare_booking", *names]
         if not ctx["company_id"]:
             names = ["office_terms", *names]
@@ -202,6 +250,32 @@ def _call_tool(name: str, args: dict, ctx: dict) -> dict:
         return tools.calc_fees(ctx["rental_id"], str(args.get("kind", "")), args.get("days") or 0, args.get("hours") or 0)
     if name == "search_regulations":
         return tools.search_regulations(str(args.get("question", "")))
+    if name == "rental_report":
+        rid = ctx["rental_id"]
+        if ctx.get("office") and args.get("rental_id") and not rid:
+            rid = str(args["rental_id"])
+            try:
+                if db.get_rental(rid).company_id != ctx["office"]:
+                    return {"found": False, "error": "not_your_office"}
+            except db.NotFound:
+                return {"found": False, "error": "rental_not_found"}
+        if not rid:
+            return {"found": False, "error": "no_rental"}
+        return tools.rental_report(rid)
+    if name == "damage_liability":
+        if not ctx["rental"]:
+            return {"found": False, "error": "no_rental"}
+        return tools.decide_liability(ctx["rental_id"], str(args.get("damage_id", "")))
+    if name == "inspect_damage":
+        if not (ctx["rental"] and ctx.get("photo_url")):
+            return {"found": False, "error": "no_photo"}
+        return tools.inspect_damage(ctx["rental_id"], ctx["photo_url"])
+    if name == "office_today":
+        return tools.office_today(ctx["office"]) if ctx.get("office") else {"found": False, "error": "not_office"}
+    if name == "office_rentals":
+        if not ctx.get("office"):
+            return {"found": False, "error": "not_office"}
+        return tools.office_rentals(ctx["office"], args.get("status"))
     if name == "handoff_to_staff":
         return {"ok": True, "needs_staff": True}
     if name == "search_cars":
@@ -223,15 +297,19 @@ def _context_note(ctx: dict) -> str:
     else:
         parts.append("No office selected (marketplace): search_cars searches every office. For an office's rules, "
                      "ask the user to open that office's page.")
+    if ctx.get("office"):
+        parts.append(f"The user is staff of office {ctx['office']}: the office tools read this office only.")
     if ctx["rental"]:
         r = ctx["rental"]
         start, end = (datetime.fromisoformat(r[k]).astimezone(tools.RIYADH) for k in ("start_at", "end_at"))
         parts.append(
-            f"The user is the renter of booking {r['rental_id']} (status {r['status']}): {r['car_make']} {r['car_model']} "
+            f"The user is {'the office staff for' if ctx.get('office') else 'the renter of'} booking {r['rental_id']} (status {r['status']}): {r['car_make']} {r['car_model']} "
             f"{r['car_year']} from {r['company_name']}, pickup {start:%A %Y-%m-%d %H:%M}, return {end:%A %Y-%m-%d %H:%M} "
             f"(Riyadh), {db.rental_days(start, end)} days, total paid {r['total_sar']:g} SAR, insurance {r['insurance_type']}"
             f"{', Tajeer contract ' + r['tajeer_contract_no'] if r.get('tajeer_contract_no') else ''}. "
             "Answer about this booking; its office's policy tools are available.")
+        if ctx.get("photo_url"):
+            parts.append("The renter just sent a scratch photo: inspect_damage reads it.")
     return " ".join(parts)
 
 
@@ -268,6 +346,7 @@ def readable_refs(text: str) -> str:
     text = _REG_REF.sub(lambda m: f"{m.group(1)}، المادة {m.group(2)}", text)  # TGA regulations cite articles
     text = re.sub(r"\s*\(p\.\s*\d+\)", "", text)
     text = re.sub(r"§\s*([\d.]+)", r"البند \1", text)
+    text = re.sub(r"\(+\s*(البند [\d.]+)\s*\)+", r"(\1)", text)  # the model's own brackets around a quoted ref
     return text.replace("[مثال] ", "")
 
 
@@ -394,9 +473,22 @@ def _is_regulation_question(text: str) -> bool:
     return any(w in t for w in _REGULATION_WORDS)
 
 
+def office_answer(day: dict) -> str:
+    """The office's day in fixed words (no LLM): every number is the database's."""
+    pay = day["this_month_payments"]
+    return (f"اليوم: {day['pickups_today']['count']} سيارة تطلع، و{day['returns_today']['count']} ترجع. "
+            f"عندك {day['new_requests']['count']} طلب جديد و{day['reports_to_review']['count']} تقرير إرجاع ينتظر مراجعتك. "
+            f"الأسطول: {day['fleet']['available']} متاحة، {day['fleet']['rented']} مؤجرة. "
+            f"مدفوعات الشهر (تجريبية): {pay['total_paid_sar']:g} ريال.")
+
+
 def _without_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
     """No API key or the API failed: answer straight from the policy search (a quoted clause or "ask the office")."""
     col = _Collector()
+    if ctx.get("office") and not ctx["rental_id"] and _is_office_question(req.message):
+        day = tools.office_today(ctx["office"])
+        col.add("office_today", day)
+        return col.response(office_answer(day))
     if ctx["company_id"]:
         res = tools.search_policy(ctx["company_id"], req.message)
         col.add("search_policy", res)
@@ -432,6 +524,9 @@ def _openai():
     return _client
 
 
+# Tools that read AJEER's own records (report, decision, vision, dashboard): their answers need no policy search.
+_DATA_TOOLS = ("rental_report", "damage_liability", "inspect_damage", "office_today", "office_rentals")
+
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -461,6 +556,8 @@ class _Checker:
             self.evidence = True  # a TGA article, or a fee computed by the decision service with its clause
         if name in ("search_cars", "prepare_booking") and result.get("found"):
             self.evidence = True  # prices and totals of cars come from AJEER's tools, not from a clause
+        if name in _DATA_TOOLS and result.get("found"):
+            self.evidence = True  # report, liability, photo and office numbers come from AJEER's own records
 
     def problems(self, answer: str) -> list[str]:
         issues = []
@@ -517,13 +614,29 @@ def _is_car_search(text: str) -> bool:
     return bool(_CAR_WORDS.search(text) and _DAY_WORDS.search(text) and not _is_policy_question(text))
 
 
+# Office staff asking about their day, not about the policy.
+_OFFICE_WORDS = re.compile(r"تطلع|يطلع|تسلم|تستلم|يستلم|ترجع|يرجع|راجع|طلب|أسطول|اسطول|متاح|مؤجر|دخل|إيراد|ايراد|مدفوع|دفع"
+                           r"|مراجع|تقرير|تقارير|حجوزات|حجز|كم سيار", re.I)
+# A renter asking about the return report or a charge, after the car is back.
+_REPORT_WORDS = re.compile(r"تقرير|ضرر|أضرار|اضرار|خدش|صدم|ليش|انحسب|محسوب|المطلوب|المبلغ|الفحص|الذكاء|اعتراض|اعترض", re.I)
+
+
+def _is_office_question(text: str) -> bool:
+    return bool(_OFFICE_WORDS.search(text))
+
+
+def _is_report_question(text: str) -> bool:
+    return bool(_REPORT_WORDS.search(text))
+
+
 def _needs_search(question: str, ctx: dict, col: "_Collector") -> bool:
     """Every real question on an office page is checked against a policy search, even when the model answered from
     the extracted terms: in testing it answered "اقدر الغي الحجز مجانا؟" with "no" citing §6.3 (early return),
     while §3.1 allows free cancellation. Greetings and thanks are not searched."""
     searched_cars = "search_cars" in col.used or "prepare_booking" in col.used  # a car search, not a policy question
     fee = "calc_fees" in col.used  # the fee tool already answered from the terms, with its clause
-    return bool(ctx["company_id"] and "search_policy" not in col.used and not searched_cars and not fee
+    data = any(n in col.used for n in _DATA_TOOLS)  # answered from the report, the photo or the office's records
+    return bool(ctx["company_id"] and "search_policy" not in col.used and not searched_cars and not fee and not data
                 and not _is_small_talk(question))
 
 
@@ -548,7 +661,13 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
         # answers a policy question from its own knowledge (seen in testing: "فيه توصيل للمطار؟"). Reading the
         # terms is not a search: a greeting is not flagged for staff (a forced search for "هلا" found nothing).
         choice = "auto"
-        if step == 0 and not ctx["rental_id"] and _is_car_search(req.message):
+        if step == 0 and ctx.get("photo_url"):
+            choice = {"type": "function", "function": {"name": "inspect_damage"}}
+        elif step == 0 and ctx.get("office") and not ctx["rental_id"] and _is_office_question(req.message):
+            choice = {"type": "function", "function": {"name": "office_today"}}
+        elif step == 0 and ctx["rental"] and ctx["rental"]["status"] in ("returned", "closed") and _is_report_question(req.message):
+            choice = {"type": "function", "function": {"name": "rental_report"}}
+        elif step == 0 and not ctx["rental_id"] and not ctx.get("office") and _is_car_search(req.message):
             choice = {"type": "function", "function": {"name": "search_cars"}}
         elif step == 0 and ctx["company_id"]:
             choice = {"type": "function", "function": {"name": "get_policy_terms"}}
@@ -624,9 +743,10 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
     return out
 
 
-def run(req: ChatRequest) -> ChatResponse:
-    """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching)."""
-    ctx = load_context(req.company_id, req.rental_id)
+def run(req: ChatRequest, user=None) -> ChatResponse:
+    """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching).
+    user: the logged-in user from the token (main.py), or None for an anonymous marketplace chat."""
+    ctx = load_context(req.company_id, req.rental_id, user, req.photo_url)
     if settings.llm_api_key:
         try:
             return _with_llm(req, ctx)

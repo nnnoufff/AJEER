@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from ajeer_contracts.common import CarCategory
-from ajeer_contracts.decision import FeeKind, FeeRequest, SearchFilters
+from ajeer_contracts.decision import DecideRequest, FeeKind, FeeRequest, SearchFilters
 from ajeer_contracts.gateway import BookingDraft
 from ajeer_contracts.policy import SearchRequest
 
@@ -41,8 +41,8 @@ TOOL_SPECS = [
     {
         "name": "inspect_damage",
         "description": "Detect damage in a photo the renter sent. Returns part, type, severity, confidence. Informational: never opens a report.",
-        "input": {"rental_id": "str", "view": "View", "photo_url": "str"},
-        "calls": "clients.vision_inspect",
+        "input": {"rental_id": "str", "photo_url": "str"},
+        "calls": "clients.vision_inspect + clients.decision_decide (the contract cap)",
     },
     {
         "name": "search_policy",
@@ -66,7 +66,25 @@ TOOL_SPECS = [
         "name": "decide_liability",
         "description": "Who pays for a damage and the most the renter can pay under the contract (no repair cost estimate).",
         "input": {"rental_id": "str", "damage_id": "str"},
-        "calls": "clients.decision_decide",
+        "calls": "the decision stored in the return report (clients.decision_decide at receive and review)",
+    },
+    {
+        "name": "rental_report",
+        "description": "The return report explained: damages vision found, why each has its status, rule, clause, fees, total.",
+        "input": {"rental_id": "str"},
+        "calls": "reports.get_for_rental",
+    },
+    {
+        "name": "office_today",
+        "description": "Office: cars leaving and returning today, new requests, reports to review, fleet, this month's payments.",
+        "input": {"company_id": "str (from the login)"},
+        "calls": "db.dashboard + db.company_income",
+    },
+    {
+        "name": "office_rentals",
+        "description": "Office: its rentals, optionally of one status.",
+        "input": {"company_id": "str (from the login)", "status": "RentalStatus|None"},
+        "calls": "db.company_rentals",
     },
     {
         "name": "calc_fees",
@@ -142,8 +160,6 @@ def prepare_booking(car_id: str, start_at: str, end_at: str) -> dict:
     return {"found": True, "booking_draft": draft.model_dump(mode="json"), "note": "Not booked: the renter confirms in the app."}
 
 
-def inspect_damage(rental_id: str, view: str, photo_url: str) -> dict:
-    raise NotImplementedError
 
 
 def _search(scope: str, question: str, top_k: int = 3) -> dict:
@@ -227,8 +243,194 @@ def search_regulations(question: str) -> dict:
     return {**best, "unverified": True, "note": "TGA fines come from a table not checked against the official text."}
 
 
+# ---------- Return report, damages and liability (explained, never decided by the LLM) ----------
+
+_TYPE_AR = {"scratch": "خدش", "dent": "صدمة", "crack": "شرخ", "broken_glass": "زجاج مكسور", "broken_lamp": "مصباح مكسور",
+            "paint_damage": "ضرر في الطلاء"}
+_SEVERITY_AR = {"minor": "بسيط", "medium": "متوسط", "severe": "شديد"}
+_VIEW_AR = {"front": "الأمام", "front_left": "أمام يسار", "left": "اليسار", "rear_left": "خلف يسار", "rear": "الخلف",
+            "rear_right": "خلف يمين", "right": "اليمين", "front_right": "أمام يمين"}
+_PART_AR = {"front_bumper": "الصدام الأمامي", "rear_bumper": "الصدام الخلفي", "front_fender": "الرفرف الأمامي",
+            "rear_quarter_panel": "الرفرف الخلفي", "front_door": "الباب الأمامي", "rear_door": "الباب الخلفي",
+            "front_wheel": "العجلة الأمامية", "rear_wheel": "العجلة الخلفية", "rocker_panel": "العتبة الجانبية",
+            "front_window": "النافذة الأمامية", "rear_window": "الزجاج الخلفي", "windshield": "الزجاج الأمامي",
+            "headlight": "المصباح الأمامي", "taillight": "المصباح الخلفي", "hood": "الكبوت", "trunk": "الشنطة"}
+_REPORT_STATUS_AR = {"awaiting_office_review": "بانتظار مراجعة المكتب", "awaiting_renter": "بانتظار موافقة العميل ودفعه",
+                     "disputed": "معترض عليه", "closed": "مغلق"}
+_RULE_WHY = {
+    "R1_pre_existing": "الضرر موجود في صور الاستلام، فهو على المكتب وما ينحسب على العميل",
+    "R2_normal_wear": "استهلاك عادي، على المكتب",
+    "R3_contract_breach": "مخالفة للعقد (مثل سائق غير مسجل): العميل يتحمل تكلفة الإصلاح كاملة",
+    "R4_comprehensive_deductible": "تأمين شامل: العميل يدفع الأقل بين تكلفة الإصلاح ومبلغ التحمّل، والباقي على التأمين",
+    "R5_third_party_full": "تأمين ضد الغير ما يغطي السيارة المؤجرة: العميل يتحمل تكلفة الإصلاح كاملة",
+}
+_FEE_AR = {"late_return": "تأخير التسليم", "fuel": "نقص الوقود", "extra_km": "كيلومترات زائدة", "extend": "تمديد",
+           "early_return": "إرجاع مبكر"}
+
+
+def part_label(part: str) -> str:
+    """'rear_door_left' -> 'الباب الخلفي يسار' (same names as the inspection pages)."""
+    m = re.match(r"^(.*)_(left|right)$", part or "")
+    base, side = (m.group(1), m.group(2)) if m else (part, None)
+    name = "النافذة الخلفية" if base == "rear_window" and side else _PART_AR.get(base)
+    if not name:
+        return (part or "").replace("_", " ")
+    return f"{name} {'يسار' if side == 'left' else 'يمين'}" if side else name
+
+
+def _why_status(item) -> str:
+    """Why vision's finding has this status, in words the renter and the office can check."""
+    from app.lifecycle import CONFIDENCE_THRESHOLD
+
+    d, pct, limit = item.damage, round(item.damage.confidence * 100), round(CONFIDENCE_THRESHOLD * 100)
+    if item.photo_status.value == "tampered":
+        return "صورة الإرجاع ما طابقت بصمتها المحفوظة وقت التصوير، فاستبعدناها من الحساب"
+    return {
+        "new": f"نظام الفحص لقى الضرر في صورة الإرجاع وما كان في صورة الاستلام لنفس الزاوية، بثقة {pct}% (الحد {limit}%)",
+        "pre_existing": "نفس الضرر موجود في صورة الاستلام، فهو سابق وما ينحسب على العميل",
+        "needs_confirmation": (f"ثقة نظام الفحص {pct}% أقل من الحد {limit}%" if d.is_new is not None
+                               else "ما قدر نظام الفحص يقارنه بصورة الاستلام لنفس الزاوية")
+                              + "، فيحتاج تأكيد موظف المكتب وما ينحسب قبل التأكيد",
+        "confirmed": "أكّده موظف المكتب، وتكلفة الإصلاح من فاتورة أو عرض سعر الورشة",
+        "rejected": "موظف المكتب رفضه بعد المراجعة، فما ينحسب",
+    }[item.status.value]
+
+
+def _damage_info(item) -> dict:
+    d = item.damage
+    out = {
+        "damage_id": d.damage_id, "part": part_label(d.part), "view": _VIEW_AR.get(d.view.value, d.view.value),
+        "type": _TYPE_AR.get(d.type.value, d.type.value), "severity": _SEVERITY_AR.get(d.severity.value, d.severity.value),
+        "confidence_pct": round(d.confidence * 100), "status": item.status.value, "why_status": _why_status(item),
+        "charged": item.decision is not None and item.status.value in ("new", "confirmed") and item.photo_status.value == "verified",
+        "repair_cost_sar": item.repair_cost_sar,
+    }
+    if item.decision:
+        dec = item.decision
+        out.update({
+            "payer": dec.payer.value, "rule": dec.rule_id, "why_rule": _RULE_WHY.get(dec.rule_id, dec.rule_id),
+            "renter_cap_sar": dec.renter_cap_sar, "renter_amount_sar": dec.renter_amount_sar,
+            "clause": dec.clause.model_dump(mode="json") if dec.clause else None,
+        })
+        if dec.renter_amount_sar is None:
+            out["amount_note"] = "المكتب ما أدخل تكلفة الإصلاح للحين: هذا أقصى مبلغ حسب العقد، مو المبلغ النهائي"
+    return out
+
+
+def _clauses(*items: dict) -> list[dict]:
+    seen, out = set(), []
+    for c in (i.get("clause") for i in items):
+        if c and c["ref"] not in seen:
+            seen.add(c["ref"])
+            out.append(c)
+    return out
+
+
+def rental_report(rental_id: str) -> dict:
+    """The return report of a rental, explained: each damage vision found (part, type, confidence), why it has its
+    status, the liability rule and clause the decision service applied, the fees and the total. Amounts are AJEER's."""
+    from app import reports
+
+    rental = db.get_rental(rental_id)
+    try:
+        rep = reports.get_for_rental(rental_id)
+    except db.NotFound:
+        return {"found": False, "reason": "no_report_yet", "rental_status": rental.status.value,
+                "note": "The report is built when the office receives the car."}
+    damages = [_damage_info(i) for i in rep.damages]
+    fees = [{"kind": _FEE_AR.get(f.kind.value, f.kind.value), "amount_sar": f.amount_sar, "breakdown": f.breakdown,
+             "clause": f.clause.model_dump(mode="json") if f.clause else None} for f in rep.fees]
+    return {
+        "found": True, "report_id": rep.report_id, "status": rep.status.value,
+        "status_ar": _REPORT_STATUS_AR.get(rep.status.value, rep.status.value), "damages": damages, "fees": fees,
+        "renter_total_sar": rep.renter_total_sar, "dispute_reason": rep.dispute_reason,
+        "clauses": _clauses(*damages, *fees),
+        "note": "AJEER never estimates a repair cost: the office enters it from the workshop invoice or quote. "
+                "A dispute goes to an appraiser accredited by تقييم (TGA regulation 4801, Art. 56).",
+    }
+
+
 def decide_liability(rental_id: str, damage_id: str) -> dict:
-    raise NotImplementedError
+    """Who pays for one damage of the return report, and why: the decision service's result as stored in the report
+    (rule, cap, amount, clause). The LLM never decides liability."""
+    rep = rental_report(rental_id)
+    if not rep["found"]:
+        return rep
+    match = [d for d in rep["damages"] if d["damage_id"] == damage_id]
+    if not match:
+        return {"found": False, "reason": "damage_not_in_report", "damage_ids": [d["damage_id"] for d in rep["damages"]]}
+    d = match[0]
+    return {"found": True, **d, "clauses": _clauses(d)}
+
+
+def inspect_damage(rental_id: str, photo_url: str) -> dict:
+    """A scratch photo the renter sent in the chat during the rental (stage incident): vision finds the damage and the
+    decision service gives the most the renter could pay under the contract. Information only: no report, no status."""
+    from app import reports, storage
+    from ajeer_contracts.gateway import PhotoStage, PhotoStatus
+
+    photo = storage.photo_by_url(rental_id, photo_url, PhotoStage.incident)
+    if photo is None:
+        return {"found": False, "reason": "photo_not_found"}
+    if storage.verify_photo(photo.photo_id) is PhotoStatus.tampered:
+        return {"found": False, "reason": "photo_tampered"}
+    rental = db.get_rental(rental_id)
+    seen = clients.vision_inspect(rental_id, photo.view, storage.file_path(photo.url).read_bytes())
+    if not seen.damages:
+        return {"found": True, "damages": [], "note": "No clear damage in the photo. The office checks the car at return."}
+    terms = reports._terms(rental)
+    out = []
+    for d in seen.damages:
+        # As if it were new at return: the most the contract lets the office charge for it (no repair cost yet).
+        dec = clients.decision_decide(DecideRequest(rental_id=rental_id, damage=d.model_copy(update={"is_new": True}),
+                                                    terms=terms))
+        out.append({"part": part_label(d.part), "type": _TYPE_AR.get(d.type.value, d.type.value),
+                    "severity": _SEVERITY_AR.get(d.severity.value, d.severity.value),
+                    "confidence_pct": round(d.confidence * 100), "rule": dec.rule_id,
+                    "why_rule": _RULE_WHY.get(dec.rule_id, dec.rule_id), "renter_cap_sar": dec.renter_cap_sar,
+                    "clause": dec.clause.model_dump(mode="json") if dec.clause else None})
+    return {"found": True, "damages": out, "clauses": _clauses(*out),
+            "note": "Information only: nothing is charged now. If the damage was already there at pickup it is the "
+                    "office's. The office decides at return, with the workshop's cost."}
+
+
+# ---------- Office assistant (the office's own company, from the login) ----------
+
+def _rental_line(r) -> dict:
+    return {"rental_id": r.rental_id, "car": f"{r.car_make} {r.car_model} {r.car_year}", "plate": r.plate,
+            "renter": r.renter_name, "start": r.start_at.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M"),
+            "end": r.end_at.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M"), "total_sar": r.total_sar}
+
+
+def office_today(company_id: str) -> dict:
+    """The office's day: cars leaving and coming back today, new requests, reports waiting, fleet counts, and the
+    payments of this month. Counted and summed by the database, never by the LLM."""
+    now = datetime.now(RIYADH)
+    d = db.dashboard(company_id, now)
+    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return {
+        "found": True, "date": now.strftime("%Y-%m-%d"),
+        "pickups_today": {"count": len(d.pickups_today), "rentals": [_rental_line(r) for r in d.pickups_today]},
+        "returns_today": {"count": len(d.returns_today), "rentals": [_rental_line(r) for r in d.returns_today]},
+        "new_requests": {"count": len(d.requests), "rentals": [_rental_line(r) for r in d.requests]},
+        "reports_to_review": {"count": len(d.awaiting_review), "rentals": [_rental_line(r) for r in d.awaiting_review]},
+        "fleet": d.fleet.model_dump(), "fleet_total": sum(d.fleet.model_dump().values()),
+        "this_month_payments": db.company_income(company_id, month),
+        "note": "Payments are test payments (no real money).",
+    }
+
+
+def office_rentals(company_id: str, status: str | None = None) -> dict:
+    """The office's rentals, optionally of one status (requested, contracted, active, returned, closed, ...)."""
+    from ajeer_contracts.gateway import RentalStatus
+
+    try:
+        st = RentalStatus(status) if status else None
+    except ValueError:
+        return {"found": False, "error": "unknown_status", "statuses": [s.value for s in RentalStatus]}
+    rows = db.company_rentals(company_id, st)
+    return {"found": True, "status": status, "count": len(rows), "rentals": [_rental_line(r) | {"status": r.status.value}
+                                                                              for r in rows[-20:]]}
 
 
 def calc_fees(rental_id: str, kind: str, days: int = 0, hours: int = 0) -> dict:
@@ -254,4 +456,8 @@ def calc_fees(rental_id: str, kind: str, days: int = 0, hours: int = 0) -> dict:
         out["end_after_extension"] = new_end.astimezone(RIYADH).isoformat()
         out["car_free_for_extension"] = db.car_available(rental.car_id, rental.end_at, new_end)
         out["extension_notice_hours"] = terms.extension_notice_hours
+        # Words for the model: in testing it read car_free_for_extension as "the car is free of charge".
+        out["availability_ar"] = ("السيارة متاحة للأيام الإضافية" if out["car_free_for_extension"]
+                                  else "السيارة محجوزة لعميل ثاني بعد حجزك، فما يمديك تمدد هالمدة")
+        out["approval_ar"] = "التمديد يحتاج موافقة المكتب قبل نهاية العقد (لائحة تأجير السيارات الخاصة، المادة 34)"
     return out

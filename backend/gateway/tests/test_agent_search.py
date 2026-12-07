@@ -320,3 +320,7 @@ def test_cars_awaiting_review_are_not_offered():
     ids = {o["car"]["car_id"] for o in tools.search_cars(day(1), day(3))["offers"]}
     assert "CAR-0011" not in ids
     assert tools.prepare_booking("CAR-0011", day(1), day(3))["error"] == "car_unavailable"
+
+
+def test_double_brackets_around_a_ref_are_removed():
+    assert agent.readable_refs("مبلغ التحمل ((«Policy §4.2»)).") == "مبلغ التحمل (البند 4.2)."

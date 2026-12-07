@@ -422,6 +422,12 @@ def chat(req: ChatRequest, authorization: Auth = None):
     About a rental: only its renter or its office (the agent reads the booking)."""
     if settings.mock:
         return load_fixture("gateway/chat.json" if req.rental_id else "gateway/chat_search.json")
+    user = None
     if req.rental_id:
-        _party(authorization, req.rental_id)
-    return agent.run(req)
+        user, _ = _party(authorization, req.rental_id)
+    elif authorization:
+        try:
+            user = auth.read_token(authorization)
+        except auth.AuthError:
+            user = None  # the marketplace chat works without a login; an old token just means "not logged in"
+    return agent.run(req, user)

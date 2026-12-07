@@ -131,3 +131,11 @@ def audit(event: str, actor_id: str | None, details: dict) -> None:
     """Append-only audit log."""
     with db.session() as s:
         db._audit(s, event, actor_id, details)
+
+
+def photo_by_url(rental_id: str, url: str, stage: PhotoStage) -> PhotoRecord | None:
+    """A stored photo of this rental and stage, by its url (the url the chat sends back)."""
+    with db.session() as s:
+        row = s.scalars(select(PhotoRow).where(PhotoRow.rental_id == rental_id, PhotoRow.url == url,
+                                               PhotoRow.stage == PhotoStage(stage).value)).first()
+        return _record(row) if row else None

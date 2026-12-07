@@ -10,7 +10,16 @@ import { Icon } from '../ui/index.js'
 import { photoAnswer, think } from './brain.js'
 import { useVoice } from './useVoice.js'
 import { config } from '../api/config.js'
-import { chat } from '../api/gateway.js'
+import { chat, uploadPhoto } from '../api/gateway.js'
+import { getDeviceId } from '../inspection/device.js'
+import { CAPTURE_ORDER, VIEW_LABEL } from '../inspection/labels.js'
+
+// The location stored with a scratch photo (PhotoRecord.lat/lng), asked once when the renter sends one.
+const here = () => new Promise((ok, fail) => {
+  if (!('geolocation' in navigator)) return fail(new Error('no_geo'))
+  navigator.geolocation.getCurrentPosition((p) => ok({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }),
+    fail, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+})
 
 // The office whose policy answers: the car's office, or the office of the rental's car. None in the marketplace.
 function officeFor(ctx, state) {
@@ -60,13 +69,13 @@ const CHIPS = {
   market: ['أبي عائلية بحدود 300 باليوم', 'جيب من بكرة 3 أيام', 'وش الفرق بين الشامل وضد الغير؟'],
   car: ['كم أدفع لو صار خدش؟', 'كم الكيلومترات المسموحة؟', 'متى يتأكد حجزي؟'],
   rental: ['أبي أمدد يومين', 'لو تأخرت كم علي؟', 'كم الوقود؟'],
-  office: ['كم سيارة مؤجرة؟', 'وش الطلبات الجديدة؟', 'كم دخل الشهر؟'],
+  office: ['كم سيارة تطلع اليوم؟', 'وش الطلبات الجديدة؟', 'كم دخل الشهر؟'],
 }
 const HELLO = {
   market: 'قل لي ميزانيتك وتواريخك، وأدوّر لك في كل المكاتب.',
   car: 'اسألني عن شروط هالسيارة قبل لا تحجز.',
   rental: 'اسألني عن عقدك، أو أرسل صورة خدش وأقول لك وش يقول العقد.',
-  office: 'اسألني عن الطلبات والأسطول والدخل.',
+  office: 'اسألني عن يومك: السيارات اللي تطلع وترجع، الطلبات، التقارير، الأسطول والدخل.',
 }
 
 // "[مثال] مكتب الريم — Policy §4.2 (p. 2)" -> "مكتب الريم · البند 4.2": Latin refs inside Arabic text break the line order.
@@ -91,11 +100,65 @@ function Offer({ o, onGo }) {
   )
 }
 
+// "البند 4.2" / "المادة 35" in the answer -> the clause it cites (same numbering as clauseLabel).
+const CITE = /(البند|المادة)\s*([\d.]+\d|\d)/g
+function citeIndex(clauses, kind, n) {
+  return clauses.findIndex((c) => {
+    const label = clauseLabel(c.ref)
+    return kind === 'البند' ? label.includes(`البند ${n}`) : label.includes(`المادة ${n}`)
+  })
+}
+
+// NotebookLM-style: every cited clause is a numbered marker in the text; pressing it shows the clause's own words.
+function CitedText({ text, clauses, open, onOpen }) {
+  if (!clauses?.length) return <p>{text}</p>
+  const parts = []
+  let last = 0
+  for (const m of text.matchAll(CITE)) {
+    const i = citeIndex(clauses, m[1], m[2])
+    if (i < 0) continue
+    parts.push(text.slice(last, m.index))
+    parts.push(
+      <button key={m.index} type="button" className={`aj-cite ${open === i ? 'on' : ''}`} aria-expanded={open === i}
+        aria-label={`المصدر ${i + 1}: ${clauseLabel(clauses[i].ref)}`} onClick={() => onOpen(open === i ? null : i)}>
+        {m[0]}<sup>{i + 1}</sup>
+      </button>,
+    )
+    last = m.index + m[0].length
+  }
+  parts.push(text.slice(last))
+  return <p>{parts}</p>
+}
+
+function Sources({ clauses, open, onOpen }) {
+  const c = open != null ? clauses[open] : null
+  return (
+    <div className="aj-cl">
+      <div className="aj-cl-list" role="group" aria-label="المصادر">
+        {clauses.map((x, i) => (
+          <button key={x.ref} type="button" className={`aj-cite ${open === i ? 'on' : ''}`} aria-expanded={open === i}
+            onClick={() => onOpen(open === i ? null : i)}>
+            <sup>{i + 1}</sup> {clauseLabel(x.ref)}
+          </button>
+        ))}
+      </div>
+      {c && (
+        <blockquote className="aj-cl-quote">
+          <b>{clauseLabel(c.ref)}</b>
+          <span>{c.text}</span>
+        </blockquote>
+      )}
+    </div>
+  )
+}
+
 function Bubble({ m, onGo }) {
+  const [open, setOpen] = useState(null) // the clause being read
+  const clauses = m.clauses ?? []
   return (
     <div className={`aj-msg ${m.me ? 'me' : ''}`}>
       {m.photo && <img src={m.photo} alt="" className="aj-msg-photo" />}
-      {m.text && <p>{m.text}</p>}
+      {m.text && <CitedText text={m.text} clauses={clauses} open={open} onOpen={setOpen} />}
       {m.list && <ul className="aj-msg-list">{m.list.map((x) => <li key={x}>{x}</li>)}</ul>}
       {m.offers?.length > 0 && <div className="aj-coffers">{m.offers.map((o) => <Offer key={o.car.id} o={o} onGo={onGo} />)}</div>}
       {m.draft && (
@@ -106,12 +169,7 @@ function Bubble({ m, onGo }) {
           <Link to={m.draft.link} className="aj-btn aj-btn-sm aj-btn-ink" onClick={onGo}>أكّد واحجز</Link>
         </div>
       )}
-      {m.clauses?.length > 0 && (
-        <details className="aj-cl">
-          <summary>المصدر: {[...new Set(m.clauses.map((c) => clauseLabel(c.ref)))].join('، ')}</summary>
-          {m.clauses.map((c) => <p key={c.ref}><b>{clauseLabel(c.ref)}</b> {c.text}</p>)}
-        </details>
-      )}
+      {clauses.length > 0 && <Sources clauses={clauses} open={open} onOpen={setOpen} />}
       {m.link && <Link to={m.link.to} className="aj-btn aj-btn-sm aj-btn-ghost aj-msg-link" onClick={onGo}>{m.link.label}</Link>}
       {m.needsStaff && <span className="aj-clause">محوّل لموظف المكتب</span>}
     </div>
@@ -146,7 +204,8 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
     if (!q || busy) return
     setMsgs((l) => [...l, { me: true, text: q }])
     setText('')
-    if (config.liveAgent && mode !== 'office') return askLive(q)
+    // The office assistant needs the office's login (the gateway reads its company from the token): API mode only.
+    if (config.liveAgent && (mode !== 'office' || !config.demo)) return askLive(q)
     reply(think(q, ctx, state))
   }
   // Live agent (VITE_AGENT_LIVE=true): POST /chat on the gateway (GPT + policy service). The office assistant stays local.
@@ -158,16 +217,45 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
       const r = await chat({ companyId, rentalId: ctx.mode === 'rental' ? ctx.rentalId : null, message: q })
       a = liveAnswer(r)
     } catch {
-      a = { ...think(q, ctx, state), list: undefined, text: 'الخادم ما يرد الحين، هذا جواب العرض التجريبي: ' + think(q, ctx, state).text }
+      a = config.demo
+        ? { ...think(q, ctx, state), list: undefined, text: 'الخادم ما يرد الحين، هذا جواب العرض التجريبي: ' + think(q, ctx, state).text }
+        : { text: 'الخادم ما يرد الحين. حاول بعد شوي.' }
     }
     setBusy(false)
     setMsgs((l) => [...l, a])
     if (voiceOn && a.text) voice.speak(a.text)
   }
+  const [pending, setPending] = useState(null) // a scratch photo waiting for the renter to say where it is (API mode)
   const sendPhoto = (f) => {
     if (!f) return
-    setMsgs((l) => [...l, { me: true, text: 'صورة خدش', photo: URL.createObjectURL(f) }])
+    const url = URL.createObjectURL(f)
+    if (config.liveAgent && !config.demo && mode === 'rental') {
+      setPending({ file: f, url })
+      return
+    }
+    setMsgs((l) => [...l, { me: true, text: 'صورة خدش', photo: url }])
     reply(photoAnswer(ctx, state))
+  }
+  // API mode: the photo is locked in the gateway (stage incident, hash, time, place), then the agent inspects it.
+  const sendPending = async (view) => {
+    const { file, url } = pending
+    setPending(null)
+    setMsgs((l) => [...l, { me: true, text: `صورة خدش · ${VIEW_LABEL[view]}`, photo: url }])
+    setBusy(true)
+    let a
+    try {
+      const geo = await here().catch(() => null)
+      if (!geo) {
+        a = { text: 'نحتاج موقعك عشان نوثّق الصورة. اسمح بالموقع للمتصفح وأرسلها مرة ثانية.' }
+      } else {
+        const photo = await uploadPhoto(ctx.rentalId, { stage: 'incident', view, takenAt: new Date().toISOString(), ...geo, deviceId: getDeviceId(), file })
+        a = liveAnswer(await chat({ rentalId: ctx.rentalId, message: 'وش يقول عقدي عن هالضرر؟', photoUrl: photo.url }))
+      }
+    } catch (e) {
+      a = { text: e?.code === 'wrong_stage' ? 'الصور ترسلها خلال الإيجار، بعد ما تستلم السيارة.' : 'ما وصلت الصورة. حاول مرة ثانية.' }
+    }
+    setBusy(false)
+    setMsgs((l) => [...l, a])
   }
   const mic = () => {
     if (voice.listening) return voice.stop()
@@ -182,6 +270,16 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
       <div className="aj-panel-body" aria-live="polite">
         <div className="aj-msg"><p>{HELLO[mode]}</p></div>
         {msgs.map((m, n) => <Bubble key={n} m={m} onGo={onNavigate} />)}
+        {pending && (
+          <div className="aj-msg">
+            <img src={pending.url} alt="" className="aj-msg-photo" />
+            <p>وين مكان الخدش في السيارة؟</p>
+            <div className="aj-views" role="group" aria-label="مكان الخدش">
+              {CAPTURE_ORDER.map((v) => <button key={v} type="button" onClick={() => sendPending(v)}>{VIEW_LABEL[v]}</button>)}
+              <button type="button" className="aj-views-x" onClick={() => setPending(null)}>إلغاء</button>
+            </div>
+          </div>
+        )}
         {busy && <div className="aj-msg"><span className="aj-dots" aria-label="يكتب"><i /><i /><i /></span></div>}
         <div ref={end} />
       </div>

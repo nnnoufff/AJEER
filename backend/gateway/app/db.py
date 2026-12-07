@@ -441,3 +441,19 @@ def dashboard(company_id: str, day: datetime) -> OfficeDashboard:
         return OfficeDashboard(company_id=company_id, date=start, pickups_today=pick(RentalStatus.contracted, "start_at"),
                                returns_today=pick(RentalStatus.active, "end_at"), requests=pick(RentalStatus.requested),
                                awaiting_review=pick(RentalStatus.returned), fleet=FleetCounts(**counts))
+
+
+def company_income(company_id: str, since: datetime) -> dict:
+    """Payments the office's renters made since a date (test payments): paid bookings and return reports, minus
+    refunds. Summed here from the payment rows, so the agent never adds money itself."""
+    with session() as s:
+        rows = s.execute(select(PaymentRow.purpose, PaymentRow.status, func.sum(PaymentRow.amount_sar), func.count())
+                         .join(RentalRow, RentalRow.rental_id == PaymentRow.rental_id)
+                         .where(RentalRow.company_id == company_id, PaymentRow.created_at >= since)
+                         .group_by(PaymentRow.purpose, PaymentRow.status)).all()
+    paid = {p: float(a or 0) for p, st, a, _ in rows if st == "paid"}
+    return {"since": since.isoformat(), "bookings_paid_sar": round(paid.get("booking", 0.0), 2),
+            "return_reports_paid_sar": round(paid.get("return_report", 0.0), 2),
+            "refunded_sar": round(sum(float(a or 0) for _, st, a, _ in rows if st == "refunded"), 2),
+            "total_paid_sar": round(sum(paid.values()), 2),
+            "payments": sum(n for _, st, _, n in rows if st == "paid")}
