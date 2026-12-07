@@ -42,7 +42,9 @@ Read `README.md` (system design, statuses, endpoints) and `docs/team/CONTRIBUTIN
 - Claim that offices are interested only if they said so; keep their message or letter as evidence.
 
 ## Never
-- Commit data, weights, photos, `.env`, keys, or `frontend/public/models/` (the 3D car is a Toyota/Lexus asset, demo only).
+- Commit data, weights, photos, `.env` or keys. The 3D car (`frontend/public/models/lx700h.glb`) is the one exception: its
+  author (parsaBABALOO) allowed its use on the site if he is credited under the car. Keep his reply as evidence; never
+  remove the credit, and never imply AJEER is linked to Lexus or Toyota.
 - Use TGA, Najm or Tajeer logos or brand colors.
 
 ## Frontend

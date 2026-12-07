@@ -10,6 +10,9 @@ import './home.css'
 
 const CarModel = lazy(() => import('../ui/CarModel.jsx')) // keeps three.js out of the main bundle
 
+// The 3D car's author allowed its use on the condition that he is credited under it.
+const MODEL_CREDIT = { name: 'parsaBABALOO', url: 'https://github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience' }
+
 const PHRASES = ['بصور مقفلة بوقتها!', 'وسلّمها بدون خلاف.', 'واعرف وش عليك قبل.']
 
 // Types and deletes each phrase in turn, like a cursor writing.
@@ -120,6 +123,12 @@ export default function Home() {
                 <img className="aj-stage-canvas aj-stage-photo" src={img(PHOTOS.lcWhite, 1200)} alt="" />
               )}
             </div>
+            {config.car3d && (
+              <p className="aj-credit">
+                مجسم السيارة ثلاثي الأبعاد من <a href={MODEL_CREDIT.url} target="_blank" rel="noreferrer">{MODEL_CREDIT.name}</a>
+                {' '}· لكزس وتويوتا علامات تجارية لمالكها، وأجير غير مرتبط بها.
+              </p>
+            )}
             <div className="aj-float aj-float-a"><span>{Icon.camera}</span>توثيق حالة السيارة<br />بالذكاء الاصطناعي</div>
             <div className="aj-float aj-float-b"><span>{Icon.shieldCheck}</span>كل مبلغ مع<br />بنده من العقد</div>
           </div>

@@ -6,8 +6,8 @@ export const config = {
   demo: (env.VITE_DEMO ?? 'true') === 'true',
   // Ask AJEER answers from the gateway agent (GPT + policy service) instead of the local demo brain.
   liveAgent: env.VITE_AGENT_LIVE === 'true',
-  // The 3D Lexus in the hero is a Toyota asset for local demos only (never published): VITE_CAR_3D=true in .env.local.
-  car3d: env.VITE_CAR_3D === 'true',
+  // The 3D Lexus in the hero (used with its author's permission, credited under it). VITE_CAR_3D=false shows a photo.
+  car3d: env.VITE_CAR_3D !== 'false',
   gateway: env.VITE_GATEWAY_URL ?? 'http://localhost:8000',
   vision: env.VITE_VISION_URL ?? 'http://localhost:8001',
   policy: env.VITE_POLICY_URL ?? 'http://localhost:8002',

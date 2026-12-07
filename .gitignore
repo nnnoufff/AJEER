@@ -13,5 +13,7 @@ dist/
 .pytest_cache/
 !.env.example
 
-# 3D car model (Toyota/Lexus asset, demo only) — never commit
-frontend/public/models/
+
+# 3D models: only the Lexus is committed (used with its author's permission, credited under the car)
+frontend/public/models/*
+!frontend/public/models/lx700h.glb

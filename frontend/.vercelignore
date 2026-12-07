@@ -1,7 +1,7 @@
-# Never uploaded to Vercel: local settings (the deploy runs in demo mode with the defaults) and the 3D car,
-# a Toyota/Lexus asset for local demos only.
+# Never uploaded to Vercel: local settings (the deploy runs in demo mode with the defaults).
 .env
 .env.*
-public/models/
 node_modules/
 dist/
+public/models/*
+!public/models/lx700h.glb
