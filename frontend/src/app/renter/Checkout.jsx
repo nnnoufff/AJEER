@@ -9,7 +9,7 @@ import { img } from '../../demo/data.js'
 import { DEFAULT_FROM, DEFAULT_TO, toIso } from '../../demo/dates.js'
 import { days as countDays, fLong, num, officeOf } from '../../demo/logic.js'
 import { useDemo } from '../../demo/store.jsx'
-import { companyCars, companyTerms, createRental, pay } from '../../api/gateway.js'
+import { companyCars, companyTerms, createRental, myLicence, pay } from '../../api/gateway.js'
 import { getToken } from '../../api/config.js'
 import { DEMO, offerFromApi, termsFromPolicy, useCompanies } from '../../search/source.js'
 import '../pages.css'
@@ -22,6 +22,8 @@ const ERRORS = {
   not_logged_in: 'سجّل دخولك عشان تكمل الحجز.',
   session_expired: 'انتهت الجلسة. سجّل دخولك مرة ثانية.',
   wrong_role: 'الحجز من حساب عميل، مو حساب مكتب.',
+  licence_required: 'أدخل تاريخ انتهاء رخصة القيادة.',
+  licence_expired: 'رخصتك تنتهي قبل موعد الإرجاع. جدّدها أو اختر تواريخ أقصر.',
 }
 
 const insuranceText = (t) => (t?.insurance === 'comprehensive'
@@ -59,6 +61,8 @@ function ApiCheckout() {
   const [missing, setMissing] = useState(false)
   const [terms, setTerms] = useState(null)
   const [termsError, setTermsError] = useState(false)
+  const [licence, setLicence] = useState('') // YYYY-MM-DD, stored by the gateway after the first booking
+  useEffect(() => { myLicence().then((r) => r.licence_expiry && setLicence(r.licence_expiry)).catch(() => {}) }, [])
   const from = toIso(p.get('from') || DEFAULT_FROM())
   const to = toIso(p.get('to') || DEFAULT_TO())
 
@@ -100,14 +104,15 @@ function ApiCheckout() {
   if (!offer || !terms?.insurance) return <div className="aj-wrap aj-section"><p className="aj-muted" role="status">جاري التحميل…</p></div>
 
   const payNow = async () => {
-    const r = await createRental({ carId, startAt: from, endAt: to })
+    const r = await createRental({ carId, startAt: from, endAt: to, licenceExpiry: licence || null })
     await pay(r.rental_id, 'booking')
     return { id: r.rental_id, total: r.total_sar }
   }
-  return <CheckoutView car={offer.car} office={offer.office} terms={terms} from={from} to={to} onPay={payNow} />
+  return <CheckoutView car={offer.car} office={offer.office} terms={terms} from={from} to={to} onPay={payNow}
+    licence={{ value: licence, set: setLicence }} />
 }
 
-function CheckoutView({ car, office, terms, from, to, onPay }) {
+function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
   const [p] = useSearchParams()
   const [method, setMethod] = useState('mada')
   const [agree, setAgree] = useState(false)
@@ -115,6 +120,9 @@ function CheckoutView({ car, office, terms, from, to, onPay }) {
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
   const n = countDays(from, to)
+  // TGA 4801 Art. 47: a valid licence for the whole rental, checked before booking (the gateway checks it too).
+  const returnDay = (to ?? '').slice(0, 10)
+  const licenceOk = !licence || (licence.value && licence.value >= returnDay)
   const total = car.price * n
 
   const pay = async () => {
@@ -169,12 +177,22 @@ function CheckoutView({ car, office, terms, from, to, onPay }) {
             <h3 className="aj-h4">سياسة الإلغاء</h3>
             <p className="aj-small">{CANCEL_POLICY}</p>
           </div>
+          {licence && (
+            <div className="aj-field">
+              <label htmlFor="aj-licence" className="aj-h4">تاريخ انتهاء رخصة القيادة</label>
+              <input id="aj-licence" className="aj-input" type="date" value={licence.value} min={returnDay}
+                onChange={(e) => licence.set(e.target.value)} aria-describedby="aj-licence-h" />
+              <p id="aj-licence-h" className={`aj-small ${licence.value && !licenceOk ? 'aj-auth-error' : 'aj-muted'}`}>
+                {licence.value && !licenceOk ? 'رخصتك تنتهي قبل موعد الإرجاع.' : 'لازم تكون سارية لين موعد الإرجاع. نحفظها لحجوزاتك الجاية.'}
+              </p>
+            </div>
+          )}
           <label className="aj-consent">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span>اطلعت على السعر والتأمين ({insuranceText(terms)}) وسياسة الإلغاء و<Link to={`/policy/${office.id}`} className="aj-link">شروط المكتب</Link>، وأوافق عليها.</span>
           </label>
           {error && <p className="aj-auth-error" role="alert">{error}</p>}
-          <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!agree || state === 'paying'} onClick={pay}>
+          <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!agree || !licenceOk || state === 'paying'} onClick={pay}>
             {state === 'paying' ? 'جاري الدفع…' : `ادفع ${num(total)} ريال`}
           </button>
         </section>

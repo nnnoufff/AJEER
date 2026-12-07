@@ -19,7 +19,7 @@ from ajeer_contracts.common import View
 from ajeer_contracts.gateway import PhotoRecord, PhotoStage, PhotoStatus, RentalStatus
 from app import db
 from app.config import settings
-from app.models import PhotoRow, RentalRow
+from app.models import CarRow, PhotoRow, RentalRow
 
 URL_PREFIX = "/data/photos/"
 MAX_BYTES = 15 * 1024 * 1024
@@ -139,3 +139,41 @@ def photo_by_url(rental_id: str, url: str, stage: PhotoStage) -> PhotoRecord | N
         row = s.scalars(select(PhotoRow).where(PhotoRow.rental_id == rental_id, PhotoRow.url == url,
                                                PhotoRow.stage == PhotoStage(stage).value)).first()
         return _record(row) if row else None
+
+
+MAX_CAR_PHOTOS = 6
+
+
+def save_car_photo(car_id: str, image_bytes: bytes) -> list[str]:
+    """An office photo of one of its cars (shown to renters). Stored under PHOTO_DIR/cars/<car_id>/, served by
+    /data/photos like the inspection photos. Returns the car's photo urls (the first is the cover)."""
+    if not image_bytes:
+        raise db.Conflict("bad_image", "the photo is empty")
+    if len(image_bytes) > MAX_BYTES:
+        raise db.Conflict("photo_too_large", "the photo is larger than 15 MB")
+    ext = _ext(image_bytes)
+    with db.session() as s:
+        car = db._get(s, CarRow, car_id, "car")
+        urls = list(car.photo_urls or [])
+        if len(urls) >= MAX_CAR_PHOTOS:
+            raise db.Conflict("too_many_photos", f"a car has at most {MAX_CAR_PHOTOS} photos: remove one first")
+        name = hashlib.sha256(image_bytes).hexdigest()[:16]
+        url = f"{URL_PREFIX}cars/{car_id}/{name}.{ext}"
+        if url not in urls:
+            path = file_path(url)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(image_bytes)
+            urls.append(url)
+        car.photo_urls = urls
+        db._audit(s, "car_photo_added", None, {"car_id": car_id, "url": url})
+        return urls
+
+
+def remove_car_photo(car_id: str, url: str) -> list[str]:
+    """Take a photo off the car (the file stays on disk; nothing is deleted)."""
+    with db.session() as s:
+        car = db._get(s, CarRow, car_id, "car")
+        urls = [u for u in (car.photo_urls or []) if u != url]
+        car.photo_urls = urls
+        db._audit(s, "car_photo_removed", None, {"car_id": car_id, "url": url})
+        return urls

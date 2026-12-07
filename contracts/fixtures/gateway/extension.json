@@ -1,0 +1,11 @@
+{
+  "extension_id": "EXT-000001",
+  "rental_id": "R-2026-0431",
+  "days": 2,
+  "current_end_at": "2026-11-18T10:00:00+03:00",
+  "new_end_at": "2026-11-20T10:00:00+03:00",
+  "amount_sar": 360,
+  "breakdown": ["يومين × 180 ريال = 360 ريال"],
+  "status": "pending",
+  "created_at": "2026-11-17T09:00:00+03:00"
+}

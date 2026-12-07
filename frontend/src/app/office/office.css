@@ -122,3 +122,13 @@
 
 .aj-fee-note { margin: -4px 0 6px; }
 .aj-card-h > a { min-height: var(--tap); display: inline-flex; align-items: center; }
+
+/* Fleet: the office's photos of a car */
+.aj-cphotos { display: grid; gap: 6px; margin-top: 12px; }
+.aj-cphotos-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.aj-cphoto { position: relative; width: 72px; height: 54px; border-radius: 8px; overflow: hidden; background: var(--line); }
+.aj-cphoto img { width: 100%; height: 100%; object-fit: cover; }
+.aj-cphoto button { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; line-height: 1; }
+.aj-cphoto-add { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; border: 1px dashed var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; }
+/* Bookings: cancel an accepted booking with a reason */
+.aj-cancel { display: grid; gap: 6px; min-width: 220px; }

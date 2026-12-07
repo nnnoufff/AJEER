@@ -11,12 +11,15 @@ const TABS = [
   { id: 'upcoming', label: 'القادمة', has: (b) => b.status === 'contracted' },
   { id: 'active', label: 'النشطة', has: (b) => b.status === 'active' },
   { id: 'returned', label: 'المراجعة', has: (b) => b.status === 'returned' },
-  { id: 'done', label: 'المنتهية', has: (b) => b.status === 'closed' || b.status === 'rejected' },
+  { id: 'done', label: 'المنتهية', has: (b) => ['closed', 'rejected', 'cancelled'].includes(b.status) },
 ]
+// Why the office cancels an accepted booking before pickup (kept in the audit log; the renter is refunded in full).
+const CANCEL_REASONS = ['السيارة تعطلت أو دخلت الصيانة', 'العميل ما حضر للاستلام', 'العميل طلب الإلغاء', 'العميل ما استوفى شروط الاستئجار']
 
 export default function Bookings() {
-  const { bookings, accept, reject, receive, busy } = useOffice()
+  const { bookings, accept, reject, receive, busy, officeCancel } = useOffice()
   const [picked, setTab] = useState(null)
+  const [cancelling, setCancelling] = useState(null) // { id, reason }
   // Until the office picks a tab: the first one with bookings (in API mode they arrive after the first render).
   const tab = picked ?? TABS.find((t) => bookings.some(t.has))?.id ?? 'requested'
   const go = useNavigate()
@@ -24,6 +27,21 @@ export default function Bookings() {
 
   const action = (b) => {
     if (b.status === 'requested') return <div className="aj-btns"><button type="button" className="aj-btn aj-btn-sm aj-btn-ok" onClick={() => accept(b.id)}>قبول</button><button type="button" className="aj-btn aj-btn-sm aj-btn-danger" onClick={() => reject(b.id)}>رفض</button></div>
+    if (b.status === 'contracted' && officeCancel) {
+      if (cancelling?.id !== b.id) return <button type="button" className="aj-btn aj-btn-sm aj-btn-ghost" onClick={() => setCancelling({ id: b.id, reason: CANCEL_REASONS[0] })}>إلغاء الحجز</button>
+      return (
+        <div className="aj-cancel">
+          <label className="aj-sr" htmlFor={`why-${b.id}`}>سبب الإلغاء</label>
+          <select id={`why-${b.id}`} className="aj-input" value={cancelling.reason} onChange={(e) => setCancelling({ ...cancelling, reason: e.target.value })}>
+            {CANCEL_REASONS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+          <div className="aj-btns">
+            <button type="button" className="aj-btn aj-btn-sm aj-btn-danger" disabled={busy === 'cancel'} onClick={() => officeCancel(b.id, cancelling.reason).then(() => setCancelling(null), () => {})}>تأكيد الإلغاء والاسترداد</button>
+            <button type="button" className="aj-btn aj-btn-sm aj-btn-ghost" onClick={() => setCancelling(null)}>تراجع</button>
+          </div>
+        </div>
+      )
+    }
     if (b.status === 'active') return <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" disabled={busy === 'receive'} onClick={() => receiveAndReview(receive, b.id, go)}>{busy === 'receive' ? 'جاري الفحص…' : 'استلمت السيارة'}</button>
     if (b.report) return <Link to={`/office/review/${b.id}`} className="aj-btn aj-btn-sm aj-btn-ghost">{b.report.status === 'awaiting_office_review' ? 'راجع' : 'التقرير'}</Link>
     return null

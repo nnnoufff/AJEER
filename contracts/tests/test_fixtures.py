@@ -24,6 +24,7 @@ CASES = [
     ("gateway/rentals.json", gateway.RentalsResponse),
     ("gateway/dashboard.json", gateway.OfficeDashboard),
     ("gateway/payment.json", gateway.Payment),
+    ("gateway/extension.json", gateway.Extension),
     ("gateway/photo.json", gateway.PhotoRecord),
     ("gateway/return_report.json", gateway.ReturnReport),
     ("gateway/chat.json", gateway.ChatResponse),
@@ -68,3 +69,21 @@ def test_pickup_readings_and_cancel():
     gateway.PickupRequest(odometer_km=41200, fuel_eighths=6)
     with pytest.raises(ValueError):
         gateway.PickupRequest(odometer_km=41200, fuel_eighths=9)
+
+
+def test_extension_licence_tank_and_car_photos():
+    from datetime import date
+
+    from ajeer_contracts.common import Car
+
+    assert gateway.PaymentPurpose("extension") and gateway.ExtensionStatus("pending")
+    with pytest.raises(ValueError):
+        gateway.ExtensionRequest(days=0)
+    req = gateway.BookingRequest(car_id="CAR-0011", start_at="2026-11-17T10:00:00+03:00",
+                                 end_at="2026-11-18T10:00:00+03:00", licence_expiry="2027-01-31")
+    assert req.licence_expiry == date(2027, 1, 31)
+    car = Car.model_validate({**load_fixture("gateway/cars.json")["cars"][0], "tank_liters": 60})
+    assert car.tank_liters == 60 and car.photo_urls == []
+    assert gateway.OfficeDashboard.model_validate(load_fixture("gateway/dashboard.json")).extensions == []
+    with pytest.raises(ValueError):
+        gateway.OfficeCancelRequest(reason="")

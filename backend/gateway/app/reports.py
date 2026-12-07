@@ -32,6 +32,7 @@ from ajeer_contracts.policy import PolicyTerms
 from ajeer_contracts.vision import CompareRequest, Damage
 from app import db, lifecycle, storage
 from app.clients import ServiceError, decision_decide, decision_fees, policy_terms, vision_compare
+from app.config import settings
 from app.integrations import tajeer
 from app.models import CarRow, RentalRow, ReportDamageRow, ReturnReportRow
 
@@ -85,6 +86,23 @@ def _fee(rental_id: str, terms: PolicyTerms, kind: FeeKind, **kw) -> FeeResponse
         raise
 
 
+def _fuel_fee(rental, terms: PolicyTerms, missing: int) -> FeeResponse:
+    """Missing fuel. The office's price per eighth when its policy gives one; otherwise the fuel itself at today's
+    petrol price: (tank liters / 8) x price per litre (TGA 4801 Art. 46: the renter bears the fuel he used)."""
+    if terms.fuel_fee_per_eighth_sar is not None:
+        return _fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing)
+    liters, estimated = db.tank_liters(db.get_car(rental.car_id))
+    price = settings.fuel_price_sar_per_litre
+    per_eighth = round(liters / 8 * price, 2)
+    fee = _fee(rental.rental_id, terms.model_copy(update={"fuel_fee_per_eighth_sar": per_eighth}), FeeKind.fuel,
+               fuel_eighths_missing=missing)
+    tank = f"خزان {liters} لتر{' (تقديري لفئة السيارة)' if estimated else ''}"
+    fee.breakdown.insert(0, f"المكتب ما حدد سعر للوقود، فنحسب الوقود الناقص بسعر اليوم: {settings.fuel_price_label} "
+                            f"{price:g} ريال للتر × {tank} ÷ 8 = {per_eighth:g} ريال لكل ثُمن")
+    fee.clause = None
+    return fee
+
+
 def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse]:
     """Late return (from end_at to received_at, any part of an hour is an hour), missing fuel against the pickup
     reading, and km over the office's daily limit (return odometer - pickup odometer). Without a pickup odometer
@@ -96,7 +114,7 @@ def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse
     at_pickup = rental.pickup_fuel_eighths if rental.pickup_fuel_eighths is not None else FULL_TANK
     missing = at_pickup - (rental.fuel_eighths if rental.fuel_eighths is not None else at_pickup)
     if missing > 0:
-        fees.append(_fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing))
+        fees.append(_fuel_fee(rental, terms, missing))
     if rental.pickup_odometer_km is not None and rental.odometer_km is not None and terms.km_limit_per_day:
         driven = max(0, rental.odometer_km - rental.pickup_odometer_km)
         days = db.rental_days(rental.start_at, rental.end_at)

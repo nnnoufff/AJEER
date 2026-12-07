@@ -15,6 +15,17 @@ export const companyCars = (companyId) => request(`${g}/companies/${companyId}/c
 export const companyTerms = (companyId) => request(`${g}/companies/${companyId}/terms`)
 export const addCar = (companyId, car) => postJson(`${g}/companies/${companyId}/cars`, car)
 export const setCarStatus = (carId, status) => postJson(`${g}/cars/${carId}/status`, { status })
+// Office photos of a car (shown to renters; the first is the cover).
+export function addCarPhoto(carId, file) {
+  const form = new FormData()
+  form.append('photo', file)
+  return request(`${g}/cars/${carId}/photos`, { method: 'POST', body: form })
+}
+export function removeCarPhoto(carId, url) {
+  const form = new FormData()
+  form.append('url', url)
+  return request(`${g}/cars/${carId}/photos/remove`, { method: 'POST', body: form })
+}
 
 // Marketplace search across offices (ranking and budget: decision service, Member 3).
 export const searchCars = ({ startAt, endAt, city, category, maxDailyRate }) => {
@@ -26,7 +37,8 @@ export const searchCars = ({ startAt, endAt, city, category, maxDailyRate }) => 
 }
 
 // Rentals: requested -> contracted (office accepts, Tajeer) | rejected -> active -> returned -> closed
-export const createRental = ({ carId, startAt, endAt }) => postJson(`${g}/rentals`, { car_id: carId, start_at: startAt, end_at: endAt })
+export const createRental = ({ carId, startAt, endAt, licenceExpiry = null }) =>
+  postJson(`${g}/rentals`, { car_id: carId, start_at: startAt, end_at: endAt, licence_expiry: licenceExpiry })
 export const getRental = (rentalId) => request(`${g}/rentals/${rentalId}`)
 export const myRentals = () => request(`${g}/me/rentals`)
 export const companyRentals = (companyId, status) =>
@@ -36,6 +48,18 @@ export const acceptRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/acc
 export const rejectRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/reject`, {})
 // Renter cancels before the office accepts -> cancelled, booking payment refunded.
 export const cancelRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/cancel`, {})
+// Office cancels an accepted booking before pickup (refund, Tajeer closed). reason is kept in the audit log.
+export const officeCancel = (rentalId, reason) => postJson(`${g}/rentals/${rentalId}/office-cancel`, { reason })
+
+// Extensions (TGA 4801 Art. 34): the renter asks and pays, the office approves (or rejects: refund).
+export const requestExtension = (rentalId, days) => postJson(`${g}/rentals/${rentalId}/extensions`, { days })
+export const listExtensions = (rentalId) => request(`${g}/rentals/${rentalId}/extensions`)
+export const approveExtension = (id) => postJson(`${g}/extensions/${id}/approve`, {})
+export const rejectExtension = (id) => postJson(`${g}/extensions/${id}/reject`, {})
+export const cancelExtension = (id) => postJson(`${g}/extensions/${id}/cancel`, {})
+
+// The renter's licence expiry, asked once at checkout (TGA 4801 Art. 47).
+export const myLicence = () => request(`${g}/me/licence`)
 // The renter acknowledges the pickup report with the car's odometer and fuel (both are part of the contract).
 export const acknowledgePickup = (rentalId, { odometerKm, fuelEighths }) =>
   postJson(`${g}/rentals/${rentalId}/pickup/acknowledge`, { odometer_km: odometerKm, fuel_eighths: fuelEighths })

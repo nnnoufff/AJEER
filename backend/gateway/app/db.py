@@ -11,7 +11,7 @@ import json
 import math
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -121,12 +121,12 @@ def seed_demo() -> None:
             s.add(CompanyRow(**c))
         s.flush()
         for c in load_fixture("gateway/cars.json")["cars"] + offices["cars"]:
-            s.add(CarRow(**{**c, "daily_rate_sar": Decimal(str(c["daily_rate_sar"]))}))
+            s.add(CarRow(**{**c, "daily_rate_sar": Decimal(str(c["daily_rate_sar"]))}))  # tank: category default
         renter = load_fixture("gateway/login.json")
         office = load_fixture("gateway/login_office.json")
         pw = _demo_password_hash()
         s.add(UserRow(user_id=renter["user_id"], role=Role.renter.value, name=renter["name"], phone="0500000002",
-                      password_hash=pw))
+                      password_hash=pw, licence_expiry=date(2029, 12, 31)))  # example licence
         s.add(UserRow(user_id=office["user_id"], role=Role.office.value, name=office["name"], phone="0500000101",
                       company_id=office["company_id"], password_hash=pw))
         for u in offices.get("users", []):
@@ -207,10 +207,21 @@ def _company(row: CompanyRow) -> Company:
     return Company(company_id=row.company_id, name=row.name, city=row.city, address=row.address)
 
 
+# Tank size when the office has not given it: a typical tank for the category (shown as an estimate in the fee).
+DEFAULT_TANK_LITERS = {"sedan": 60, "family": 65, "suv": 80}
+
+
+def tank_liters(car: Car) -> tuple[int, bool]:
+    """(liters, estimated): the car's own tank, or the category's typical tank."""
+    if car.tank_liters:
+        return car.tank_liters, False
+    return DEFAULT_TANK_LITERS.get(car.category.value, 60), True
+
+
 def _car(row: CarRow) -> Car:
     return Car(car_id=row.car_id, company_id=row.company_id, make=row.make, model=row.model, year=row.year,
                plate=row.plate, category=row.category, seats=row.seats, daily_rate_sar=float(row.daily_rate_sar),
-               status=row.status)
+               status=row.status, tank_liters=row.tank_liters, photo_urls=row.photo_urls or [])
 
 
 def list_companies() -> list[Company]:
@@ -237,7 +248,8 @@ def add_car(company_id: str, car: Car) -> Car:
             raise Conflict("plate_taken", f"a car with plate {car.plate} already exists")
         row = CarRow(car_id=_next_id(s, CarRow, "car", "CAR-{:04d}"), company_id=company_id, make=car.make, model=car.model,
                      year=car.year, plate=car.plate, category=car.category.value, seats=car.seats,
-                     daily_rate_sar=Decimal(str(car.daily_rate_sar)), status=car.status.value)
+                     daily_rate_sar=Decimal(str(car.daily_rate_sar)), status=car.status.value,
+                     tank_liters=car.tank_liters, photo_urls=[])
         s.add(row)
         _audit(s, "car_added", None, {"car_id": row.car_id, "company_id": company_id})
         return _car(row)
@@ -313,6 +325,14 @@ def create_rental(renter_id: str, req: BookingRequest, insurance_type: Insurance
         renter = _get(s, UserRow, renter_id, "user")
         if renter.role != Role.renter.value:
             raise Conflict("not_a_renter", "only renter accounts can book")
+        # TGA 4801 Art. 47 (and Art. 39): the renter's licence is valid for the whole rental before booking.
+        expiry = req.licence_expiry or renter.licence_expiry
+        if expiry is None:
+            raise Conflict("licence_required", "enter your driving licence expiry date")
+        if expiry < req.end_at.astimezone(RIYADH).date():
+            raise Conflict("licence_expired", "the driving licence expires before the return date")
+        if req.licence_expiry:
+            renter.licence_expiry = req.licence_expiry
         car = _get(s, CarRow, req.car_id, "car")
         if car.status in HIDDEN_FROM_RENTERS:
             raise Conflict("car_unavailable", "the car is in maintenance or waiting for the office's review")
@@ -408,9 +428,29 @@ def cancel_rental(rental_id: str) -> Rental:
     or not carried out is refunded). After the office accepts, a cancellation goes through the office."""
     with session() as s:
         row = _get(s, RentalRow, rental_id, "rental")
+        if row.status != RentalStatus.requested.value:  # after acceptance only the office cancels
+            raise lifecycle.InvalidTransition(f"the renter can cancel a requested booking, not a {row.status} one")
         _move(s, row, RentalStatus.cancelled, row.renter_id)
         _refund_booking(s, rental_id, row.renter_id)
         return _rental(s, row)
+
+
+def office_cancel_rental(rental_id: str, office_user_id: str | None, reason: str) -> Rental:
+    """contracted -> cancelled by the office before pickup (the car is not available, the renter did not come...):
+    the booking payment is refunded and the Tajeer contract closed (TGA: a booking not carried out is refunded)."""
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, RentalStatus.cancelled, office_user_id)
+        _refund_booking(s, rental_id, office_user_id)
+        if row.tajeer_contract_no:
+            tajeer.close_contract(row.tajeer_contract_no)
+        _audit(s, "rental_cancelled_by_office", office_user_id, {"rental_id": rental_id, "reason": reason})
+        return _rental(s, row)
+
+
+def renter_licence(user_id: str) -> date | None:
+    with session() as s:
+        return _get(s, UserRow, user_id, "user").licence_expiry
 
 
 def save_return_readings(rental_id: str, req: ReturnRequest) -> Rental:
@@ -436,11 +476,14 @@ def dashboard(company_id: str, day: datetime) -> OfficeDashboard:
             return [_rental(s, r) for r in rows
                     if r.status == status.value and (field is None or start <= getattr(r, field) < end)]
 
+        from app import extensions  # noqa: PLC0415 — extensions imports db
+
         counts = dict(s.execute(select(CarRow.status, func.count()).where(CarRow.company_id == company_id)
                                 .group_by(CarRow.status)).all())
         return OfficeDashboard(company_id=company_id, date=start, pickups_today=pick(RentalStatus.contracted, "start_at"),
                                returns_today=pick(RentalStatus.active, "end_at"), requests=pick(RentalStatus.requested),
-                               awaiting_review=pick(RentalStatus.returned), fleet=FleetCounts(**counts))
+                               awaiting_review=pick(RentalStatus.returned), fleet=FleetCounts(**counts),
+                               extensions=extensions.pending_for_company(company_id))
 
 
 def company_income(company_id: str, since: datetime) -> dict:

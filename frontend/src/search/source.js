@@ -31,7 +31,7 @@ export function offerFromApi(o, companies = {}) {
   const c = o.car
   const co = companies[c.company_id]
   return {
-    car: { id: c.car_id, name: `${c.make} ${c.model}`, year: c.year, seats: c.seats, price: c.daily_rate_sar, photo: null, cat: c.category, plate: c.plate },
+    car: { id: c.car_id, name: `${c.make} ${c.model}`, year: c.year, seats: c.seats, price: c.daily_rate_sar, photo: c.photo_urls?.[0] ?? null, photos: c.photo_urls ?? [], cat: c.category, plate: c.plate },
     office: {
       id: c.company_id,
       name: co?.name ?? o.company_name,

@@ -18,6 +18,10 @@ class Settings:
     # Scopes of the two TGA rental regulations (the articles themselves, not the violation tables). Empty in the policy
     # index until Member 2 ingests them: the agent then says the rule was not found.
     tga_rule_scopes: list[str] = [s for s in os.getenv("TGA_RULE_SCOPES", "REG-TGA-PRIVATE").split(",") if s]
+    # Missing fuel when the office's policy gives no price: today's petrol 91 price (Aramco monthly price, SAR per litre).
+    # Update it when Aramco announces a new price (FUEL_PRICE_SAR_PER_LITRE). 2.18 = December 2026.
+    fuel_price_sar_per_litre: float = float(os.getenv("FUEL_PRICE_SAR_PER_LITRE", "2.18"))
+    fuel_price_label: str = os.getenv("FUEL_PRICE_LABEL", "بنزين 91، سعر أرامكو لشهر ديسمبر 2026")
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
 
 

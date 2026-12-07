@@ -1,6 +1,8 @@
 // Member 4 — the renter's bookings, with one clear next step per booking.
 // Demo mode: the demo store. API mode (VITE_DEMO=false): GET /me/rentals, and the return report once the car is back.
 // A booking waiting for the office can be cancelled (full refund); after acceptance the office handles it.
+// API mode: an accepted or active booking can ask for more days (TGA 4801 Art. 34): paid now, the office approves,
+// a rejected or withdrawn request is refunded.
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Empty, Icon, Pill, Progress } from '../../ui/index.js'
@@ -8,7 +10,7 @@ import { img } from '../../demo/data.js'
 import { fRange, JOURNEY, journeyStep, num, officeOf, reportOf, REPORT_STATUS, sar, STATUS } from '../../demo/logic.js'
 import { useDemo } from '../../demo/store.jsx'
 import { config } from '../../api/config.js'
-import { cancelRental, getReport, myRentals } from '../../api/gateway.js'
+import { cancelExtension, cancelRental, getReport, listExtensions, myRentals, requestExtension } from '../../api/gateway.js'
 import '../pages.css'
 
 const TABS = [['now', 'الحالية'], ['past', 'السابقة']]
@@ -22,7 +24,17 @@ function next(b) {
   return null
 }
 
+const EXT_ERRORS = {
+  car_unavailable: 'السيارة محجوزة لعميل ثاني بعد حجزك، فما يمديك تمدد هالمدة.',
+  too_late_to_extend: 'فات وقت طلب التمديد حسب شروط المكتب. كلّم المكتب.',
+  extension_pending: 'عندك طلب تمديد ينتظر المكتب.',
+  not_in_contract: 'المكتب ما حدد سعر التمديد في شروطه. كلّم المكتب.',
+  not_extendable: 'هالحجز ما يقبل تمديد.',
+}
+const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${n} أيام`)
+
 function note(b) {
+  if (b.ext) return `طلب تمديد ${dayWord(b.ext.days)} (${num(b.ext.amount_sar)} ريال مدفوعة) ينتظر موافقة المكتب`
   if (b.status === 'requested') return 'بانتظار موافقة المكتب · تقدر تلغي مجاناً قبل القبول'
   if (b.status === 'rejected') return 'رفض المكتب الطلب، ورجع لك المبلغ'
   if (b.status === 'cancelled') return 'ألغيت الطلب، ورجع لك المبلغ'
@@ -49,10 +61,12 @@ function useApiBookings(toast) {
     try {
       const { rentals } = await myRentals()
       const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status) ? getReport(r.rental_id).catch(() => null) : null)))
+      const exts = await Promise.all(rentals.map((r) => (['contracted', 'active'].includes(r.status)
+        ? listExtensions(r.rental_id).then((x) => x.extensions.find((e) => e.status === 'pending') ?? null).catch(() => null) : null)))
       setS({ loading: false, error: null, list: rentals.map((r, i) => ({
         id: r.rental_id, status: r.status, start: r.start_at, end: r.end_at, total: r.total_sar,
         carName: `${r.car_make} ${r.car_model} ${r.car_year}`, officeName: r.company_name, photo: null,
-        returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar,
+        returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar, ext: exts[i],
       })) })
     } catch (error) {
       setS((x) => ({ ...x, loading: false, error }))
@@ -68,7 +82,25 @@ function useApiBookings(toast) {
     }
     await load()
   }
-  return { ...s, cancel }
+  const extend = async (id, days) => {
+    try {
+      const e = await requestExtension(id, days)
+      toast(`انرسل طلب التمديد ودفعت ${num(e.amount_sar)} ريال. إذا رفض المكتب يرجع لك المبلغ.`)
+    } catch (e) {
+      toast(EXT_ERRORS[e?.code] ?? 'ما انرسل الطلب. حاول مرة ثانية.')
+    }
+    await load()
+  }
+  const withdraw = async (extId) => {
+    try {
+      await cancelExtension(extId)
+      toast('سحبت طلب التمديد، ويرجع لك المبلغ')
+    } catch {
+      toast('المكتب رد على الطلب قبل السحب.')
+    }
+    await load()
+  }
+  return { ...s, cancel, extend, withdraw }
 }
 
 export default function MyBookings() {
@@ -77,6 +109,7 @@ export default function MyBookings() {
   const src = config.demo ? useDemoBookings() : useApiBookings(toast) // eslint-disable-line react-hooks/rules-of-hooks
   const [tab, setTab] = useState('now')
   const [asking, setAsking] = useState(null) // the booking whose cancel button was pressed once
+  const [extending, setExtending] = useState(null) // { id, days }
   const list = src.list.filter((b) => (tab === 'past' ? isPast(b) : !isPast(b)))
 
   if (!config.demo && session?.role !== 'renter') {
@@ -115,6 +148,19 @@ export default function MyBookings() {
                   <span className="aj-muted aj-small">{msg ?? (b.amount != null ? `المبلغ ${sar(b.amount)}` : b.total ? `المدفوع ${num(b.total)} ريال` : '')}</span>
                   <div className="aj-btns">
                     {['contracted', 'active'].includes(b.status) && <Link to={`/chat/${b.id}`} className="aj-btn aj-btn-sm aj-btn-ghost">اسأل أجير</Link>}
+                    {src.extend && b.ext && <button type="button" className="aj-btn aj-btn-sm aj-btn-ghost" onClick={() => src.withdraw(b.ext.extension_id)}>سحب طلب التمديد</button>}
+                    {src.extend && !b.ext && ['contracted', 'active'].includes(b.status) && !b.returnSubmitted && (extending?.id === b.id ? (
+                      <span className="aj-extend">
+                        <label className="aj-sr" htmlFor={`days-${b.id}`}>كم يوم؟</label>
+                        <select id={`days-${b.id}`} className="aj-input" value={extending.days} onChange={(e) => setExtending({ ...extending, days: Number(e.target.value) })}>
+                          {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{dayWord(n)}</option>)}
+                        </select>
+                        <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" onClick={() => { setExtending(null); src.extend(b.id, extending.days) }}>اطلب وادفع</button>
+                        <button type="button" className="aj-btn aj-btn-sm aj-btn-ghost" onClick={() => setExtending(null)}>تراجع</button>
+                      </span>
+                    ) : (
+                      <button type="button" className="aj-btn aj-btn-sm aj-btn-ghost" onClick={() => setExtending({ id: b.id, days: 1 })}>طلب تمديد</button>
+                    ))}
                     {b.status === 'requested' && (asking === b.id ? (
                       <>
                         <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" onClick={() => { setAsking(null); src.cancel(b.id) }}>تأكيد الإلغاء</button>

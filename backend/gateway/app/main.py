@@ -23,8 +23,13 @@ from ajeer_contracts.gateway import (
     ChatResponse,
     CompaniesResponse,
     DisputeRequest,
+    Extension,
+    ExtensionRequest,
+    ExtensionsResponse,
+    ExtensionStatus,
     LoginRequest,
     LoginResponse,
+    OfficeCancelRequest,
     OfficeDashboard,
     Payment,
     PaymentRequest,
@@ -45,7 +50,7 @@ from ajeer_contracts.gateway import (
 )
 from ajeer_contracts.mock import load_fixture
 
-from app import auth, clients, db, payments, reports, storage
+from app import auth, clients, db, extensions, payments, reports, storage
 from app.agent import agent
 from app.clients import ServiceError, policy_terms
 from app.config import settings
@@ -286,6 +291,90 @@ def cancel_rental(rental_id: str, authorization: Auth = None):
         return _rental(RentalStatus.cancelled, tajeer_contract_no=None)
     _renter_of(authorization, rental_id)
     return db.cancel_rental(rental_id)
+
+
+@app.post("/rentals/{rental_id}/office-cancel", response_model=Rental)
+def office_cancel(rental_id: str, req: OfficeCancelRequest, authorization: Auth = None):
+    """Office cancels an accepted booking before pickup -> cancelled, booking payment refunded, Tajeer closed."""
+    if settings.mock:
+        return _rental(RentalStatus.cancelled)
+    office = _office_of(authorization, rental_id)
+    return db.office_cancel_rental(rental_id, office.user_id, req.reason)
+
+
+# ---------- Extensions (TGA 4801 Art. 34) ----------
+
+def _mock_extension(status: ExtensionStatus = ExtensionStatus.pending) -> dict:
+    return {**load_fixture("gateway/extension.json"), "status": status.value}
+
+
+@app.post("/rentals/{rental_id}/extensions", response_model=Extension)
+def request_extension(rental_id: str, req: ExtensionRequest, authorization: Auth = None):
+    """Renter asks for more days: fee from decision /fees, test payment, waits for the office."""
+    if settings.mock:
+        return _mock_extension()
+    renter = _renter_of(authorization, rental_id)
+    return extensions.request(rental_id, renter.user_id, req.days)
+
+
+@app.get("/rentals/{rental_id}/extensions", response_model=ExtensionsResponse)
+def list_extensions(rental_id: str, authorization: Auth = None):
+    if settings.mock:
+        return {"extensions": [_mock_extension()]}
+    _party(authorization, rental_id)
+    return ExtensionsResponse(extensions=extensions.for_rental(rental_id))
+
+
+@app.post("/extensions/{extension_id}/approve", response_model=Extension)
+def approve_extension(extension_id: str, authorization: Auth = None):
+    if settings.mock:
+        return _mock_extension(ExtensionStatus.approved)
+    office = _office_of(authorization, extensions.rental_of(extension_id))
+    return extensions.approve(extension_id, office.user_id)
+
+
+@app.post("/extensions/{extension_id}/reject", response_model=Extension)
+def reject_extension(extension_id: str, authorization: Auth = None):
+    if settings.mock:
+        return _mock_extension(ExtensionStatus.rejected)
+    office = _office_of(authorization, extensions.rental_of(extension_id))
+    return extensions.reject(extension_id, office.user_id)
+
+
+@app.post("/extensions/{extension_id}/cancel", response_model=Extension)
+def cancel_extension(extension_id: str, authorization: Auth = None):
+    if settings.mock:
+        return _mock_extension(ExtensionStatus.cancelled)
+    renter = _renter_of(authorization, extensions.rental_of(extension_id))
+    return extensions.cancel(extension_id, renter.user_id)
+
+
+@app.get("/me/licence")
+def my_licence(authorization: Auth = None):
+    """The renter's stored licence expiry (asked once at checkout, TGA 4801 Art. 47)."""
+    if settings.mock:
+        return {"licence_expiry": "2029-12-31"}
+    renter = auth.require_role(authorization, Role.renter)
+    return {"licence_expiry": db.renter_licence(renter.user_id)}
+
+
+@app.post("/cars/{car_id}/photos", response_model=Car)
+async def add_car_photo(car_id: str, photo: UploadFile = File(...), authorization: Auth = None):
+    """Office adds a photo of one of its cars (shown on the car's page and in search)."""
+    if settings.mock:
+        return load_fixture("gateway/cars.json")["cars"][0]
+    auth.require_office_of(authorization, db.get_car(car_id).company_id)
+    storage.save_car_photo(car_id, await photo.read())
+    return db.get_car(car_id)
+
+
+@app.post("/cars/{car_id}/photos/remove", response_model=Car)
+def remove_car_photo(car_id: str, url: str = Form(...), authorization: Auth = None):
+    if settings.mock:
+        return load_fixture("gateway/cars.json")["cars"][0]
+    auth.require_office_of(authorization, db.get_car(car_id).company_id)
+    storage.remove_car_photo(car_id, url)
+    return db.get_car(car_id)
 
 
 @app.post("/rentals/{rental_id}/pickup/acknowledge", response_model=Rental)

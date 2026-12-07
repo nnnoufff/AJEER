@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class View(str, Enum):
@@ -78,3 +78,5 @@ class Car(BaseModel):
     seats: int
     daily_rate_sar: float
     status: CarStatus = CarStatus.available
+    tank_liters: int | None = Field(default=None, gt=0)  # fuel tank size: missing fuel is charged per eighth of it
+    photo_urls: list[str] = []  # photos the office uploaded (POST /cars/{car_id}/photos), first one is the cover

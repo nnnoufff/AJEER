@@ -303,11 +303,11 @@ def test_fee_missing_from_the_contract_is_not_guessed(monkeypatch):
 def test_late_fee_answer_is_the_tool_steps(monkeypatch, llm):
     from ajeer_contracts.decision import FeeResponse
     monkeypatch.setattr(clients, "decision_fees", lambda req: FeeResponse(
-        kind=req.kind, amount_sar=45, breakdown=["(180 ريال × 3 ساعات ÷ 24) × 2 = 45 ريال", "حسب المادة ٢٦ من لائحة تأجير السيارات (هيئة النقل)"],
+        kind=req.kind, amount_sar=45, breakdown=["(180 ريال × 3 ساعات ÷ 24) × 2 = 45 ريال", "حسب لائحة تأجير السيارات الخاصة (هيئة النقل)، المادة 35"],
         clause={"ref": "Policy §6.2 (p. 2)", "text": "6.2 30 ريال عن كل ساعة تأخير."}))
     llm([_msg(calls=[("calc_fees", {"kind": "late_return", "hours": 3})]), _msg("بتدفع 45 ريال، 30 ريال عن كل ساعة حسب «Policy §6.2».")])
     r = agent.run(ChatRequest(rental_id=_rental().rental_id, message="لو تأخرت 3 ساعات كم ادفع؟"))
-    assert "45" in r.answer and "المادة ٢٦" in r.answer and "30 ريال عن كل ساعة" not in r.answer and r.clauses == []
+    assert "45" in r.answer and "المادة 35" in r.answer and "30 ريال عن كل ساعة" not in r.answer and r.clauses == []
 
 
 def test_clause_refs_read_as_arabic_in_the_answer():

@@ -20,6 +20,7 @@ import rental from '@fixtures/gateway/rental.json'
 import rentals from '@fixtures/gateway/rentals.json'
 import dashboard from '@fixtures/gateway/dashboard.json'
 import payment from '@fixtures/gateway/payment.json'
+import extension from '@fixtures/gateway/extension.json'
 import photo from '@fixtures/gateway/photo.json'
 import report from '@fixtures/gateway/return_report.json'
 import chat from '@fixtures/gateway/chat.json'
@@ -70,6 +71,18 @@ export const handlers = [
   http.post(`${g}/rentals/:rentalId/accept`, ok(withStatus(rental, 'contracted'))),
   http.post(`${g}/rentals/:rentalId/reject`, ok(withStatus(rental, 'rejected', { tajeer_contract_no: null }))),
   http.post(`${g}/rentals/:rentalId/cancel`, ok(withStatus(rental, 'cancelled', { tajeer_contract_no: null }))),
+  http.post(`${g}/rentals/:rentalId/office-cancel`, ok(withStatus(rental, 'cancelled'))),
+  http.post(`${g}/rentals/:rentalId/extensions`, async ({ request }) => {
+    const { days } = await request.json()
+    return HttpResponse.json({ ...extension, days, amount_sar: days * 180, breakdown: [`${days} × 180 ريال`] })
+  }),
+  http.get(`${g}/rentals/:rentalId/extensions`, ok({ extensions: [] })),
+  http.post(`${g}/extensions/:id/approve`, ok({ ...extension, status: 'approved' })),
+  http.post(`${g}/extensions/:id/reject`, ok({ ...extension, status: 'rejected' })),
+  http.post(`${g}/extensions/:id/cancel`, ok({ ...extension, status: 'cancelled' })),
+  http.get(`${g}/me/licence`, ok({ licence_expiry: '2029-12-31' })),
+  http.post(`${g}/cars/:carId/photos`, ok(cars.cars[0])),
+  http.post(`${g}/cars/:carId/photos/remove`, ok(cars.cars[0])),
   http.post(`${g}/rentals/:rentalId/pickup/acknowledge`, async ({ request }) => {
     const b = await request.json()
     return HttpResponse.json(withStatus(rental, 'active', { pickup_odometer_km: b.odometer_km, pickup_fuel_eighths: b.fuel_eighths }))

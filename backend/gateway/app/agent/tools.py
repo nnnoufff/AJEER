@@ -418,6 +418,9 @@ def office_today(company_id: str) -> dict:
         "returns_today": {"count": len(d.returns_today), "rentals": [_rental_line(r) for r in d.returns_today]},
         "new_requests": {"count": len(d.requests), "rentals": [_rental_line(r) for r in d.requests]},
         "reports_to_review": {"count": len(d.awaiting_review), "rentals": [_rental_line(r) for r in d.awaiting_review]},
+        "extension_requests": {"count": len(d.extensions), "requests": [
+            {"rental_id": e.rental_id, "days": e.days, "amount_sar": e.amount_sar,
+             "new_end": e.new_end_at.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M")} for e in d.extensions]},
         "fleet": d.fleet.model_dump(), "fleet_total": sum(d.fleet.model_dump().values()),
         "this_month_payments": db.company_income(company_id, month),
         "note": "Payments are test payments (no real money).",

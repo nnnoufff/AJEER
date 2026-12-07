@@ -6,7 +6,7 @@ cars, bookings, photos, return reports, payments and chat.
 External integrations (Tajeer contracts, payment provider) live in the gateway and are MOCKED.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
@@ -76,7 +76,7 @@ class CarStatusRequest(BaseModel):
 class RentalStatus(str, Enum):
     requested = "requested"  # renter booked and paid; waiting for the office
     rejected = "rejected"  # office rejected; the booking payment is refunded
-    cancelled = "cancelled"  # renter cancelled before the office accepted; the booking payment is refunded
+    cancelled = "cancelled"  # renter cancelled before acceptance, or the office cancelled before pickup; refunded
     contracted = "contracted"  # office accepted; Tajeer contract created (mocked)
     active = "active"  # renter acknowledged the pickup report
     returned = "returned"  # office received the car; return report is being reviewed
@@ -88,6 +88,9 @@ class BookingRequest(BaseModel):
     car_id: str
     start_at: datetime
     end_at: datetime
+    # TGA regulation 4801, Art. 47 and 39: the renter's licence is checked before booking. Needed once per renter
+    # (stored); refused when it expires before the return date.
+    licence_expiry: date | None = None
 
 
 # GET /rentals/{rental_id}
@@ -226,6 +229,47 @@ class DisputeRequest(BaseModel):
 class PaymentPurpose(str, Enum):
     booking = "booking"  # rental total, at booking
     return_report = "return_report"  # the return report total
+    extension = "extension"  # extra days, paid with the extension request; refunded if the office rejects it
+
+
+# ---------- Extensions (TGA 4801, Art. 34: extended at the renter's request, after the office approves) ----------
+
+class ExtensionStatus(str, Enum):
+    pending = "pending"  # paid, waiting for the office
+    approved = "approved"  # the rental's end date moved
+    rejected = "rejected"  # refunded
+    cancelled = "cancelled"  # renter withdrew it before the office answered; refunded
+
+
+# POST /rentals/{rental_id}/extensions          (renter, ExtensionRequest) -> Extension (pending, paid)
+# GET  /rentals/{rental_id}/extensions          (renter or office) -> ExtensionsResponse
+# POST /extensions/{extension_id}/approve       (office) -> Extension
+# POST /extensions/{extension_id}/reject        (office) -> Extension, refunded
+# POST /extensions/{extension_id}/cancel        (renter) -> Extension, refunded
+class ExtensionRequest(BaseModel):
+    days: int = Field(ge=1, le=30)
+
+
+class Extension(BaseModel):
+    extension_id: str
+    rental_id: str
+    days: int
+    current_end_at: datetime
+    new_end_at: datetime
+    amount_sar: float  # decision /fees (extend), never the request
+    breakdown: list[str] = []
+    status: ExtensionStatus
+    created_at: datetime
+
+
+class ExtensionsResponse(BaseModel):
+    extensions: list[Extension]
+
+
+# POST /rentals/{rental_id}/office-cancel  (office, OfficeCancelRequest) -> Rental (cancelled, refunded)
+# Only before pickup (contracted): TGA 4801 Art. 47, a booking not carried out is refunded.
+class OfficeCancelRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
 
 
 class PaymentStatus(str, Enum):
@@ -268,6 +312,7 @@ class OfficeDashboard(BaseModel):
     returns_today: list[Rental]  # active, end today: cars coming back
     requests: list[Rental]  # requested: accept or reject
     awaiting_review: list[Rental]  # returned: return report waiting for the office
+    extensions: list[Extension] = []  # pending extension requests waiting for the office
     fleet: FleetCounts
 
 

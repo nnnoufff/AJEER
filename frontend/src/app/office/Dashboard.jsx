@@ -22,7 +22,7 @@ export function BookingRow({ b, sub, children }) {
 }
 
 export default function Dashboard() {
-  const { session, cars, bookings, accept, reject, receive, busy } = useOffice()
+  const { session, cars, bookings, accept, reject, receive, busy, extensions = [], approveExtension, rejectExtension } = useOffice()
   const go = useNavigate()
   const pickups = bookings.filter((b) => b.status === 'contracted' && sameDay(b.start))
   const returns = bookings.filter((b) => b.status === 'active' && new Date(b.end) <= endOfToday())
@@ -46,7 +46,7 @@ export default function Dashboard() {
       <div className="aj-stats">
         <Stat label="تطلع اليوم" value={pickups.length} icon={Icon.key} />
         <Stat label="ترجع اليوم" value={returns.length} icon={Icon.clock} />
-        <Stat label="طلبات جديدة" value={requests.length} icon={Icon.list} tone={requests.length ? 'warn' : ''} />
+        <Stat label="طلبات جديدة" value={requests.length + extensions.length} icon={Icon.list} tone={requests.length + extensions.length ? 'warn' : ''} />
         <Stat label="دخل الشهر" value={num(month)} hint="ريال" icon={Icon.gauge} />
       </div>
 
@@ -65,6 +65,24 @@ export default function Dashboard() {
               </ul>
             ) : <p className="aj-muted aj-none">ما فيه طلبات جديدة</p>}
           </section>
+
+          {extensions.length > 0 && (
+            <section className="aj-card">
+              <div className="aj-card-h"><h2 className="aj-h4">طلبات التمديد</h2></div>
+              <ul className="aj-blist">
+                {extensions.map((e) => {
+                  const b = bookings.find((x) => x.id === e.rental_id)
+                  if (!b) return null
+                  return (
+                    <BookingRow key={e.extension_id} b={b} sub={`${e.days === 1 ? 'يوم' : e.days === 2 ? 'يومين' : `${e.days} أيام`} · الإرجاع الجديد ${fDate(e.new_end_at)} ${fTime(e.new_end_at)} · ${num(e.amount_sar)} ريال مدفوعة`}>
+                      <button type="button" className="aj-btn aj-btn-sm aj-btn-ok" disabled={busy === 'extension'} onClick={() => approveExtension(e.extension_id)}>وافق</button>
+                      <button type="button" className="aj-btn aj-btn-sm aj-btn-danger" disabled={busy === 'extension'} onClick={() => rejectExtension(e.extension_id)}>رفض</button>
+                    </BookingRow>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
 
           <section className="aj-card">
             <div className="aj-card-h"><h2 className="aj-h4">ترجع اليوم</h2></div>

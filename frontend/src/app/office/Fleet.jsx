@@ -1,5 +1,5 @@
 // Member 4 — office fleet: cars, status and daily price; add a car.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CATEGORIES, img, PHOTOS } from '../../demo/data.js'
 import { CAR_STATUS, num } from '../../demo/logic.js'
 import { Field, Icon, Modal, Pill } from '../../ui/index.js'
@@ -39,8 +39,35 @@ function AddCar({ office, onAdd, onClose }) {
   )
 }
 
+// API mode: the office's own photos of the car (stored on the gateway, shown to renters; the first is the cover).
+function CarPhotos({ car, onAdd, onRemove, busy }) {
+  const input = useRef(null)
+  const photos = car.photos ?? []
+  return (
+    <div className="aj-cphotos">
+      <span className="aj-small aj-muted">صور السيارة ({photos.length}/6)</span>
+      <div className="aj-cphotos-row">
+        {photos.map((u, i) => (
+          <span key={u} className="aj-cphoto">
+            <img src={img(u, 160)} alt={i === 0 ? 'صورة الغلاف' : ''} loading="lazy" />
+            <button type="button" aria-label="احذف الصورة" onClick={() => onRemove(car.id, u)}>×</button>
+          </span>
+        ))}
+        {photos.length < 6 && (
+          <button type="button" className="aj-cphoto-add" disabled={busy} onClick={() => input.current?.click()}>{Icon.camera} أضف صورة</button>
+        )}
+      </div>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (f) onAdd(car.id, f).catch(() => {})
+      }} />
+    </div>
+  )
+}
+
 export default function Fleet() {
-  const { office, cars, addCar, setCarStatus, setPrice } = useOffice()
+  const { office, cars, addCar, setCarStatus, setPrice, addCarPhoto, removeCarPhoto, busy } = useOffice()
   const [adding, setAdding] = useState(false)
   const [filter, setFilter] = useState('all')
   const list = cars.filter((c) => filter === 'all' || c.status === filter)
@@ -77,6 +104,7 @@ export default function Fleet() {
                     </select>
                   </Field>
                 </div>
+                {addCarPhoto && <CarPhotos car={c} onAdd={addCarPhoto} onRemove={removeCarPhoto} busy={busy === 'photo'} />}
               </div>
             </article>
           )

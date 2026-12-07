@@ -100,7 +100,7 @@ def test_extension_fee():
 
 
 def test_late_fee_tga_formula_up_to_4_hours():
-    # TGA Art. 26: ((180 x 3) / 24) x 2 = 45
+    # TGA regulation 4801, Art. 35: ((180 x 3) / 24) x 2 = 45
     r = fee(FeeKind.late_return, hours=3)
     assert r.amount_sar == 45 and r.clause.ref == "البند ٢.٥"
     assert fee(FeeKind.late_return, hours=4).amount_sar == 60

@@ -1,8 +1,15 @@
 // Member 4 — demo data for the office visits. Runs in the browser only (no backend).
 // Offices are fictional. Numbers and clauses are examples. Dates are relative to today so "today" always has work.
-// A car from the gateway has no photo yet: a neutral placeholder, never a photo of another car.
+import { config } from '../api/config.js'
+
+// A car without a photo: a neutral placeholder, never a photo of another car.
 const NO_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#f1ece4"/><path d="M48 62h64M54 62l6-14h40l6 14M52 62v8M108 62v8" stroke="#a89c8c" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="62" cy="70" r="5" fill="#a89c8c"/><circle cx="98" cy="70" r="5" fill="#a89c8c"/></svg>')}`
-export const img = (id, w = 1200) => (id ? `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70` : NO_PHOTO)
+// A demo photo id (Unsplash), or a photo the office uploaded to the gateway (/data/photos/cars/...).
+export const img = (id, w = 1200) => {
+  if (!id) return NO_PHOTO
+  if (id.startsWith('/data/')) return `${config.gateway}${id}`
+  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`
+}
 
 export const PHOTOS = {
   lcBlack: 'photo-1650530579355-7ad9d4766043',

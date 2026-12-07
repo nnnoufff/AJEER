@@ -61,8 +61,11 @@ def fake_decide(req):
 
 def fake_fees(req):
     calls.append(("fees", req.kind.value, req.hours, req.fuel_eighths_missing))
-    if req.kind is FeeKind.fuel:  # the office's policy gives no fuel price
-        raise ServiceError("decision", 422, "http_422", "policy has no fuel_fee_per_eighth_sar")
+    if req.kind is FeeKind.fuel:
+        per = req.terms.fuel_fee_per_eighth_sar
+        if per is None:  # like decision /fees: no price, no fee
+            raise ServiceError("decision", 422, "http_422", "policy has no fuel_fee_per_eighth_sar")
+        return FeeResponse(kind=req.kind, amount_sar=req.fuel_eighths_missing * per, breakdown=[f"{req.fuel_eighths_missing}/8"])
     return FeeResponse(kind=req.kind, amount_sar=req.hours * 15, breakdown=[f"{req.hours} ساعات"])
 
 
@@ -152,11 +155,13 @@ def test_receive_builds_the_report():
     assert by_id["d-002"].decision is None and by_id["d-003"].decision is None
     assert by_id["d-001"].damage.photo_after.startswith(f"/data/photos/{rid}/return/rear_right-")
     assert by_id["d-001"].damage.photo_before.startswith(f"/data/photos/{rid}/pickup/rear_right-")
-    # late 3h10m -> 4 hours; fuel 6/8 -> 2 eighths, but the policy has no fuel price: not guessed
+    # late 3h10m -> 4 hours; fuel 6/8 -> 2 eighths. The policy has no fuel price: today's petrol price x the tank
     late, fuel = rep.fees
     assert (late.kind, late.amount_sar) == (FeeKind.late_return, 60)
-    assert (fuel.kind, fuel.amount_sar, fuel.clause) == (FeeKind.fuel, 0, None) and "مو موجودة" in fuel.breakdown[0]
-    assert rep.renter_total_sar == 60
+    # sedan, no tank given -> 60 L (estimate): 60 / 8 x 2.18 = 16.35 per eighth
+    assert (fuel.kind, fuel.amount_sar, fuel.clause) == (FeeKind.fuel, 32.7, None)
+    assert "بنزين 91" in fuel.breakdown[0] and "تقديري" in fuel.breakdown[0]
+    assert rep.renter_total_sar == 92.7
     r = db.get_rental(rid)
     assert r.status is RentalStatus.returned and r.received_at is not None
     assert db.get_car(CAMRY).status is CarStatus.awaiting_review
@@ -188,7 +193,7 @@ def test_receive_needs_the_return_and_nothing_changes_when_vision_fails(monkeypa
 
 
 def test_review_approve_and_pay_closes_everything():
-    rid = returned_rental()
+    rid = returned_rental(fuel=8)  # full tank back: only the damage is charged
     rep = reports.create_on_receive(rid, None)
     with pytest.raises(db.Conflict) as e:
         reports.review_damage(rep.report_id, "d-001", True, None, None)

@@ -20,7 +20,7 @@ RENTAL_MOVES = {
     RentalStatus.requested: {RentalStatus.contracted, RentalStatus.rejected, RentalStatus.cancelled},  # office accepts or rejects; renter cancels
     RentalStatus.rejected: set(),
     RentalStatus.cancelled: set(),
-    RentalStatus.contracted: {RentalStatus.active},  # renter acknowledged the pickup report
+    RentalStatus.contracted: {RentalStatus.active, RentalStatus.cancelled},  # renter acknowledged pickup; office cancels (refund)
     RentalStatus.active: {RentalStatus.returned},  # office received the car
     RentalStatus.returned: {RentalStatus.closed},  # report closed, Tajeer contract closed
     RentalStatus.closed: set(),

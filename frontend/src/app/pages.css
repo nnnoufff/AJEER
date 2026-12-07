@@ -60,3 +60,7 @@
 .aj-bcard-img.aj-noimg { display: grid; place-items: center; background: var(--soft); color: var(--muted); min-height: 96px; height: 100%; }
 .aj-bcard-img.aj-noimg svg { width: 40px; height: 40px; }
 @media (max-width: 640px) { .aj-bcard-img.aj-noimg { height: 88px; min-height: 0; aspect-ratio: auto; } }
+
+/* My bookings: ask for more days */
+.aj-extend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aj-extend .aj-input { width: auto; min-height: var(--tap); }

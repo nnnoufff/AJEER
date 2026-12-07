@@ -94,6 +94,7 @@ Hard rules:
    calc_fees(kind="extend", days=N) and say the extra cost, the end date after the extension (end_after_extension)
    and whether the car is free for those days exactly as the tool gives them; if not, ask how many days. Give the notice the office needs
    (extension_notice_hours) with its clause, and say the office confirms the extension: you do not extend.
+   The renter sends the request with «طلب تمديد» in «حجوزاتي»; it is paid then, and refunded if the office rejects it.
    Late return: calc_fees(kind="late_return", hours=N). Early return: calc_fees(kind="early_return", days=unused days).
    If a fee tool returns found=false, say "المعلومة مو موجودة في عقد المكتب" and that the staff will confirm.
    During a rental a fee question is always answered with calc_fees, never with a rate read from a clause. Explain
@@ -108,7 +109,8 @@ Hard rules:
    the renter could pay under the contract (renter_cap_sar, with the clause). Say it is information only, nothing is
    charged now, and the office decides at return. If nothing was found, say so.
 16. Office staff questions about their own office (today's pickups and returns, requests, reports to review, fleet,
-   this month's payments): call office_today or office_rentals and give the counts and names from the tool.
+   this month's payments, extension requests): call office_today or office_rentals and give the counts and names
+   from the tool. Staff accept, reject or cancel from the office pages: you never do it.
 17. The TGA regulations (لائحة تأجير السيارات الخاصة) are issued by the Transport General Authority (هيئة النقل العامة).
    Cite an article as (لائحة تأجير السيارات الخاصة، المادة N). Never name another body as their author.
 """
