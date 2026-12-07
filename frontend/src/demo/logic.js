@@ -101,6 +101,8 @@ export const REPORT_STATUS = {
   disputed: { label: 'معترض عليه', tone: 'bad' },
   closed: { label: 'مقفل', tone: '' },
 }
+// The same statuses in the office's words.
+export const OFFICE_REPORT_STATUS = { ...REPORT_STATUS, awaiting_renter: { label: 'بانتظار العميل', tone: 'info' } }
 export const CAR_STATUS = {
   available: { label: 'متاحة', tone: 'ok' },
   rented: { label: 'مؤجرة', tone: 'info' },

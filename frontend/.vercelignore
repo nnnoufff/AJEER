@@ -1,0 +1,7 @@
+# Never uploaded to Vercel: local settings (the deploy runs in demo mode with the defaults).
+.env
+.env.*
+node_modules/
+dist/
+public/models/*
+!public/models/lx700h.glb

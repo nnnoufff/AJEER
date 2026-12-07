@@ -40,10 +40,11 @@ amount with the clause it comes from.
 | 4 | تصوير الإرجاع بنفس الزوايا، وصورة العداد والوقود | سليمان | `frontend/src/inspection/ReturnCompare.jsx` | عالية |
 | 5 | الاتفاق على حد الثقة لـ "يحتاج تأكيد" | سليمان + نوف | `backend/gateway/app/lifecycle.py` | متوسطة |
 | 6 | طلب إعادة التصوير إذا الصورة مو واضحة | سليمان | `inspection/` و`vision/` | لاحقاً |
-| 7 | قراءة البوليصة واستخراج البنود | رغد | `backend/policy/app/core/ocr.py`, `extract.py` | عالية |
-| 8 | الإجابة من البوليصة مع رقم البند | رغد | `backend/policy/app/core/rag.py` | عالية |
+| 7 | قراءة البوليصة واستخراج البنود | رغد | `backend/policy/app/core/ocr.py`, `extract.py` | ✅ جاهز |
+| 8 | الإجابة من البوليصة مع رقم البند | رغد | `backend/policy/app/core/rag.py` | ✅ جاهز |
 | 9 | بوليصة وهمية لكل مكتب (3 مكاتب) | رغد | `contracts/fixtures/policy/terms/` | ✅ جاهز |
-| 10 | صفحة رفع البوليصة من حساب المكتب، وصفحة عرض البنود | رغد | `frontend/src/policy/` | متوسطة |
+| 10 | صفحة رفع البوليصة من حساب المكتب، وصفحة عرض البنود | رغد | `frontend/src/policy/` | الواجهة جاهزة بوضع العرض، الربط بالخدمة باقي |
+| 10أ | المستندات الناقصة وتحسين البحث (القسم تحت) | رغد + الفريق | `backend/policy/` و`data/raw/policy/` | عالية |
 | 11 | أرشيف مستندات كل حجز (العقد، الاستلام، الإرجاع، الإيصال) | رغد + نوف | اقتراح في الـ contracts | لاحقاً |
 | 12 | القواعد الخمس: مين يتحمّل، والحد الأقصى من العقد | حسن | `backend/decision/app/core/rules.py` | عالية |
 | 13 | الرسوم: التمديد، والتأخير، والإرجاع المبكر، والوقود، والكيلومترات | حسن | `backend/decision/app/core/fees.py` | متوسطة |
@@ -53,10 +54,42 @@ amount with the clause it comes from.
 | 17 | التسجيل والدخول بدورين (عميل ومكتب) | نوف | `backend/gateway/app/auth.py`, `frontend/src/app/Login.jsx`, `Signup.jsx` | عالية |
 | 18 | داشبورد المكتب والأسطول والحجوزات (قبول ورفض) | نوف | `frontend/src/app/office/` | عالية |
 | 19 | شاشة مراجعة الأضرار: تأكيد أو رفض، وتكلفة الإصلاح، والاعتماد | نوف | `frontend/src/app/office/DamageReview.jsx` | عالية |
-| 20 | اسأل أجير: البحث بالميزانية، والحجز بالكلام، والصوت | نوف | `backend/gateway/app/agent/`, `frontend/src/chat/` | عالية |
+| 20 | اسأل أجير: البحث بالميزانية، والحجز بالكلام، والصوت | نوف | `backend/gateway/app/agent/`, `frontend/src/chat/` | أسئلة السياسة جاهزة (GPT + البوليصة). البحث والحجز ينتظرون قاعدة البيانات |
 | 21 | قاعدة البيانات، والصور المقفلة، وبناء تقرير الإرجاع | نوف | `backend/gateway/app/db.py`, `storage.py`, `reports.py` | عالية |
 | 22 | الحجز والدفع (وهمي)، وعقد تأجير (وهمي)، وحجوزاتي | نوف | `payments.py`, `integrations/`, `frontend/src/app/renter/` | متوسطة |
 | 23 | تذكير قبل نهاية العقد، وطلب التمديد | نوف + حسن | gateway و decision | لاحقاً |
+
+### البوليصة (رغد): وش خلص ووش باقي
+
+**خلص:** خدمة البوليصة تشتغل كاملة:
+- تقرأ الوثيقة: PDF ونص وصور ممسوحة، بالعربي والإنجليزي.
+- تستخرج الشروط، وتقسّم البنود، وتبحث بحث هجين (كلمات ومعنى).
+- تجاوب مع رقم البند والصفحة، وإذا ما لقت بند واضح تحوّل للموظف.
+
+"اسأل أجير" مربوط فيها عن طريق الـ gateway.
+
+تقييم رغد على المستندات الحقيقية (50 سؤال، `backend/policy/docs/REAL_DOCUMENTS.md`):
+- البند الصح ضمن أول 5 نتائج: 90٪.
+- تحويل الأسئلة اللي ما لها جواب: 94٪.
+- أول بند يُستشهد فيه صحيح: 58٪ بس، وهذا اللي لازم يتحسن.
+
+**باقي: المستندات.** أغلب اللي ناقص مستندات، مو كود. كلها تنحط في `data/raw/policy/`، وما تنرفع على GitHub.
+
+| # | المستند | ليش نحتاجه | الحالة |
+|---|---|---|---|
+| 1 | سياسات المكاتب الشريكة الحقيقية مع موافقتها المكتوبة | أغلب أسئلة المستأجر عن مكتب معيّن | ناقص: الحين وثيقة تجريبية بس |
+| 2 | نموذج عقد تجير الموحّد | العقد اللي يوقّعه المستأجر فعلاً | ناقص |
+| 3 | المصدر الرسمي لجداول مخالفات هيئة النقل | الغرامات الحالية غير موثّقة | ناقص |
+| 4 | وثيقة التأمين الفعلية لكل مكتب (من شركة التأمين) | الاستثناءات والتحمّل بالتفصيل | ناقص |
+| 5 | قائمة رسوم كل مكتب (بنزين، كيلومترات، سائق إضافي، كرسي أطفال، توصيل) | من أكثر الأسئلة، وغالباً مو في الشروط العامة | ناقص |
+| 6 | الأسئلة الشائعة من زيارات المكاتب | أسئلة تقييم حقيقية | ناقص |
+| 7 | اللائحتان التنفيذيتان (هيئة النقل) وقواعد ساما للتأمين | أسئلة النظام | موجودة عند رغد، تحتاج تحويل لنص وربط بالإيجنت كنطاقات |
+| 8 | مستندات كل إيجار (العقد، الاستلام، الإرجاع، المخالصة) | "وش قال عقدي؟" | اقتراح رغد: `backend/policy/docs/RENTAL_DOCUMENTS_PROPOSAL.md` |
+
+**باقي في البحث:**
+- أسئلة اللهجة غير المباشرة. أمثلة: "وأنا الغلطان كم بدفع"، و"برا المملكة"، و"عقد إلكتروني".
+- رقم البند الفرعي في الوثائق الممسوحة.
+- معايرة حدود الثقة على المستندات الحقيقية.
 
 </div>
 
@@ -211,6 +244,19 @@ flowchart TD
 Agent rules (`backend/gateway/app/agent/agent.py`): every policy answer cites a clause or sets `needs_staff`;
 the LLM never computes money or decides liability; the agent never books and never opens a report;
 AJEER never estimates repair costs (a scratch photo gets the contract cap and the clause).
+
+**Built today:** the policy tools (`search_policy`, `get_policy_terms`, `search_regulations`, `handoff_to_staff`)
+run on the OpenAI API (`LLM_API_KEY`, `LLM_MODEL` in `.env`; the policy service itself uses no LLM).
+- **The model never picks the office.** The `company_id` comes from the page the user is on.
+- **Code-side checks on every answer:**
+  - Numbers must come from the tools or from the question, so no computed totals.
+  - A stated policy value needs a clause.
+  - Every real office question is checked against a policy search.
+  - TGA answers show the table text as written, marked unverified.
+- **No key, or the API fails:** the agent quotes the clause or hands over to staff.
+- **Try it in the UI:** set `VITE_AGENT_LIVE=true` and `VITE_GATEWAY_URL=/gw` in `frontend/.env.local`.
+- **Waits for the database:** `search_cars`, `prepare_booking`, the rental context, and the office assistant's
+  operational questions.
 
 ---
 

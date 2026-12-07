@@ -1,7 +1,14 @@
 fastapi==0.115.*
 uvicorn[standard]==0.32.*
 python-multipart==0.0.*
-pypdf>=4
-# choose and pin when decided: OCR engine, embedding model, vector store
+# PDF text layer + rendering, Tesseract wrapper (needs the tesseract binary with ara+eng data), images
+pymupdf==2.*
+pytesseract==0.3.*
+pillow>=10
+# BM25 keyword retrieval
+rank-bm25==0.2.*
+# Optional LLM answers (only used when LLM_API_KEY is set)
+anthropic>=1.13,<2
 pytest>=8
 httpx>=0.27
+# Semantic retrieval (embeddings + Chroma) is in requirements-ml.txt: large, installed in the Docker image.

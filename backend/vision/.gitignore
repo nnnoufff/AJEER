@@ -1,0 +1,4 @@
+# Member 1 — local outputs of scripts/ (never commit data, weights or reports with photos)
+runs/
+reports/
+*.pt

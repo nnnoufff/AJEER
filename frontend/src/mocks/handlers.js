@@ -28,7 +28,7 @@ import chatSearch from '@fixtures/gateway/chat_search.json'
 const TERMS = { 'CO-01': terms1, 'CO-02': terms2, 'CO-03': terms3 }
 const g = config.gateway
 const ok = (body) => () => HttpResponse.json(body)
-const withStatus = (body, status, extra = {}) => ok({ ...body, status, ...extra })
+const withStatus = (body, status, extra = {}) => ({ ...body, status, ...extra })
 const byRole = (role) => (role === 'office' ? loginOffice : login)
 
 export const handlers = [
@@ -89,5 +89,8 @@ export const handlers = [
   }),
   http.post(`${g}/payments/:paymentId/refund`, ({ params }) => HttpResponse.json({ ...payment, payment_id: params.paymentId, status: 'refunded' })),
 
-  http.post(`${g}/chat`, async ({ request }) => HttpResponse.json((await request.json()).rental_id ? chat : chatSearch)),
+  // With VITE_AGENT_LIVE=true the chat goes to the real gateway agent: no mock for /chat.
+  ...(config.liveAgent ? [] : [
+    http.post(`${g}/chat`, async ({ request }) => HttpResponse.json((await request.json()).rental_id ? chat : chatSearch)),
+  ]),
 ]

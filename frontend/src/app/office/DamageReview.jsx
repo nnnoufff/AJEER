@@ -4,9 +4,13 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Blueprint from '../../inspection/Blueprint.jsx'
 import { img } from '../../demo/data.js'
-import { DAMAGE_STATE, fDate, fTime, num, reportOf, REPORT_STATUS } from '../../demo/logic.js'
+import { DAMAGE_STATE, fDate, fTime, num, reportOf, OFFICE_REPORT_STATUS as REPORT_STATUS } from '../../demo/logic.js'
 import { Empty, Field, Icon, Pill } from '../../ui/index.js'
+import { config } from '../../api/config.js'
+import DamageReviewApi from './DamageReviewApi.jsx'
 import { useOffice } from './useOffice.js'
+
+const TONE = { new: 'bad', confirmed: 'bad', needs_confirmation: 'warn', pre_existing: 'old', rejected: 'old' }
 
 function Shot({ src, label, mark }) {
   return (
@@ -56,6 +60,10 @@ function DamageCard({ d, photo, open, editable, onSelect, onConfirm, onReject })
 }
 
 export default function DamageReview() {
+  return config.demo ? <DamageReviewDemo /> : <DamageReviewApi />
+}
+
+function DamageReviewDemo() {
   const { rentalId } = useParams()
   const { bookings, reviewDamage, approve } = useOffice()
   const go = useNavigate()
@@ -86,7 +94,7 @@ export default function DamageReview() {
         <div className="aj-review-main">
           <section className="aj-card">
             <div className="aj-card-h"><h2 className="aj-h4">اللي لقته الكاميرا</h2><span className="aj-muted aj-small">مقارنة 8 صور استلام مع 8 صور إرجاع</span></div>
-            <Blueprint damages={rep.damages} selected={sel} onPick={setSel} />
+            <Blueprint dots={rep.damages.map((d) => ({ id: d.id, view: d.view, tone: TONE[d.state] }))} selected={sel} onDot={setSel} />
             <ul className="aj-bp-legend aj-small aj-muted">
               <li><span className="dot new" />جديد</li><li><span className="dot warn" />يحتاج تأكيد</li><li><span className="dot" />سابق أو مرفوض</li>
             </ul>

@@ -2,7 +2,9 @@
 
 .aj-nav { position: sticky; top: 0; z-index: 20; background: rgba(251, 248, 245, 0.88); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
 .aj-nav-in { max-width: 1360px; margin-inline: auto; padding: 0 var(--gutter); height: 76px; display: flex; align-items: center; gap: 32px; }
-.aj-logo { --h: 38px; display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--ink); }
+.aj-logo { --h: 38px; display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--ink); min-height: var(--tap); }
+/* The speed lines of the animated logo sit past its right edge (RTL start): keep room for them. */
+.aj-logo .ajl { padding-right: .42em; }
 .aj-logo-mark { height: var(--h); width: calc(var(--h) * 1.2); flex: none; }
 .aj-logo-word { font-size: calc(var(--h) * 0.95); font-weight: 600; line-height: 1; letter-spacing: 0; }
 .aj-logo-sm { --h: 30px; }

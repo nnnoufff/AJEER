@@ -30,14 +30,16 @@ class SignupRequest(BaseModel):
     role: Role
     name: str
     phone: str
+    password: str = Field(min_length=6)  # MVP: phone + password (OTP later)
     company_name: str | None = None  # office only: creates the Company
     city: str | None = None  # office only
 
 
-# POST /auth/login  (phone + OTP; role = which portal the user logs in from)
+# POST /auth/login  (phone + password; role = which portal the user logs in from)
+# Other routes send the returned token as "Authorization: Bearer <token>".
 class LoginRequest(BaseModel):
     phone: str
-    otp: str
+    password: str
     role: Role = Role.renter
 
 

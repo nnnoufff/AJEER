@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CARS, DMG, OFFICE_USER, RENTER, seedBookings } from './data.js'
 import { setCarIndex } from './logic.js'
+import { setToken } from '../api/config.js'
 
 const KEY = 'ajeer-demo-v2'
 const Ctx = createContext(null)
@@ -39,8 +40,15 @@ export function DemoProvider({ children }) {
     const carPatch = (id, fn) => setState((s) => ({ ...s, cars: s.cars.map((c) => (c.id === id ? fn(c) : c)) }))
     const carOfBooking = (s, id) => s.bookings.find((b) => b.id === id)?.car
     return {
-      login: (role) => setState((s) => ({ ...s, session: role === 'office' ? { role, ...OFFICE_USER } : { role, ...RENTER } })),
-      logout: () => setState((s) => ({ ...s, session: null })),
+      // user: the gateway's LoginResponse (API mode), plus officeName and city for an office; without it, the demo accounts
+      login: (role, user = null) => setState((s) => ({
+        ...s,
+        session: user
+          ? { role, id: user.user_id, name: user.name,
+              ...(user.company_id ? { office: user.company_id, officeName: user.officeName, city: user.city } : {}) }
+          : role === 'office' ? { role, ...OFFICE_USER } : { role, ...RENTER },
+      })),
+      logout: () => { setToken(null); setState((s) => ({ ...s, session: null })) },
       reset: () => { localStorage.removeItem(KEY); setState(fresh()) },
 
       // Renter: POST /rentals + POST /payments (booking) -> requested

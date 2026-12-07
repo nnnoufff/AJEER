@@ -3,10 +3,10 @@ import { config, request, postJson } from './config.js'
 
 const g = config.gateway
 
-// Accounts: role 'renter' | 'office'
-export const signup = ({ role, name, phone, companyName = null, city = null }) =>
-  postJson(`${g}/auth/signup`, { role, name, phone, company_name: companyName, city })
-export const login = (phone, otp, role = 'renter') => postJson(`${g}/auth/login`, { phone, otp, role })
+// Accounts: role 'renter' | 'office'. Both return { token, role, user_id, name, company_id }.
+export const signup = ({ role, name, phone, password, companyName = null, city = null }) =>
+  postJson(`${g}/auth/signup`, { role, name, phone, password, company_name: companyName, city })
+export const login = (phone, password, role = 'renter') => postJson(`${g}/auth/login`, { phone, password, role })
 
 // Offices and cars
 export const listCompanies = () => request(`${g}/companies`)

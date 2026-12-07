@@ -12,17 +12,34 @@
 .aj-count { margin: 8px 0 20px; font-size: 14px; }
 .aj-alt { display: flex; gap: 10px; align-items: center; padding: 14px 18px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); margin: 12px 0 24px; }
 .aj-alt p { margin: 0; color: var(--ink); }
-.aj-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }
-.aj-offer { display: block; }
-.aj-offer-photo { border-radius: 20px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--soft); }
-.aj-offer-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
-.aj-offer:hover .aj-offer-photo img { transform: scale(1.04); }
-.aj-offer-body { padding-top: 12px; }
-.aj-offer-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.aj-offer-body p { margin: 2px 0 0; }
-.aj-offer-ins { font-size: 14px; color: var(--ink); }
-.aj-offer-price { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.aj-offer-price b { font-size: 18px; font-weight: 500; }
+.aj-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+/* One offer: a white card. Photo, name, spec chips, office, then the price row. */
+.aj-offer { display: flex; flex-direction: column; background: #fff; border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+  overflow: hidden; color: inherit; text-decoration: none; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+.aj-offer:hover { transform: translateY(-2px); box-shadow: 0 24px 50px -28px rgba(42, 23, 18, 0.45); }
+.aj-offer:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.aj-offer-photo { position: relative; aspect-ratio: 16 / 10; flex: none; overflow: hidden; background: var(--soft); }
+.aj-offer-photo img, .aj-offer-photo .aj-noimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.aj-offer-cat { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; padding: 4px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 13px; font-weight: 500; }
+.aj-offer-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; flex: 1; }
+.aj-offer-name { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.aj-offer-name span { color: var(--muted); font-weight: 400; font-size: 15px; }
+.aj-offer-specs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.aj-offer-specs li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; background: var(--soft);
+  font-size: 13px; color: var(--ink); }
+.aj-offer-specs svg, .aj-offer-office svg { width: 16px; height: 16px; flex: none; }
+.aj-offer-office { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--muted); min-width: 0; }
+.aj-offer-office > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aj-offer-rate { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: auto; color: var(--ink); font-weight: 500; }
+.aj-offer-rate svg { color: var(--accent); }
+.aj-offer-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between;
+  align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.aj-offer-day { margin: 0; font-size: 14px; }
+.aj-offer-day b { font-size: 22px; font-weight: 600; margin-inline-end: 4px; }
+.aj-offer-day span { color: var(--muted); margin-inline-start: 2px; }
+.aj-offer-total { margin: 0; font-size: 13px; color: var(--muted); display: grid; justify-items: end; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .aj-offer, .aj-offer:hover { transition: none; transform: none; } }
 
 .aj-detail { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; align-items: start; }
 .aj-detail-photo { border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 10; background: var(--soft); }
@@ -43,7 +60,7 @@
 .aj-book-dates label { display: grid; padding: 8px 12px; }
 .aj-book-dates label + label { border-inline-start: 1px solid var(--line); }
 .aj-book-dates span { font-size: 12px; color: var(--muted); }
-.aj-book-dates input { border: 0; padding: 4px 0; min-height: 32px; background: none; min-width: 0; }
+.aj-book-dates input { border: 0; padding: 4px 0; min-height: var(--tap); background: none; min-width: 0; }
 .aj-alt-inline { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 0; padding: 12px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); }
 
 @media (max-width: 960px) {
@@ -57,3 +74,8 @@
   .aj-how { grid-template-columns: 1fr; }
   .aj-filters { padding: 10px; }
 }
+
+/* No photo yet (API mode): a soft box with the car icon. */
+.aj-noimg { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); }
+.aj-noimg svg { width: 56px; height: 56px; }
+.aj-offer-over { color: var(--accent); font-weight: 500; }

@@ -2,6 +2,10 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Icon } from './Icon.jsx'
+import { AjeerLogo } from './AjeerLogo.jsx'
+
+// Logo word size in px (the animated logo scales with font-size).
+const LOGO_SIZE = { sm: 26, md: 32, lg: 40 }
 
 // AJEER mark: a road seen ahead — two edges (brown, gold) and the dashed lane between them.
 export function LogoMark({ className = 'aj-logo-mark' }) {
@@ -24,8 +28,7 @@ export function LogoMark({ className = 'aj-logo-mark' }) {
 export function Logo({ to = '/', size = 'md' }) {
   return (
     <Link to={to} className={`aj-logo aj-logo-${size}`} aria-label="أجير — الرئيسية">
-      <LogoMark />
-      <span className="aj-logo-word">أجير</span>
+      <AjeerLogo size={LOGO_SIZE[size] ?? LOGO_SIZE.md} />
     </Link>
   )
 }

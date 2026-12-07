@@ -1,0 +1,26 @@
+/* AJEER animated logo — the word is a car, the dots are wheels. Scale with font-size. */
+.ajl { --ajl-ink: #2a1712; --ajl-rim: #c8894a; --ajl-hub: #fbf8f5; --ajl-road: #ebe2d9; --ajl-dash: #c8894a;
+  display: inline-flex; flex-direction: column; align-items: center; direction: rtl; font-size: 120px; line-height: 1; text-decoration: none; }
+.ajl--dark { --ajl-ink: #fff; --ajl-rim: #e9b57c; --ajl-hub: #2a1712; --ajl-road: rgba(255,255,255,.18); --ajl-dash: #e9b57c; }
+.ajl-body { position: relative; animation: ajl-bob .6s ease-in-out infinite; }
+.ajl-word { display: block; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; font-weight: 600; font-size: 1em; line-height: 1; color: var(--ajl-ink); padding-bottom: .04em; }
+.ajl-wheel { position: absolute; top: .87em; width: .17em; height: .17em; margin-right: -.085em; border-radius: 50%;
+  background: var(--ajl-rim); box-shadow: inset 0 0 0 .034em var(--ajl-ink); animation: ajl-spin .8s linear infinite; }
+.ajl-wheel::before { content: ''; position: absolute; left: 50%; top: .034em; width: max(1.5px, .017em); height: .051em; transform: translateX(-50%); background: var(--ajl-ink); border-radius: 2px; }
+.ajl-wheel::after { content: ''; position: absolute; left: 50%; top: 50%; width: .041em; height: .041em; transform: translate(-50%, -50%); border-radius: 50%; background: var(--ajl-hub); }
+.ajl-w1 { right: 43%; }
+.ajl-w2 { right: 64.5%; }
+.ajl-w3 { right: 75.5%; }
+.ajl-lines { position: absolute; right: -.4em; top: .38em; display: flex; flex-direction: column; align-items: flex-end; gap: .07em; }
+.ajl-lines i { display: block; height: max(2px, .035em); border-radius: 9px; background: var(--ajl-rim); }
+.ajl-lines i:nth-child(1) { width: .22em; }
+.ajl-lines i:nth-child(2) { width: .14em; opacity: .8; }
+.ajl-lines i:nth-child(3) { width: .18em; opacity: .6; }
+.ajl-road { width: 125%; height: max(3px, .04em); border-radius: 9px; background-color: var(--ajl-road);
+  background-image: repeating-linear-gradient(90deg, var(--ajl-dash) 0 .14em, transparent .14em .4em); background-size: .4em 100%;
+  animation: ajl-road .5s linear infinite; }
+.ajl--static .ajl-body, .ajl--static .ajl-wheel, .ajl--static .ajl-road { animation: none; }
+@keyframes ajl-spin { to { transform: rotate(-360deg); } }
+@keyframes ajl-road { to { background-position: -.4em 0; } }
+@keyframes ajl-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.017em); } }
+@media (prefers-reduced-motion: reduce) { .ajl-body, .ajl-wheel, .ajl-road { animation: none; } }

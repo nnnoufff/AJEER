@@ -5,7 +5,7 @@ import { useOffice } from './useOffice.js'
 import './office.css'
 
 export default function OfficeLayout({ dock }) {
-  const { session, office, bookings, logout } = useOffice()
+  const { session, office, bookings, logout, loading, error, reload } = useOffice()
   const { pathname } = useLocation()
   if (session?.role !== 'office') return <Navigate to="/login?role=office" replace />
 
@@ -44,7 +44,16 @@ export default function OfficeLayout({ dock }) {
         <button type="button" className="aj-icon-btn" aria-label="خروج" onClick={logout}>{Icon.logout}</button>
       </header>
 
-      <main key={pathname} className="aj-office-main aj-main"><Outlet /></main>
+      <main key={pathname} className="aj-office-main aj-main">
+        {error ? (
+          <div className="aj-card aj-office-msg" role="alert">
+            <p>{error.status === 401 ? 'انتهت الجلسة. سجّل دخول مرة ثانية.' : 'تعذّر تحميل بيانات المكتب.'}</p>
+            {error.status === 401
+              ? <button type="button" className="aj-btn aj-btn-ink" onClick={logout}>تسجيل الدخول</button>
+              : <button type="button" className="aj-btn aj-btn-ink" onClick={reload}>حاول مرة ثانية</button>}
+          </div>
+        ) : loading ? <p className="aj-muted aj-office-msg" role="status">جاري التحميل…</p> : <Outlet />}
+      </main>
       <nav className="aj-otabs" aria-label="أقسام المكتب">{nav('')}</nav>
       {dock}
     </div>

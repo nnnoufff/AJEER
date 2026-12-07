@@ -1,7 +1,7 @@
-// Member 4 — TEMPORARY: realistic 3D Lexus LX 700h in the hero, repainted sand, auto-rotating and draggable.
-// Model from github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience. Its author states the model and the
-// Lexus brand belong to Toyota Motor Corporation: demo use only, never commit or publish it.
-// The .glb lives in frontend/public/models/ and is not committed.
+// Member 4 — realistic 3D Lexus LX 700h in the hero, repainted sand, auto-rotating and draggable.
+// Model by parsaBABALOO (github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience), used on the AJEER site with
+// the author's permission on the condition that he is credited under the car (Home.jsx, MODEL_CREDIT).
+// Lexus and Toyota are trademarks of Toyota Motor Corporation; AJEER is not affiliated with them.
 import { useEffect, useRef } from 'react'
 import '@google/model-viewer'
 
