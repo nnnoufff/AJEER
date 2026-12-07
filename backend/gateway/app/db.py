@@ -260,6 +260,13 @@ def search_inputs(start_at: datetime, end_at: datetime, city: str | None) -> tup
 
 # ---------- Rentals ----------
 
+def car_available(car_id: str, start_at: datetime, end_at: datetime) -> bool:
+    """Not in maintenance and no booking holding the car over these dates (computed, never stored)."""
+    with session() as s:
+        car = _get(s, CarRow, car_id, "car")
+        return car.status != CarStatus.maintenance.value and not _overlapping(s, start_at, end_at, [car_id])
+
+
 def rental_days(start_at: datetime, end_at: datetime) -> int:
     """Started days count as full days, at least one (same rule as the pages)."""
     return max(1, math.ceil((end_at - start_at) / timedelta(days=1)))

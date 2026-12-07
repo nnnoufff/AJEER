@@ -10,7 +10,7 @@ from ajeer_contracts.common import Car, CarCategory, CarStatus, InsuranceType
 from ajeer_contracts.decision import CarOffer, CarSearchResponse
 from ajeer_contracts.gateway import BookingRequest, PaymentStatus, RentalStatus, ReturnRequest, Role
 from ajeer_contracts.policy import PolicyTerms
-from app import db, main
+from app import clients, db, main
 from app.clients import ServiceError
 from app.lifecycle import InvalidTransition
 from app.models import PaymentRow
@@ -234,8 +234,9 @@ def test_api_search_skips_offices_without_policy_and_names_offices(api, monkeypa
                            insurance_type=req.terms[c.company_id].insurance_type) for c in req.cars if c.company_id in req.terms]
         return CarSearchResponse(offers=offers)
 
-    monkeypatch.setattr(main, "policy_terms", terms)
-    monkeypatch.setattr(main, "decision_search", fake_decision)
+    # The search lives in app.search (shared with the agent's search_cars tool): patch the clients it calls.
+    monkeypatch.setattr(clients, "policy_terms", terms)
+    monkeypatch.setattr(clients, "decision_search", fake_decision)
     r = api.get("/cars/search", params={"start_at": DAY.isoformat(), "end_at": (DAY + timedelta(days=1)).isoformat()})
     assert r.status_code == 200
     offices = {(o["car"]["company_id"], o["company_name"]) for o in r.json()["offers"]}

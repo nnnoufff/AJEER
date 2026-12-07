@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.common import Car, CarCategory, View
-from ajeer_contracts.decision import CarSearchRequest, CarSearchResponse, SearchFilters
+from ajeer_contracts.decision import CarSearchResponse, SearchFilters
 from ajeer_contracts.gateway import (
     BookingRequest,
     CarsResponse,
@@ -43,8 +43,9 @@ from ajeer_contracts.mock import load_fixture
 
 from app import auth, db, payments, reports, storage
 from app.agent import agent
-from app.clients import ServiceError, decision_search, policy_terms
+from app.clients import ServiceError, policy_terms
 from app.config import settings
+from app.search import marketplace_search
 from app.lifecycle import InvalidTransition
 from app.models import PaymentRow, ReturnReportRow
 
@@ -194,20 +195,8 @@ def search_cars(
     """Marketplace search across offices. Ranking and budget logic: decision /search (Member 3)."""
     if settings.mock:
         return load_fixture("decision/search.json")
-    filters = SearchFilters(start_at=start_at, end_at=end_at, city=city, category=category, max_daily_rate_sar=max_daily_rate_sar)
-    cars, bookings = db.search_inputs(start_at, end_at, city)
-    terms = {}
-    for cid in {c.company_id for c in cars}:
-        try:
-            terms[cid] = policy_terms(cid)
-        except ServiceError as e:
-            if e.code != "policy_not_found":
-                raise  # an office without a policy is left out (decision skips its cars); other errors are real
-    res = decision_search(CarSearchRequest(filters=filters, cars=cars, bookings=bookings, terms=terms))
-    names = {c.company_id: c.name for c in db.list_companies()}  # the search contract carries ids only
-    for o in res.offers:
-        o.company_name = names.get(o.car.company_id, o.company_name)
-    return res
+    return marketplace_search(SearchFilters(start_at=start_at, end_at=end_at, city=city, category=category,
+                                            max_daily_rate_sar=max_daily_rate_sar))
 
 
 # ---------- Rentals (bookings) ----------
@@ -391,8 +380,11 @@ def refund(payment_id: str, authorization: Auth = None):
 # ---------- Ask AJEER ----------
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest):
-    """Voice is turned into text in the browser; this route always receives text."""
+def chat(req: ChatRequest, authorization: Auth = None):
+    """Voice is turned into text in the browser; this route always receives text.
+    About a rental: only its renter or its office (the agent reads the booking)."""
     if settings.mock:
         return load_fixture("gateway/chat.json" if req.rental_id else "gateway/chat_search.json")
+    if req.rental_id:
+        _party(authorization, req.rental_id)
     return agent.run(req)

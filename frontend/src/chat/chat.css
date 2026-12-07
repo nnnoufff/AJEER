@@ -13,7 +13,7 @@
 
 .aj-msg { max-width: 88%; padding: 12px 16px; border-radius: 20px; background: var(--soft); border-end-start-radius: 6px; animation: aj-msg 0.35s var(--ease); display: grid; gap: 8px; justify-items: start; }
 .aj-msg.me { align-self: flex-end; background: var(--ink); color: #fff; border-end-start-radius: 20px; border-end-end-radius: 6px; }
-.aj-msg p { margin: 0; }
+.aj-msg p { margin: 0; white-space: pre-line; }
 @keyframes aj-msg { from { opacity: 0; transform: translateY(8px); } }
 .aj-msg-photo { width: 160px; max-width: 100%; border-radius: 14px; }
 .aj-msg-list { margin: 0; padding-inline-start: 18px; font-size: 15px; }

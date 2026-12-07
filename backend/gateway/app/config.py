@@ -15,6 +15,9 @@ class Settings:
     agent_max_steps: int = int(os.getenv("AGENT_MAX_STEPS", "5"))
     # Scopes of the TGA violation tables in the policy service (backend/policy/README.md, ingest.py)
     tga_scopes: list[str] = [s for s in os.getenv("TGA_SCOPES", "REG-TGA-VIOL-PRIVATE,REG-TGA-VIOL-APPS").split(",") if s]
+    # Scopes of the two TGA rental regulations (the articles themselves, not the violation tables). Empty in the policy
+    # index until Member 2 ingests them: the agent then says the rule was not found.
+    tga_rule_scopes: list[str] = [s for s in os.getenv("TGA_RULE_SCOPES", "REG-TGA-PRIVATE,REG-TGA-APPS").split(",") if s]
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
 
 

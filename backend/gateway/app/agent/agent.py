@@ -14,8 +14,8 @@ Rules:
     the agent never opens a report and never changes any status
   - AJEER never estimates repair costs: answers give the most the renter can pay under the contract
 
-Wired today: the policy tools (search_policy, get_policy_terms, search_regulations).
-search_cars, prepare_booking, inspect_damage, decide_liability and calc_fees join when db.py is done.
+Wired today: the policy tools (search_policy, get_policy_terms, office_terms, search_regulations) and the marketplace tools
+(search_cars -> offers, prepare_booking -> booking_draft). inspect_damage, decide_liability and calc_fees come next.
 Without LLM_API_KEY (or when the API fails) the agent answers from the policy search alone.
 """
 
@@ -23,17 +23,21 @@ import json
 import logging
 import re
 
-from ajeer_contracts.common import Clause
-from ajeer_contracts.gateway import ChatRequest, ChatResponse
+from datetime import datetime, timedelta
 
-from app import db
+from ajeer_contracts.common import Clause
+from ajeer_contracts.decision import CarOffer
+from ajeer_contracts.gateway import BookingDraft, ChatRequest, ChatResponse
+
+from app import clients, db
 from app.agent import tools
 from app.config import settings
 
 log = logging.getLogger("gateway.agent")
 
 SYSTEM_PROMPT = """You are "اسأل أجير" (Ask AJEER), the assistant of AJEER, a Saudi car-rental marketplace.
-Reply in the user's language; for Arabic use clear Gulf-friendly Arabic. Keep answers short (2-4 sentences).
+Reply in the user's language; for Arabic use clear Gulf Arabic (لقيت، تبي، بكرة، وش، أبشر), not formal Arabic
+(not وجدت، هل ترغب، ممكن تخبرني). Keep answers short (2-4 sentences).
 
 Hard rules:
 1. Office policy questions: call search_policy (or get_policy_terms) first. Answer ONLY from what the tools return and
@@ -59,6 +63,36 @@ Hard rules:
    With third_party insurance, the renter bears the full cost of damage to the rented car (cite the clause).
 8. When you call search_policy, phrase the question with contract words (for example "نسبة التحمل عند الحادث"
    rather than "كم بدفع لو صدمت").
+9. Looking for a car: call search_cars. It needs the pickup and return dates (YYYY-MM-DD; today's date is in the
+   context). Turn relative dates into dates yourself: "من بكرة يومين" = start_at tomorrow and days=2;
+   "الخميس للسبت" = start_at and end_at from the list; "3 أيام" = days=3. Default to 1 day only if the user gave a
+   pickup day and no length. If the user gave no pickup day at all,
+   ask for them in one short question instead of guessing. Once you have the dates, search right away: category,
+   budget and city are optional filters, never ask for them first (the user narrows the results afterwards).
+   Category: suv (دفع رباعي), family (عائلية), sedan (سيدان).
+   A budget like "بحدود 300 باليوم" is max_daily_rate_sar=300. City only if the user names one.
+10. After search_cars, the app shows the cars as cards: do not list them all. In 1-2 sentences say how many you found
+   and name the cheapest one (make, model, office) with its daily rate and the total exactly as the tool gives them.
+   If alternatives=true, say nothing matched the category or budget and these are the closest. Say the user can open
+   any card, or see all results in the search page.
+11. When the user picks a car or asks you to book, call prepare_booking. You never book: say the draft is ready and
+   the booking happens only when they press confirm and pay in the app.
+12. A policy question (deductible, insurance, late fee, extension, cancellation, damage...) is never a car search: do not
+   call search_cars for it, even if it mentions a car or a day. With no office selected, call office_terms AND
+   search_tga_rules. Answer in this order: (a) the TGA rule that applies to every office, with its article ref, if
+   search_tga_rules found one; (b) "وكل مكتب له شروطه:" then the value per office with that office's clause ref
+   (for example «مكتب الريم — Policy §4.2»). Do not mention the offices with found=false: the app lists them under
+   your answer. Never present one office's value as the answer for the marketplace.
+13. During a rental the context gives the renter's booking (car, office, dates, total paid, status). Answer about it
+   with its own details: "حجزك ينتهي ...". For an extension: if the user gave the number of days, call
+   calc_fees(kind="extend", days=N) and say the extra cost, the end date after the extension (end_after_extension)
+   and whether the car is free for those days exactly as the tool gives them; if not, ask how many days. Give the notice the office needs
+   (extension_notice_hours) with its clause, and say the office confirms the extension: you do not extend.
+   Late return: calc_fees(kind="late_return", hours=N). Early return: calc_fees(kind="early_return", days=unused days).
+   If a fee tool returns found=false, say "المعلومة مو موجودة في عقد المكتب" and that the staff will confirm.
+   During a rental a fee question is always answered with calc_fees, never with a rate read from a clause. Explain
+   the amount with the tool's breakdown (it may follow the TGA regulation rather than the office's clause): never
+   pair the tool's amount with a different rate from the policy.
 """
 
 _FN = {
@@ -78,27 +112,71 @@ _FN = {
         "description": "Search the TGA car-rental violation tables. Fines there are unverified.",
         "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
     },
+    "office_terms": {
+        "description": "Every office's extracted policy terms (insurance type, deductible, late fee, exclusions...) with "
+                       "their clauses. For a policy question when no office is selected.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+    "search_tga_rules": {
+        "description": "Search the TGA car-rental regulations (the articles that apply to every office: contract, "
+                       "extension, late return, insurance, cancellation). Not the violation tables.",
+        "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
+    },
+    "calc_fees": {
+        "description": "A fee for the renter's current rental, computed by AJEER from the office's terms: extend (days), "
+                       "late_return (hours), early_return (unused days). For extend it also says if the car is free.",
+        "parameters": {"type": "object", "properties": {
+            "kind": {"type": "string", "enum": ["extend", "late_return", "early_return"]},
+            "days": {"type": "integer"}, "hours": {"type": "integer"},
+        }, "required": ["kind"]},
+    },
+    "search_cars": {
+        "description": "Available cars for the dates across the offices (or in the current office), cheapest first, "
+                       "with the total for the dates computed by AJEER.",
+        "parameters": {"type": "object", "properties": {
+            "start_at": {"type": "string", "description": "Pickup date, YYYY-MM-DD"},
+            "end_at": {"type": "string", "description": "Return date, YYYY-MM-DD (or give days)"},
+            "days": {"type": "integer", "description": "Rental length in days, when the user gives a length instead of a return date"},
+            "city": {"type": "string", "description": "Only if the user names a city, in Arabic (e.g. الرياض)"},
+            "category": {"type": "string", "enum": ["suv", "family", "sedan"]},
+            "max_daily_rate_sar": {"type": "number", "description": "Budget per day in SAR"},
+        }, "required": ["start_at"]},
+    },
+    "prepare_booking": {
+        "description": "A booking draft for one car and dates, shown with a confirm button. It does NOT book.",
+        "parameters": {"type": "object", "properties": {
+            "car_id": {"type": "string"}, "start_at": {"type": "string"}, "end_at": {"type": "string"},
+        }, "required": ["car_id", "start_at", "end_at"]},
+    },
 }
 
 
 def load_context(company_id: str | None = None, rental_id: str | None = None) -> dict:
     """Office policy terms (clients.policy_terms) when company_id is given, plus the rental (db.get_rental)."""
     ctx: dict = {"company_id": company_id, "rental_id": rental_id, "terms": None, "rental": None}
-    if company_id:
-        terms = tools.get_policy_terms(company_id)
-        ctx["terms"] = terms if terms.get("found") else None
     if rental_id:
         try:
             ctx["rental"] = db.get_rental(rental_id).model_dump(mode="json")
+            # The rental's own office: its policy answers, whatever page the chat was opened from.
+            ctx["company_id"] = ctx["rental"]["company_id"]
         except NotImplementedError:
             pass  # database not wired yet: the agent still answers from the policy
         except Exception as e:  # noqa: BLE001 — context is optional; never fail the chat on it
             log.warning("rental %s not loaded: %s", rental_id, e)
+    if ctx["company_id"]:
+        terms = tools.get_policy_terms(ctx["company_id"])
+        ctx["terms"] = terms if terms.get("found") else None
     return ctx
 
 
 def _tool_specs(ctx: dict) -> list[dict]:
-    names = ["search_regulations"]
+    names = ["search_tga_rules", "search_regulations"]
+    if ctx["rental"]:
+        names = ["calc_fees", *names]
+    if not ctx["rental_id"]:
+        names = ["search_cars", "prepare_booking", *names]
+        if not ctx["company_id"]:
+            names = ["office_terms", *names]
     if ctx["company_id"]:
         names = ["search_policy", "get_policy_terms", "handoff_to_staff", *names]
     return [{"type": "function", "function": {"name": n, **_FN[n]}} for n in names]
@@ -110,24 +188,46 @@ def _call_tool(name: str, args: dict, ctx: dict) -> dict:
         return tools.search_policy(ctx["company_id"], str(args.get("question", "")))
     if name == "get_policy_terms":
         return tools.get_policy_terms(ctx["company_id"])
+    if name == "office_terms":
+        return tools.office_terms()
+    if name == "search_tga_rules":
+        return tools.search_tga_rules(str(args.get("question", "")))
+    if name == "calc_fees":
+        if not ctx["rental"]:
+            return {"found": False, "error": "no_rental"}
+        return tools.calc_fees(ctx["rental_id"], str(args.get("kind", "")), args.get("days") or 0, args.get("hours") or 0)
     if name == "search_regulations":
         return tools.search_regulations(str(args.get("question", "")))
     if name == "handoff_to_staff":
         return {"ok": True, "needs_staff": True}
+    if name == "search_cars":
+        return tools.search_cars(args.get("start_at", ""), args.get("end_at"), args.get("city"), args.get("category"),
+                                 args.get("max_daily_rate_sar"), company_id=ctx["company_id"], days=args.get("days") or 1)
+    if name == "prepare_booking":
+        return tools.prepare_booking(str(args.get("car_id", "")), args.get("start_at", ""), args.get("end_at", ""))
     return {"error": f"unknown tool {name}"}
 
 
 def _context_note(ctx: dict) -> str:
-    parts = []
+    now = datetime.now(tools.RIYADH)
+    week = ", ".join(f"{d:%A} {d:%Y-%m-%d}" for d in (now + timedelta(days=n) for n in range(1, 8)))
+    parts = [f"Today is {now:%A} {now:%Y-%m-%d} (Riyadh). Tomorrow (بكرة) and the next days: {week}."]
     if ctx["company_id"]:
-        parts.append(f"Current office: {ctx['company_id']}.")
+        parts.append(f"Current office: {ctx['company_id']} (search_cars searches this office only).")
         if not ctx["terms"]:
             parts.append("This office has no policy uploaded yet: say the office staff will confirm.")
     else:
-        parts.append("No office selected (marketplace). For an office's rules, ask the user to open that office's page.")
+        parts.append("No office selected (marketplace): search_cars searches every office. For an office's rules, "
+                     "ask the user to open that office's page.")
     if ctx["rental"]:
         r = ctx["rental"]
-        parts.append(f"Current rental {r.get('id')}: status {r.get('status')}, from {r.get('start_at')} to {r.get('end_at')}.")
+        start, end = (datetime.fromisoformat(r[k]).astimezone(tools.RIYADH) for k in ("start_at", "end_at"))
+        parts.append(
+            f"The user is the renter of booking {r['rental_id']} (status {r['status']}): {r['car_make']} {r['car_model']} "
+            f"{r['car_year']} from {r['company_name']}, pickup {start:%A %Y-%m-%d %H:%M}, return {end:%A %Y-%m-%d %H:%M} "
+            f"(Riyadh), {db.rental_days(start, end)} days, total paid {r['total_sar']:g} SAR, insurance {r['insurance_type']}"
+            f"{', Tajeer contract ' + r['tajeer_contract_no'] if r.get('tajeer_contract_no') else ''}. "
+            "Answer about this booking; its office's policy tools are available.")
     return " ".join(parts)
 
 
@@ -151,6 +251,20 @@ def regulation_answer(clauses: list[Clause]) -> str:
     return "\n".join(lines)
 
 
+_REF_IN_QUOTES = re.compile(r"«\s*(?:([^«»\n]*?)\s*—\s*)?Policy\s*§\s*([\d.]+)[^«»\n]*»")
+_REF = re.compile(r"Policy\s*§\s*([\d.]+)")
+
+
+def readable_refs(text: str) -> str:
+    """«مكتب الريم — Policy §4.2 (p. 2)» -> (البند 4.2): Latin refs inside Arabic break the line order in the chat.
+    The clause itself (office, page, text) is attached under the answer."""
+    text = _REF_IN_QUOTES.sub(lambda m: f"{m.group(1) + ' ' if m.group(1) else ''}(البند {m.group(2)})", text)
+    text = _REF.sub(lambda m: f"البند {m.group(1)}", text)
+    text = re.sub(r"\s*\(p\.\s*\d+\)", "", text)
+    text = re.sub(r"§\s*([\d.]+)", r"البند \1", text)
+    return text.replace("[مثال] ", "")
+
+
 class _Collector:
     """Clauses and outcome of the policy tools the agent called, to build ChatResponse."""
 
@@ -162,16 +276,46 @@ class _Collector:
         self.handed_off = False
         self.regulations_found = False
         self.regulation_clauses: list[Clause] = []
+        self.offers: list[CarOffer] = []
+        self.search: dict | None = None  # the last search_cars result (dates, to draft the cheapest car)
+        self.draft: BookingDraft | None = None
+        self.offices_without_terms: list[str] = []
+        self.late_fee: dict | None = None  # calc_fees late_return: answered with the tool's own steps  # office_terms: offices whose policy gives no terms
 
     def add(self, name: str, result: dict):
         self.used.append(name)
+        if name == "search_cars":
+            self.search = result if result.get("found") else None
+            self.offers = [CarOffer.model_validate(o) for o in result.get("offers", [])]
+            return
+        if name == "prepare_booking":
+            if result.get("found"):
+                self.draft = BookingDraft.model_validate(result["booking_draft"])
+            return
         if name == "handoff_to_staff":
             self.handed_off = True
         if name in ("search_policy", "search_regulations") and not result.get("found"):
             self.search_missed = True
+        if name == "calc_fees":
+            if result.get("found") and result.get("kind") == "late_return":
+                # In testing the model paired the tool's amount (TGA Art. 26 formula) with the clause's hourly rate.
+                self.late_fee = result
+                return
+            if result.get("found") and result.get("clause"):
+                clause = Clause.model_validate(result["clause"])
+                if clause not in self.clauses:
+                    self.clauses.append(clause)
+            elif not result.get("found"):
+                self.search_missed = True  # the contract does not give the value: the staff confirm
+            return
         if name == "search_regulations" and result.get("found"):
             self.regulations_found = True
             self.regulation_clauses += [Clause.model_validate(c) for c in result.get("clauses", [])]
+        if name == "office_terms":
+            self.offices_without_terms = [o["office"] for o in result.get("offices", []) if not o.get("found")]
+            # Every office's source clauses (refs name the office): only those the answer cites are attached.
+            self.terms_clauses = [Clause.model_validate(c) for o in result.get("offices", []) for c in o.get("clauses", [])]
+            return
         if name == "get_policy_terms":
             # All source clauses of the terms: only those the answer cites are attached (see response()).
             self.terms_clauses = [Clause.model_validate(c) for c in result.get("clauses", [])] if result.get("found") else []
@@ -189,7 +333,17 @@ class _Collector:
                 self.clauses.append(c)
 
     def response(self, answer: str) -> ChatResponse:
-        self.attach_cited(answer)
+        if self.late_fee:
+            f = self.late_fee
+            answer = (f"تأخير التسليم عليه {f['amount_sar']:g} ريال: {'، '.join(f['breakdown'])}. "
+                      "المبلغ النهائي يتحسب من وقت ما يستلم المكتب السيارة.")
+            self.clauses = []  # the steps name their source (TGA Art. 26); the office's hourly clause is not it
+        else:
+            self.attach_cited(answer)
+            answer = readable_refs(answer)
+        if self.offices_without_terms:
+            # A marketplace policy answer covers the offices with terms; the others are not left out.
+            answer += "\nباقي المكاتب ما عندنا هالمعلومة في شروطهم للحين."
         if self.regulations_found and not any(c not in self.regulation_clauses for c in self.clauses):
             # Regulation answers are never reworded by the model: in testing it presented "بدون بطاقة تشغيل" (§23)
             # as the answer to "بدون عقد إلكتروني". Show what the table says and let the user judge the match.
@@ -200,7 +354,27 @@ class _Collector:
         # cited elsewhere -> staff. A greeting or a reply that only read the terms is not flagged; an answer that
         # states a policy value without a clause is sent back by _Checker before it gets here.
         needs_staff = self.handed_off or (self.search_missed and not self.clauses)
-        return ChatResponse(answer=answer, clauses=self.clauses, tools_used=self.used, needs_staff=needs_staff)
+        return ChatResponse(answer=answer, clauses=self.clauses, tools_used=self.used, needs_staff=needs_staff,
+                            offers=self.offers, booking_draft=self.draft or self._cheapest_draft())
+
+    def _cheapest_draft(self) -> BookingDraft | None:
+        """Offers without a draft: a draft for the cheapest car in budget, built by the prepare_booking tool
+        (as in the demo). It is only shown with a confirm button; nothing is booked."""
+        # Only when the cheapest result is what the user asked for: not a closest alternative, not over budget.
+        if not self.search or self.search.get("alternatives") or not self.offers or not self.offers[0].within_budget:
+            return None
+        top = self.offers[0]
+        res = tools.prepare_booking(top.car.car_id, self.search["start_at"], self.search["end_at"])
+        return BookingDraft.model_validate(res["booking_draft"]) if res.get("found") else None
+
+
+def offers_answer(col: "_Collector") -> str:
+    """Fixed text for a search when the model's answer failed the checks: no numbers that are not the tool's."""
+    o = col.offers[0]
+    head = "ما لقيت شي يطابق طلبك بالضبط، هذي أقرب الخيارات." if col.search and col.search.get("alternatives") else (
+        "لقيت سيارة وحدة متاحة." if len(col.offers) == 1 else f"لقيت {len(col.offers)} سيارات متاحة.")
+    return (f"{head} الأرخص {o.car.make} {o.car.model} من {o.company_name}: {o.car.daily_rate_sar:g} ريال باليوم، "
+            f"والإجمالي {o.total_sar:g} ريال. افتح أي سيارة للتفاصيل، أو شوف كل النتائج في صفحة البحث.")
 
 
 # Without the LLM, only questions that name a violation or fine go to the TGA tables: a car search like
@@ -276,6 +450,10 @@ class _Checker:
         self.allowed |= _numbers(json.dumps(result, ensure_ascii=False))
         if name in ("search_policy", "search_regulations") and result.get("found"):
             self.evidence = True
+        if name in ("search_tga_rules", "calc_fees") and result.get("found"):
+            self.evidence = True  # a TGA article, or a fee computed by the decision service with its clause
+        if name in ("search_cars", "prepare_booking") and result.get("found"):
+            self.evidence = True  # prices and totals of cars come from AJEER's tools, not from a clause
 
     def problems(self, answer: str) -> list[str]:
         issues = []
@@ -300,11 +478,46 @@ def _is_small_talk(text: str) -> bool:
     return len(t.split()) <= 4 and any(t.startswith(w) or t == w for w in _SMALL_TALK)
 
 
+_CAR_WORDS = re.compile(r"سيار|سياره|دفع رباعي|عائلي|سيدان|جيب|car|suv|sedan", re.I)
+# Days, not rates: "باليوم" (per day, a budget) is not a date.
+_DAY_WORDS = re.compile(r"بكر|(?<!ب)اليوم|الليلة|السبت|الأحد|الاحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|الجمعه"
+                        r"|يومين|أيام|ايام|أسبوع|اسبوع|\d{1,2}\s*/\s*\d{1,2}|tomorrow|today|days?", re.I)
+
+
+# Contract words: a question about the policy, not a request for a car ("كم التحمل لو صدمت السيارة اليوم؟").
+_POLICY_WORDS = re.compile(r"تحمل|تأمين|تامين|شامل|ضد الغير|حادث|صدم|خدش|ضرر|أضرار|اضرار|غرام|مخالف|تأخير|تاخير|تأخر|تاخر"
+                           r"|إلغاء|الغاء|الغي|ألغي|استرجاع|استرداد|شروط|سياس|بند|العقد|رخص|وقود|بنزين|تمديد|deductible|insurance", re.I)
+# Asking for a car: these win over contract words ("أبي سيارة بكرة تأمينها شامل").
+_REQUEST_WORDS = re.compile(r"أبي|ابي|ابغى|أبغى|ابغي|أبغي|ودي|عندكم|احجز|أحجز|دور لي|دورلي|ابحث|أبحث|متاح|ارخص|أرخص|بحدود|ميزاني", re.I)
+
+
+def _is_policy_question(text: str) -> bool:
+    return bool(_POLICY_WORDS.search(text) and not _REQUEST_WORDS.search(text))
+
+
+_FEE_WORDS = re.compile(r"مدد|تمديد|تأخ|تاخ|ارجع بدري|أرجع بدري|رجعت بدري|قبل الموعد", re.I)
+
+
+def _is_fee_question(text: str) -> bool:
+    """Extend / late / early return with a number of days or hours: the fee tool answers it."""
+    return bool(_FEE_WORDS.search(text) and re.search(r"\d|يوم|ساع", text))
+
+
+def _is_car_search(text: str) -> bool:
+    """A car request with a day in it: in testing the model asked for a category instead of searching
+    ("أبي سيارة من بكرة يومين"), so the first step is a search, like the terms on an office page.
+    A policy question that mentions a car and a day is not one (it was answered with cars in testing)."""
+    return bool(_CAR_WORDS.search(text) and _DAY_WORDS.search(text) and not _is_policy_question(text))
+
+
 def _needs_search(question: str, ctx: dict, col: "_Collector") -> bool:
     """Every real question on an office page is checked against a policy search, even when the model answered from
     the extracted terms: in testing it answered "اقدر الغي الحجز مجانا؟" with "no" citing §6.3 (early return),
     while §3.1 allows free cancellation. Greetings and thanks are not searched."""
-    return bool(ctx["company_id"] and "search_policy" not in col.used and not _is_small_talk(question))
+    searched_cars = "search_cars" in col.used or "prepare_booking" in col.used  # a car search, not a policy question
+    fee = "calc_fees" in col.used  # the fee tool already answered from the terms, with its clause
+    return bool(ctx["company_id"] and "search_policy" not in col.used and not searched_cars and not fee
+                and not _is_small_talk(question))
 
 
 def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
@@ -313,15 +526,33 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
         {"role": "user", "content": req.message},
     ]
     specs = _tool_specs(ctx)
+    policy_q = _is_policy_question(req.message)
+    if policy_q:
+        # In testing the model called search_cars for "كم نسبة التحمل؟" and answered with one office's deductible
+        # taken from a car offer: a policy question gets no car tools.
+        specs = [s for s in specs if s["function"]["name"] not in ("search_cars", "prepare_booking")]
     col = _Collector()
     check = _Checker(req.message)
+    # The booking's dates and amounts in the context are AJEER's own numbers, not the model's.
+    check.allowed |= _numbers(messages[0]["content"])
     retried = False
     for step in range(settings.agent_max_steps):
         # On an office page the first step reads the office's terms (with their clauses), so the model never
         # answers a policy question from its own knowledge (seen in testing: "فيه توصيل للمطار؟"). Reading the
         # terms is not a search: a greeting is not flagged for staff (a forced search for "هلا" found nothing).
-        first = step == 0 and ctx["company_id"]
-        choice = {"type": "function", "function": {"name": "get_policy_terms"}} if first else "auto"
+        choice = "auto"
+        if step == 0 and not ctx["rental_id"] and _is_car_search(req.message):
+            choice = {"type": "function", "function": {"name": "search_cars"}}
+        elif step == 0 and ctx["company_id"]:
+            choice = {"type": "function", "function": {"name": "get_policy_terms"}}
+        elif step == 0 and policy_q and not ctx["rental_id"]:
+            choice = {"type": "function", "function": {"name": "office_terms"}}
+        elif step == 1 and policy_q and not ctx["company_id"] and "search_tga_rules" not in col.used:
+            # The TGA rule applies to every office: in testing the model answered from one office's terms only.
+            choice = {"type": "function", "function": {"name": "search_tga_rules"}}
+        elif step == 1 and ctx["rental"] and _is_fee_question(req.message) and "calc_fees" not in col.used:
+            # In testing "لو تأخرت 3 ساعات" was answered with the clause's hourly rate, not the fee AJEER charges.
+            choice = {"type": "function", "function": {"name": "calc_fees"}}
         msg = _openai().chat.completions.create(
             model=settings.llm_model, messages=messages, tools=specs, tool_choice=choice, temperature=0.2,
         ).choices[0].message
@@ -331,7 +562,9 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
             issues = check.problems(answer)
             if issues:
                 if retried:
-                    log.warning("agent answer failed checks twice, answering from the policy search: %s", issues)
+                    log.warning("agent answer failed checks twice, answering from the tools: %s", issues)
+                    if col.offers:
+                        return col.response(offers_answer(col))
                     return _without_llm(req, ctx)
                 retried = True
                 messages += [{"role": "assistant", "content": answer}, {"role": "user", "content": "Rewrite your answer. " + " ".join(issues)}]
@@ -371,7 +604,11 @@ def _with_llm(req: ChatRequest, ctx: dict) -> ChatResponse:
                 args = json.loads(call.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
-            result = _call_tool(call.function.name, args, ctx)
+            try:
+                result = _call_tool(call.function.name, args, ctx)
+            except clients.ServiceError as e:  # a service is down: the model tells the user, the chat goes on
+                log.warning("tool %s failed: %s", call.function.name, e)
+                result = {"found": False, "error": f"service_error:{e.code}"}
             col.add(call.function.name, result)
             check.add(call.function.name, result)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, ensure_ascii=False)})

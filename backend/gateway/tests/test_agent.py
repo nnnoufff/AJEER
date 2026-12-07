@@ -218,7 +218,7 @@ def test_llm_twice_wrong_falls_back_to_the_quoted_clause(monkeypatch, llm):
     monkeypatch.setattr(clients, "policy_search", fake_search({"CO-01": FOUND}))
     llm([_msg(calls=[("search_policy", {"question": "q"})]), _msg("تدفع 4000"), _msg("تدفع 4000")])
     r = agent.run(ChatRequest(company_id="CO-01", message="كم التحمل"))
-    assert r.answer == FOUND.answer and r.clauses == [DEDUCTIBLE]
+    assert r.answer == agent.readable_refs(FOUND.answer) and r.clauses == [DEDUCTIBLE]
 
 
 def test_regulation_answer_is_the_table_text_not_the_model_wording(monkeypatch, llm):
@@ -282,7 +282,8 @@ def test_answer_without_search_and_nothing_found_goes_to_staff(monkeypatch, llm)
 def test_llm_tools_depend_on_context(llm):
     fake = llm([_msg("هلا")])
     agent.run(ChatRequest(message="هلا"))
-    assert [t["function"]["name"] for t in fake.requests[0]["tools"]] == ["search_regulations"]
+    # Marketplace (no office, no rental): every office's terms, the car search tools, the TGA rules and tables.
+    assert [t["function"]["name"] for t in fake.requests[0]["tools"]] == ["office_terms", "search_cars", "prepare_booking", "search_tga_rules", "search_regulations"]
     assert fake.requests[0]["tool_choice"] == "auto"
 
 

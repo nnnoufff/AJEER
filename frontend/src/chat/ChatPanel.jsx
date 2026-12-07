@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { img } from '../demo/data.js'
 import { fRange, num } from '../demo/logic.js'
-import { toIso } from '../demo/dates.js'
+import { toIso, ymd } from '../demo/dates.js'
 import { useDemo } from '../demo/store.jsx'
 import { Icon } from '../ui/index.js'
 import { photoAnswer, think } from './brain.js'
@@ -21,6 +21,37 @@ function officeFor(ctx, state) {
 }
 import './chat.css'
 
+// Gateway ChatResponse -> the bubble's shape. Offers and the draft come from the tools (search_cars, prepare_booking):
+// the agent never books. Dates go to the pages as YYYY-MM-DD (local day), like the search page.
+export function liveAnswer(r) {
+  const draft = r.booking_draft
+  const from = draft ? ymd(new Date(draft.start_at)) : null
+  const to = draft ? ymd(new Date(draft.end_at)) : null
+  const q = from ? `?from=${from}&to=${to}` : ''
+  const offers = (r.offers ?? []).map((o) => ({
+    car: { id: o.car.car_id, name: `${o.car.make} ${o.car.model}`, year: o.car.year, price: o.car.daily_rate_sar, photo: null },
+    office: { name: o.company_name },
+    details: `/cars/${o.car.car_id}${q}`,
+  }))
+  const cats = new Set((r.offers ?? []).map((o) => o.car.category))
+  const search = new URLSearchParams(from ? { from, to } : {})
+  if (cats.size === 1) search.set('cat', [...cats][0])
+  return {
+    text: r.answer,
+    clauses: r.clauses,
+    needsStaff: r.needs_staff,
+    offers,
+    // Checkout still runs on the demo store, so the draft opens the car's page (dates filled), where the renter books.
+    draft: draft && {
+      car: { name: offers.find((o) => o.car.id === draft.car_id)?.car.name ?? draft.car_id },
+      office: { name: draft.company_name },
+      from, to, total: draft.total_sar,
+      link: `/cars/${draft.car_id}${q}`,
+    },
+    link: offers.length > 0 ? { to: `/search?${search}`, label: 'شوف كل النتائج' } : null,
+  }
+}
+
 const CHIPS = {
   market: ['أبي عائلية بحدود 300 باليوم', 'جيب من بكرة 3 أيام', 'وش الفرق بين الشامل وضد الغير؟'],
   car: ['كم أدفع لو صار خدش؟', 'كم الكيلومترات المسموحة؟', 'متى يتأكد حجزي؟'],
@@ -32,6 +63,13 @@ const HELLO = {
   car: 'اسألني عن شروط هالسيارة قبل لا تحجز.',
   rental: 'اسألني عن عقدك، أو أرسل صورة خدش وأقول لك وش يقول العقد.',
   office: 'اسألني عن الطلبات والأسطول والدخل.',
+}
+
+// "[مثال] مكتب الريم — Policy §4.2 (p. 2)" -> "مكتب الريم · البند 4.2": Latin refs inside Arabic text break the line order.
+export function clauseLabel(ref) {
+  const m = ref.match(/^(?:(.*?)\s+—\s+)?Policy\s*§\s*([\d.]+)/)
+  if (m) return [m[1]?.replace(/^\[مثال\]\s*/, ''), `البند ${m[2]}`].filter(Boolean).join(' · ')
+  return ref.replace(/\s*\(p\.\s*(\d+)\)/, ' (ص $1)')
 }
 
 function Offer({ o, onGo }) {
@@ -64,8 +102,8 @@ function Bubble({ m, onGo }) {
       )}
       {m.clauses?.length > 0 && (
         <details className="aj-cl">
-          <summary>{m.clauses.map((c) => c.ref).join(' · ')}</summary>
-          {m.clauses.map((c) => <p key={c.ref}>{c.text}</p>)}
+          <summary>المصدر: {[...new Set(m.clauses.map((c) => clauseLabel(c.ref)))].join('، ')}</summary>
+          {m.clauses.map((c) => <p key={c.ref}><b>{clauseLabel(c.ref)}</b> {c.text}</p>)}
         </details>
       )}
       {m.link && <Link to={m.link.to} className="aj-btn aj-btn-sm aj-btn-ghost aj-msg-link" onClick={onGo}>{m.link.label}</Link>}
@@ -112,7 +150,7 @@ export default function ChatPanel({ ctx, full, onNavigate }) {
     let a
     try {
       const r = await chat({ companyId, rentalId: ctx.mode === 'rental' ? ctx.rentalId : null, message: q })
-      a = { text: r.answer, clauses: r.clauses, needsStaff: r.needs_staff }
+      a = liveAnswer(r)
     } catch {
       a = { ...think(q, ctx, state), list: undefined, text: 'الخادم ما يرد الحين، هذا جواب العرض التجريبي: ' + think(q, ctx, state).text }
     }

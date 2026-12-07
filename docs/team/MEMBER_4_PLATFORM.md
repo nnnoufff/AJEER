@@ -78,6 +78,10 @@ The policy service must index each document under this `company_id` and hide the
 - [x] All screens in demo mode (`src/demo/`): renter, office portal, inspection, report, terms
 - [x] Ask AJEER on every page (`chat/AgentDock.jsx`): offers and booking draft, voice (`chat/useVoice.js`), scratch photo — local demo brain (`chat/brain.js`)
 - [ ] Connect the pages to the gateway (replace `useDemo()` with `src/api/`)
+  - [x] Office pages (`VITE_DEMO=false`): dashboard, bookings (accept / reject / receive), fleet (add car, status), damage review
+    on the real report (`office/officeApi.js`, `DamageReviewApi.jsx`). Checked in the browser on the real gateway and services.
+    The gateway has no route to change a car's price or keep a car photo yet, so the fleet shows the price read-only.
+  - [ ] Renter pages (checkout, my bookings, pickup)
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
 - [x] PostgreSQL schema (`app/models.py`): companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [x] `app/db.py`: companies, cars, users, search inputs, bookings (overlap check, days x rate), accept (Tajeer mock), reject (refund), return readings, dashboard; errors 404/409 as JSON (`tests/test_db.py`, SQLite)
@@ -91,7 +95,18 @@ The policy service must index each document under this `company_id` and hide the
 - [ ] Pickup page: upload photos to the gateway (`uploadPhoto`), not straight to the vision service
 - [x] Clients for the three services (`app/clients.py`, errors keep the service's code)
 - [x] Agent on the OpenAI API (`LLM_API_KEY`) with the policy tools: office policy, extracted terms, TGA violation tables; no key = quoted clause or hand-over (`tests/test_agent.py`)
-- [ ] Agent tools that need the database: car search, booking draft, scratch photo, liability, fees (scenarios: budget search, booking draft, scratch photo, extension, late return)
+- [x] Agent car search: `search_cars` (all offices, or the current office on its page) -> `offers`, `prepare_booking` -> `booking_draft`
+  (never books). A car request with a day in it always starts with a search; the cheapest match gets a draft. The chat shows the cars,
+  the draft and "شوف كل النتائج" (search page with dates and category). Search and the agent share `app/search.py`.
+  A policy question (deductible, insurance, damage, late fee...) never gets the car tools, even with a car and a day in it;
+  with no office selected it reads every office's terms (`office_terms`) and answers per office with that office's clause,
+  plus the TGA regulation (`search_tga_rules`, scopes `TGA_RULE_SCOPES`, default `REG-TGA-PRIVATE,REG-TGA-APPS`).
+  **Member 2:** those two regulations are not in the index yet, so the TGA part finds nothing until they are ingested.
+- [x] Agent during a rental (`/chat` with `rental_id`, renter or office of that rental only): the booking (car, office,
+  dates, total) is in the context and the rental's office policy is loaded. `calc_fees` (decision `/fees`) answers
+  extension (cost, new end date, is the car free), late and early return. The late-fee answer is the tool's own steps.
+- [ ] Agent tools still to build: scratch photo (`inspect_damage`), liability
+- [ ] Renter checkout on the gateway (until then the draft opens the car's page)
 - [ ] Unit tests in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] Agree the `needs_confirmation` threshold with Member 1
 - [ ] Later: reminders before the end of the rental, extension requests
