@@ -7,7 +7,7 @@ import { Empty, Icon, Rating } from '../ui/index.js'
 import { companyCars } from '../api/gateway.js'
 import { CATEGORIES, img } from '../demo/data.js'
 import { DEFAULT_FROM, DEFAULT_TO, toIso } from '../demo/dates.js'
-import { days as countDays, INSURANCE, isAvailable, num, officeOf } from '../demo/logic.js'
+import { days as countDays, HIDDEN_FROM_RENTERS, INSURANCE, isAvailable, num, officeOf } from '../demo/logic.js'
 import { useDemo } from '../demo/store.jsx'
 import { DEMO, offerFromApi, useApiSearch, useApiTerms, useCompanies } from './source.js'
 import './search.css'
@@ -52,7 +52,7 @@ export default function CarDetails() {
     car = demo.cars.find((c) => c.id === carId)
     office = car && officeOf(car.office)
     t = office?.terms
-    free = car && car.status !== 'maintenance' && isAvailable(car.id, toIso(from), toIso(to), demo.bookings)
+    free = car && !HIDDEN_FROM_RENTERS.includes(car.status) && isAvailable(car.id, toIso(from), toIso(to), demo.bookings)
   } else {
     car = apiCar.offer?.car
     office = apiCar.offer?.office

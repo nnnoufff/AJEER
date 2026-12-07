@@ -311,3 +311,10 @@ def test_late_fee_answer_is_the_tool_steps(monkeypatch, llm):
 def test_clause_refs_read_as_arabic_in_the_answer():
     assert agent.readable_refs("من «[مثال] مكتب الريم — Policy §4.2 (p. 2)».") == "من مكتب الريم (البند 4.2)."
     assert agent.readable_refs("حسب Policy §4.1 و §4.2") == "حسب البند 4.1 و البند 4.2"
+
+
+def test_cars_awaiting_review_are_not_offered():
+    db.set_car_status("CAR-0011", CarStatus.awaiting_review)
+    ids = {o["car"]["car_id"] for o in tools.search_cars(day(1), day(3))["offers"]}
+    assert "CAR-0011" not in ids
+    assert tools.prepare_booking("CAR-0011", day(1), day(3))["error"] == "car_unavailable"

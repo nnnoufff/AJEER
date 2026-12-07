@@ -246,11 +246,17 @@ def _overlapping(s: Session, start_at: datetime, end_at: datetime, car_ids: list
     return list(s.scalars(q))
 
 
+# Never offered to renters: in maintenance, or back from a rental and not yet cleared by the office's review
+# (it may have damage). The office's own pages still show them.
+HIDDEN_FROM_RENTERS = (CarStatus.maintenance.value, CarStatus.awaiting_review.value)
+
+
 def search_inputs(start_at: datetime, end_at: datetime, city: str | None) -> tuple[list[Car], list[Booking]]:
-    """Cars not in maintenance (in the city if given) and their bookings overlapping [start_at, end_at].
+    """Cars a renter can book (not HIDDEN_FROM_RENTERS, in the city if given) and their bookings overlapping
+    [start_at, end_at].
     The ranking and the budget logic are in decision /search (Member 3), not here."""
     with session() as s:
-        q = select(CarRow).join(CompanyRow).where(CarRow.status != CarStatus.maintenance.value)
+        q = select(CarRow).join(CompanyRow).where(CarRow.status.not_in(HIDDEN_FROM_RENTERS))
         if city:
             q = q.where(CompanyRow.city == city)
         cars = list(s.scalars(q.order_by(CarRow.car_id)))
@@ -261,10 +267,10 @@ def search_inputs(start_at: datetime, end_at: datetime, city: str | None) -> tup
 # ---------- Rentals ----------
 
 def car_available(car_id: str, start_at: datetime, end_at: datetime) -> bool:
-    """Not in maintenance and no booking holding the car over these dates (computed, never stored)."""
+    """Bookable (not HIDDEN_FROM_RENTERS) and no booking holding the car over these dates (computed, never stored)."""
     with session() as s:
         car = _get(s, CarRow, car_id, "car")
-        return car.status != CarStatus.maintenance.value and not _overlapping(s, start_at, end_at, [car_id])
+        return car.status not in HIDDEN_FROM_RENTERS and not _overlapping(s, start_at, end_at, [car_id])
 
 
 def rental_days(start_at: datetime, end_at: datetime) -> int:
@@ -294,8 +300,8 @@ def create_rental(renter_id: str, req: BookingRequest, insurance_type: Insurance
         if renter.role != Role.renter.value:
             raise Conflict("not_a_renter", "only renter accounts can book")
         car = _get(s, CarRow, req.car_id, "car")
-        if car.status == CarStatus.maintenance.value:
-            raise Conflict("car_unavailable", "the car is in maintenance")
+        if car.status in HIDDEN_FROM_RENTERS:
+            raise Conflict("car_unavailable", "the car is in maintenance or waiting for the office's review")
         if _overlapping(s, req.start_at, req.end_at, [car.car_id]):
             raise Conflict("car_unavailable", "the car is booked for these dates")
         row = RentalRow(rental_id=_next_id(s, RentalRow, f"rental-{req.start_at.year}", f"R-{req.start_at.year}-{{:04d}}"),
