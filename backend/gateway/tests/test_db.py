@@ -159,20 +159,68 @@ def api(monkeypatch):
     return TestClient(main.app)  # no lifespan: the test database is already set up
 
 
-def test_api_booking_and_errors(api, monkeypatch):
+def login(api, phone, role="renter", password="ajeer123"):
+    r = api.post("/auth/login", json={"phone": phone, "password": password, "role": role})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_api_booking_and_errors(api):
+    renter, office = login(api, "0500000002"), login(api, "0500000101", "office")
     body = {"car_id": CAMRY, "start_at": DAY.isoformat(), "end_at": (DAY + timedelta(days=2)).isoformat()}
-    create = db.create_rental
-    monkeypatch.setattr(db, "create_rental", lambda renter_id, req, insurance_type:
-                        create(RENTER, req, insurance_type))  # the token is not wired yet
-    r = api.post("/rentals", json=body)
+    assert api.post("/rentals", json=body).json()["detail"]["code"] == "not_logged_in"
+    assert api.post("/rentals", json=body, headers=office).json()["detail"]["code"] == "wrong_role"
+    r = api.post("/rentals", json=body, headers=renter)
     assert r.status_code == 200 and r.json()["insurance_type"] == "third_party" and r.json()["total_sar"] == 360
+    assert r.json()["renter_id"] == RENTER
     rid = r.json()["rental_id"]
-    assert api.post("/rentals", json=body).json()["detail"]["code"] == "car_unavailable"
-    assert api.post(f"/rentals/{rid}/pickup/acknowledge").status_code == 409
-    assert api.post(f"/rentals/{rid}/accept").json()["status"] == "contracted"
-    miss = api.get("/rentals/R-0000-0000")
+    assert api.post("/rentals", json=body, headers=renter).json()["detail"]["code"] == "car_unavailable"
+    assert api.post(f"/rentals/{rid}/pickup/acknowledge", headers=renter).status_code == 409
+    assert api.post(f"/rentals/{rid}/accept", headers=renter).status_code == 403  # only the office accepts
+    assert api.post(f"/rentals/{rid}/accept", headers=office).json()["status"] == "contracted"
+    miss = api.get("/rentals/R-0000-0000", headers=renter)
     assert miss.status_code == 404 and miss.json()["detail"]["code"] == "rental_not_found"
-    assert [x["rental_id"] for x in api.get("/companies/CO-01/rentals?status=contracted").json()["rentals"]] == [rid]
+    assert [x["rental_id"] for x in api.get("/companies/CO-01/rentals?status=contracted", headers=office).json()["rentals"]] == [rid]
+    assert [x["rental_id"] for x in api.get("/me/rentals", headers=renter).json()["rentals"]] == [rid]
+
+
+def test_api_offices_see_only_their_own(api):
+    renter, office = login(api, "0500000002"), login(api, "0500000101", "office")
+    other_office = login(api, "0500000104", "office")  # CO-04
+    rid = book().rental_id
+    assert api.get(f"/rentals/{rid}", headers=renter).status_code == 200
+    assert api.get(f"/rentals/{rid}", headers=office).status_code == 200
+    assert api.get(f"/rentals/{rid}", headers=other_office).json()["detail"]["code"] == "not_your_rental"
+    assert api.post(f"/rentals/{rid}/accept", headers=other_office).json()["detail"]["code"] == "other_office"
+    assert api.get("/companies/CO-01/dashboard", headers=other_office).status_code == 403
+    u = api.post("/auth/signup", json={"role": "renter", "name": "[مثال] سارة", "phone": "0555555555", "password": "secret1"})
+    stranger = {"Authorization": f"Bearer {u.json()['token']}"}
+    assert api.get(f"/rentals/{rid}", headers=stranger).status_code == 403
+    assert api.post("/payments", json={"rental_id": rid, "purpose": "booking"}, headers=stranger).status_code == 403
+    assert api.post("/payments", json={"rental_id": rid, "purpose": "booking"}, headers=renter).json()["status"] == "paid"
+
+
+def test_api_signup_and_login(api):
+    r = api.post("/auth/signup", json={"role": "office", "name": "[مثال] نورة", "phone": "+966 55 123 4567",
+                                       "password": "secret1", "company_name": "[مثال] مكتب جديد", "city": "جدة"})
+    assert r.status_code == 200, r.text
+    me = r.json()
+    assert me["role"] == "office" and me["company_id"] and me["token"]
+    assert any(c.company_id == me["company_id"] and c.name == "[مثال] مكتب جديد" for c in db.list_companies())
+    assert db.get_user(me["user_id"]).phone == "0551234567" and db.get_user(me["user_id"]).password_hash != "secret1"
+    assert login(api, "٠٥٥١٢٣٤٥٦٧", "office", "secret1")  # Arabic digits work
+    bad = api.post("/auth/login", json={"phone": "0551234567", "password": "wrong!", "role": "office"})
+    assert bad.status_code == 401 and bad.json()["detail"]["code"] == "invalid_login"
+    other_portal = api.post("/auth/login", json={"phone": "0551234567", "password": "secret1", "role": "renter"})
+    assert other_portal.status_code == 401  # an office account does not open the renter portal
+    again = api.post("/auth/signup", json={"role": "office", "name": "x", "phone": "0551234567", "password": "secret1",
+                                           "company_name": "y", "city": "جدة"})
+    assert again.json()["detail"]["code"] == "phone_taken"
+    short = api.post("/auth/signup", json={"role": "renter", "name": "x", "phone": "0551234567", "password": "123"})
+    assert short.status_code == 422
+    no_office = api.post("/auth/signup", json={"role": "office", "name": "x", "phone": "0559999999", "password": "secret1"})
+    assert no_office.json()["detail"]["code"] == "office_details_missing"
+    assert api.get("/me/rentals", headers={"Authorization": "Bearer nonsense"}).json()["detail"]["code"] == "invalid_token"
 
 
 def test_api_search_skips_offices_without_policy_and_names_offices(api, monkeypatch):
@@ -200,5 +248,5 @@ def test_api_office_without_policy_cannot_take_bookings(api, monkeypatch):
 
     monkeypatch.setattr(main, "policy_terms", no_policy)
     body = {"car_id": CAMRY, "start_at": DAY.isoformat(), "end_at": (DAY + timedelta(days=1)).isoformat()}
-    r = api.post("/rentals", json=body)
+    r = api.post("/rentals", json=body, headers=login(api, "0500000002"))
     assert r.status_code == 409 and r.json()["detail"]["code"] == "policy_missing"

@@ -1,8 +1,11 @@
-// Member 4 — one login for both portals: phone, then a 4-digit code (demo: any code).
+// Member 4 — one login for both portals: phone + password (MVP, OTP later).
+// Demo mode (VITE_DEMO, default): any password, the demo store's accounts. API mode: POST /auth/login.
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Field } from '../ui/index.js'
 import { useDemo } from '../demo/store.jsx'
+import { config, setToken } from '../api/config.js'
+import { listCompanies, login as apiLogin } from '../api/gateway.js'
 import './pages.css'
 
 export function RoleSwitch({ role, setRole }) {
@@ -14,16 +17,37 @@ export function RoleSwitch({ role, setRole }) {
   )
 }
 
-export function OtpStep({ phone, onDone }) {
-  const [code, setCode] = useState('')
+// Arabic digits -> Latin, digits only (the gateway also accepts +966).
+export const digits = (v) => v.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '')
+
+export const ERRORS = {
+  invalid_login: 'رقم الجوال أو كلمة المرور غلط.',
+  phone_taken: 'فيه حساب بهالرقم. ادخل من صفحة الدخول.',
+  invalid_phone: 'اكتب رقم جوال صحيح.',
+  office_details_missing: 'اكتب اسم المكتب والمدينة.',
+}
+export const errorText = (e) => ERRORS[e?.code] ?? (e?.status === 422 ? 'تأكد من البيانات: كلمة المرور 6 أحرف أو أكثر.' : 'تعذّر الاتصال بالخادم. حاول بعد شوي.')
+
+// The office's name and city for the office pages (LoginResponse carries the company_id only).
+async function officeDetails(companyId) {
+  if (!companyId) return {}
+  try {
+    const c = (await listCompanies()).companies.find((x) => x.company_id === companyId)
+    return c ? { officeName: c.name, city: c.city } : {}
+  } catch {
+    return {}
+  }
+}
+
+export function PasswordField({ value, onChange, autoComplete }) {
+  const [show, setShow] = useState(false)
   return (
-    <form className="aj-auth-form" onSubmit={(e) => { e.preventDefault(); if (code.length === 4) onDone() }}>
-      <p className="aj-muted">أرسلنا رمز لـ <span dir="ltr">{phone}</span></p>
-      <Field label="رمز التحقق" hint="تجريبي: أي 4 أرقام">
-        <input className="aj-input aj-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus dir="ltr" />
-      </Field>
-      <button type="submit" className="aj-btn aj-btn-ink aj-btn-block" disabled={code.length !== 4}>دخول</button>
-    </form>
+    <Field label="كلمة المرور" hint={autoComplete === 'new-password' ? '6 أحرف أو أكثر' : undefined}>
+      <div className="aj-pass">
+        <input className="aj-input" type={show ? 'text' : 'password'} autoComplete={autoComplete} value={value} onChange={onChange} dir="ltr" />
+        <button type="button" className="aj-pass-toggle" onClick={() => setShow(!show)} aria-pressed={show}>{show ? 'إخفاء' : 'إظهار'}</button>
+      </div>
+    </Field>
   )
 }
 
@@ -31,23 +55,48 @@ export default function Login() {
   const [p] = useSearchParams()
   const [role, setRole] = useState(p.get('role') === 'office' ? 'office' : 'renter')
   const [phone, setPhone] = useState('')
-  const [step, setStep] = useState('phone')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const { login } = useDemo()
   const go = useNavigate()
-  const done = () => { login(role); go(role === 'office' ? '/office' : '/my/bookings') }
+  const ok = phone.length >= 9 && password.length > 0
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!ok || busy) return
+    setError('')
+    if (config.demo) {
+      login(role)
+    } else {
+      setBusy(true)
+      try {
+        const me = await apiLogin(phone, password, role)
+        setToken(me.token)
+        login(me.role, { ...me, ...(await officeDetails(me.company_id)) })
+      } catch (err) {
+        setError(errorText(err))
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
+    go(role === 'office' ? '/office' : '/my/bookings')
+  }
 
   return (
     <div className="aj-auth">
       <h1 className="aj-h2">تسجيل الدخول</h1>
-      <RoleSwitch role={role} setRole={setRole} />
-      {step === 'phone' ? (
-        <form className="aj-auth-form" onSubmit={(e) => { e.preventDefault(); if (phone.length >= 9) setStep('otp') }}>
-          <Field label="رقم الجوال">
-            <input className="aj-input" inputMode="tel" autoComplete="tel" placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} dir="ltr" />
-          </Field>
-          <button type="submit" className="aj-btn aj-btn-ink aj-btn-block" disabled={phone.length < 9}>أرسل الرمز</button>
-        </form>
-      ) : <OtpStep phone={phone} onDone={done} />}
+      <RoleSwitch role={role} setRole={(r) => { setRole(r); setError('') }} />
+      <form className="aj-auth-form" onSubmit={submit} noValidate>
+        <Field label="رقم الجوال">
+          <input className="aj-input" inputMode="tel" autoComplete="tel" placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(digits(e.target.value))} dir="ltr" />
+        </Field>
+        <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        {error && <p className="aj-auth-error" role="alert">{error}</p>}
+        {config.demo && <p className="aj-muted aj-small">عرض تجريبي: أي كلمة مرور تدخلك.</p>}
+        <button type="submit" className="aj-btn aj-btn-ink aj-btn-block" disabled={!ok || busy}>{busy ? 'جاري الدخول…' : 'دخول'}</button>
+      </form>
       <p className="aj-muted aj-small aj-center">ما عندك حساب؟ <Link to={`/signup?role=${role}`} className="aj-u">سجّل</Link></p>
     </div>
   )

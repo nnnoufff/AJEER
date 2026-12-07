@@ -111,9 +111,27 @@ def seed_demo() -> None:
             s.add(CarRow(**{**c, "daily_rate_sar": Decimal(str(c["daily_rate_sar"]))}))
         renter = load_fixture("gateway/login.json")
         office = load_fixture("gateway/login_office.json")
-        s.add(UserRow(user_id=renter["user_id"], role=Role.renter.value, name=renter["name"], phone="0500000002"))
+        pw = _demo_password_hash()
+        s.add(UserRow(user_id=renter["user_id"], role=Role.renter.value, name=renter["name"], phone="0500000002",
+                      password_hash=pw))
         s.add(UserRow(user_id=office["user_id"], role=Role.office.value, name=office["name"], phone="0500000101",
-                      company_id=office["company_id"]))
+                      company_id=office["company_id"], password_hash=pw))
+        for u in offices.get("users", []):
+            s.add(UserRow(**u, role=Role.office.value, password_hash=pw))
+
+
+# Demo accounts only (seeded examples, never real people). Real accounts set their own password at signup.
+DEMO_PASSWORD = "ajeer123"
+_demo_hash: str | None = None
+
+
+def _demo_password_hash() -> str:
+    global _demo_hash
+    if _demo_hash is None:
+        from app.auth import hash_password  # auth imports db
+
+        _demo_hash = hash_password(DEMO_PASSWORD)
+    return _demo_hash
 
 
 def _next_id(s: Session, row_type, name: str, fmt: str) -> str:
@@ -143,12 +161,12 @@ def _get(s: Session, row_type, key: str, what: str):
 
 # ---------- Users (auth.py builds on these) ----------
 
-def create_user(role: Role, name: str, phone: str, company_id: str | None = None) -> UserRow:
+def create_user(role: Role, name: str, phone: str, company_id: str | None = None, password_hash: str | None = None) -> UserRow:
     with session() as s:
         if s.scalar(select(UserRow).where(UserRow.phone == phone, UserRow.role == role.value)):
             raise Conflict("phone_taken", "an account with this phone already exists")
         user = UserRow(user_id=_next_id(s, UserRow, "user", "U-{:03d}"), role=role.value, name=name, phone=phone,
-                       company_id=company_id)
+                       company_id=company_id, password_hash=password_hash)
         s.add(user)
         return user
 

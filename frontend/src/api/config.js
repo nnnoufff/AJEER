@@ -2,6 +2,8 @@ const env = import.meta.env
 
 export const config = {
   mock: (env.VITE_MOCK ?? 'true') === 'true',
+  // Pages read the demo store (no backend) unless VITE_DEMO=false.
+  demo: (env.VITE_DEMO ?? 'true') === 'true',
   // Ask AJEER answers from the gateway agent (GPT + policy service) instead of the local demo brain.
   liveAgent: env.VITE_AGENT_LIVE === 'true',
   gateway: env.VITE_GATEWAY_URL ?? 'http://localhost:8000',
@@ -10,9 +12,29 @@ export const config = {
   decision: env.VITE_DECISION_URL ?? 'http://localhost:8003',
 }
 
+// Login token from POST /auth/login, sent to the gateway as "Authorization: Bearer <token>".
+const TOKEN = 'ajeer-token'
+export const getToken = () => localStorage.getItem(TOKEN)
+export const setToken = (t) => (t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN))
+
+// Errors keep the gateway's { detail: { code, message } } so pages can show the right message.
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message || `${status}`)
+    this.status = status
+    this.code = code
+  }
+}
+
 export async function request(url, options = {}) {
-  const res = await fetch(url, options)
-  if (!res.ok) throw new Error(`${res.status} ${url}`)
+  const token = url.startsWith(config.gateway) ? getToken() : null
+  const headers = { ...(options.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+  const res = await fetch(url, { ...options, headers })
+  if (!res.ok) {
+    let detail = null
+    try { detail = (await res.json()).detail } catch { /* not JSON */ }
+    throw new ApiError(res.status, detail?.code ?? `http_${res.status}`, detail?.message ?? `${res.status} ${url}`)
+  }
   return res.json()
 }
 

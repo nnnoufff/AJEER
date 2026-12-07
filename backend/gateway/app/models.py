@@ -52,6 +52,7 @@ class UserRow(Base):
     name: Mapped[str] = mapped_column(String(200))
     phone: Mapped[str] = mapped_column(String(32))
     company_id: Mapped[str | None] = mapped_column(ForeignKey("companies.company_id"))  # office users only
+    password_hash: Mapped[str | None] = mapped_column(String(200))  # auth.hash_password (PBKDF2), never the password
     __table_args__ = (Index("ux_users_phone_role", "phone", "role", unique=True),)
 
 

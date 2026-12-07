@@ -23,10 +23,10 @@ RID, REPORT = "R-2026-0412", "RR-2026-0091"
 
 
 def test_signup_and_login_by_role():
-    r = client.post("/auth/signup", json={"role": "office", "name": "مكتب تجربة", "phone": "0500000001", "company_name": "مكتب تجربة", "city": "الرياض"})
+    r = client.post("/auth/signup", json={"role": "office", "name": "مكتب تجربة", "phone": "0500000001", "password": "ajeer123", "company_name": "مكتب تجربة", "city": "الرياض"})
     assert LoginResponse.model_validate(r.json()).company_id
-    renter = LoginResponse.model_validate(client.post("/auth/login", json={"phone": "0500000000", "otp": "0000"}).json())
-    office = LoginResponse.model_validate(client.post("/auth/login", json={"phone": "0500000001", "otp": "0000", "role": "office"}).json())
+    renter = LoginResponse.model_validate(client.post("/auth/login", json={"phone": "0500000000", "password": "ajeer123"}).json())
+    office = LoginResponse.model_validate(client.post("/auth/login", json={"phone": "0500000001", "password": "ajeer123", "role": "office"}).json())
     assert (renter.role.value, office.role.value) == ("renter", "office")
 
 

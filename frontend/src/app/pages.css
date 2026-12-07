@@ -31,8 +31,12 @@
 .aj-auth-form { display: grid; gap: 16px; }
 .aj-auth-form p { margin: 0; }
 .aj-seg-full { display: grid; grid-template-columns: 1fr 1fr; }
-.aj-seg-full button { min-height: 44px; }
-.aj-otp { font-size: 24px; letter-spacing: 12px; text-align: center; }
+.aj-seg.aj-seg-full button { min-height: var(--tap); }
+.aj-pass { position: relative; }
+/* The input is dir=ltr inside an RTL page: physical left for both, so they agree. */
+.aj-pass .aj-input { width: 100%; padding-left: 72px; }
+.aj-pass-toggle { position: absolute; top: 0; bottom: 0; left: 0; min-width: var(--tap); min-height: var(--tap); padding: 0 14px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.aj-auth-error { padding: 10px 14px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); font-size: 14px; }
 .aj-u { text-decoration: underline; color: var(--ink); }
 
 @media (max-width: 960px) {

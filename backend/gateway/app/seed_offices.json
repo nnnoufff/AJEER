@@ -4,6 +4,10 @@
     {"company_id": "CO-04", "name": "[مثال] مكتب هرمز", "city": "الرياض", "address": "طريق الملك فهد"},
     {"company_id": "CO-05", "name": "[مثال] مكتب الفهد", "city": "الرياض", "address": "طريق الملك عبدالعزيز"}
   ],
+  "users": [
+    {"user_id": "U-104", "name": "[مثال] موظف مكتب هرمز", "phone": "0500000104", "company_id": "CO-04"},
+    {"user_id": "U-105", "name": "[مثال] موظف مكتب الفهد", "phone": "0500000105", "company_id": "CO-05"}
+  ],
   "cars": [
     {"car_id": "CAR-0401", "company_id": "CO-04", "make": "Toyota", "model": "Corolla", "year": 2025, "plate": "HRM 4001", "category": "sedan", "seats": 5, "daily_rate_sar": 150, "status": "available"},
     {"car_id": "CAR-0402", "company_id": "CO-04", "make": "Hyundai", "model": "Tucson", "year": 2024, "plate": "HRM 4002", "category": "suv", "seats": 5, "daily_rate_sar": 260, "status": "available"},

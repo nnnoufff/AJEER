@@ -296,13 +296,17 @@ def test_api_photo_upload_serving_and_report(monkeypatch):
     api = TestClient(main.app)
     r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=NOW, end_at=NOW + timedelta(days=1)), InsuranceType.comprehensive)
     db.accept_rental(r.rental_id)
+    token = api.post("/auth/login", json={"phone": "0500000002", "password": "ajeer123"}).json()["token"]
+    me = {"Authorization": f"Bearer {token}"}
     form = {"stage": "pickup", "view": "front", "taken_at": NOW.isoformat(), "lat": "24.7", "lng": "46.6", "device_id": "DEV-1"}
-    res = api.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("front.jpg", JPEG, "image/jpeg")})
+    files = {"photo": ("front.jpg", JPEG, "image/jpeg")}
+    assert api.post(f"/rentals/{r.rental_id}/photos", data=form, files=files).status_code == 401
+    res = api.post(f"/rentals/{r.rental_id}/photos", data=form, files=files, headers=me)
     assert res.status_code == 200, res.text
     url = res.json()["url"]
     got = api.get(url)
     assert got.status_code == 200 and got.content == JPEG
     assert api.get("/data/photos/../../etc/passwd").status_code == 404
-    assert api.get(f"/rentals/{r.rental_id}/report").json()["detail"]["code"] == "report_not_found"
-    bad = api.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("x.jpg", b"text", "image/jpeg")})
+    assert api.get(f"/rentals/{r.rental_id}/report", headers=me).json()["detail"]["code"] == "report_not_found"
+    bad = api.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("x.jpg", b"text", "image/jpeg")}, headers=me)
     assert bad.status_code == 409 and bad.json()["detail"]["code"] == "bad_image"

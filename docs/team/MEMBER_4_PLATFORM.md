@@ -81,7 +81,10 @@ The policy service must index each document under this `company_id` and hide the
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
 - [x] PostgreSQL schema (`app/models.py`): companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [x] `app/db.py`: companies, cars, users, search inputs, bookings (overlap check, days x rate), accept (Tajeer mock), reject (refund), return readings, dashboard; errors 404/409 as JSON (`tests/test_db.py`, SQLite)
-- [ ] Read `renter_id` / `company_id` from the token (`auth.py`) instead of `TODO-from-token`
+- [x] Login with phone + password (MVP, OTP later): PBKDF2 hash, JWT (`JWT_SECRET`), every real-mode route checks the role
+  and that the rental or office is the user's own. Demo accounts: 0500000002 (renter), 0500000101 / 0500000104 / 0500000105
+  (offices CO-01 / CO-04 / CO-05), password `ajeer123`. Photos at `/data/photos/...` are not behind the token yet (`<img>`).
+- [ ] Set a real `JWT_SECRET` in `.env` before any shared deployment (the default is `change-me`)
 - [x] Photo locking + audit log; return report builder (`reports.py`); payments (mocked provider); photos served at `/data/photos/...`
   (tests: `tests/test_reports.py`; checked end to end on real vision, policy and decision services)
 - [ ] Pickup odometer and fuel reading (extra km is not charged and fuel assumes a full tank until then)
