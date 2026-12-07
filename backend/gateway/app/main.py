@@ -12,6 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.common import Car, CarCategory, View
+from ajeer_contracts.policy import PolicyTerms
+from ajeer_contracts.vision import InspectResponse
 from ajeer_contracts.decision import CarSearchResponse, SearchFilters
 from ajeer_contracts.gateway import (
     BookingRequest,
@@ -29,6 +31,8 @@ from ajeer_contracts.gateway import (
     PaymentStatus,
     PhotoRecord,
     PhotoStage,
+    PhotoStatus,
+    PickupRequest,
     Rental,
     RentalsResponse,
     RentalStatus,
@@ -41,7 +45,7 @@ from ajeer_contracts.gateway import (
 )
 from ajeer_contracts.mock import load_fixture
 
-from app import auth, db, payments, reports, storage
+from app import auth, clients, db, payments, reports, storage
 from app.agent import agent
 from app.clients import ServiceError, policy_terms
 from app.config import settings
@@ -166,6 +170,15 @@ def company_cars(company_id: str):
     return CarsResponse(cars=db.company_cars(company_id))
 
 
+@app.get("/companies/{company_id}/terms", response_model=PolicyTerms)
+def company_terms(company_id: str):
+    """The office's terms (policy service), for the car page and checkout: insurance, deductible, fuel, km.
+    The browser reads them here: the policy service is not reachable from the internet."""
+    if settings.mock:
+        return load_fixture(f"policy/terms/{company_id}.json" if company_id in ("CO-01", "CO-02", "CO-03") else "policy/terms/CO-01.json")
+    return policy_terms(company_id)
+
+
 @app.post("/companies/{company_id}/cars", response_model=Car)
 def add_car(company_id: str, car: Car, authorization: Auth = None):
     if settings.mock:
@@ -266,13 +279,22 @@ def reject_rental(rental_id: str, authorization: Auth = None):
     return db.reject_rental(rental_id)
 
 
-@app.post("/rentals/{rental_id}/pickup/acknowledge", response_model=Rental)
-def acknowledge_pickup(rental_id: str, authorization: Auth = None):
-    """Renter acknowledged the pickup report -> active."""
+@app.post("/rentals/{rental_id}/cancel", response_model=Rental)
+def cancel_rental(rental_id: str, authorization: Auth = None):
+    """Renter cancels before the office accepted -> cancelled (booking payment refunded)."""
     if settings.mock:
-        return _rental(RentalStatus.active)
+        return _rental(RentalStatus.cancelled, tajeer_contract_no=None)
     _renter_of(authorization, rental_id)
-    return db.set_rental_status(rental_id, RentalStatus.active)
+    return db.cancel_rental(rental_id)
+
+
+@app.post("/rentals/{rental_id}/pickup/acknowledge", response_model=Rental)
+def acknowledge_pickup(rental_id: str, req: PickupRequest, authorization: Auth = None):
+    """Renter acknowledged the pickup report, with the odometer and fuel at pickup -> active."""
+    if settings.mock:
+        return _rental(RentalStatus.active, pickup_odometer_km=req.odometer_km, pickup_fuel_eighths=req.fuel_eighths)
+    _renter_of(authorization, rental_id)
+    return db.acknowledge_pickup(rental_id, req)
 
 
 @app.post("/rentals/{rental_id}/photos", response_model=PhotoRecord)
@@ -291,6 +313,21 @@ async def upload_photo(
         return load_fixture("gateway/photo.json")
     _party(authorization, rental_id)  # the renter takes the photos; the office may too
     return storage.lock_photo(rental_id, stage, view, await photo.read(), taken_at, lat, lng, device_id)
+
+
+@app.post("/rentals/{rental_id}/photos/{stage}/{view}/inspect", response_model=InspectResponse)
+def inspect_photo(rental_id: str, stage: PhotoStage, view: View, authorization: Auth = None):
+    """Damage check of the stored photo of one view (vision /inspect). The page never sends a photo to vision itself:
+    only a photo locked here is inspected, after its hash is checked."""
+    if settings.mock:
+        return InspectResponse(rental_id=rental_id, view=view, damages=[])
+    _party(authorization, rental_id)
+    photo = storage.latest_photos(rental_id, stage).get(view)
+    if photo is None:
+        raise db.NotFound("photo", f"{stage.value}/{view.value}")
+    if storage.verify_photo(photo.photo_id) is PhotoStatus.tampered:
+        raise db.Conflict("photo_tampered", "the stored photo failed its hash check")
+    return clients.vision_inspect(rental_id, view, storage.file_path(photo.url).read_bytes())
 
 
 @app.post("/rentals/{rental_id}/return", response_model=Rental)

@@ -74,7 +74,7 @@ export default function CarDetails() {
   ].filter(([, l]) => l)
   const terms = [
     ['التأمين', t.insurance === 'comprehensive' ? `شامل، والتحمّل ${num(t.deductible ?? 0)} ريال` : 'ضد الغير: أي ضرر جديد عليك كامل'],
-    // Late return follows the TGA regulation (Art. 26), not a per-office hourly price.
+    // Late return follows the TGA regulation (4801, Art. 35), not a per-office hourly price.
     ['التأخير', 'بالساعة حتى 4 ساعات، وبعدها يوم كامل'],
     t.fuelFeeEighth != null && ['الوقود', `يُسلَّم ممتلئ · ${t.fuelFeeEighth} ريال لكل ثُمن ناقص`],
     t.kmPerDay != null && ['الكيلومترات', `${t.kmPerDay} كم يومياً`],
@@ -121,7 +121,7 @@ export default function CarDetails() {
           <div className="aj-kv"><span>{num(car.price)} × {n} {n === 1 ? 'يوم' : n === 2 ? 'يومين' : 'أيام'}</span><span>{num(car.price * n)} ريال</span></div>
           <div className="aj-kv total"><span>الإجمالي</span><span>{num(car.price * n)} ريال</span></div>
           {free ? (
-            <button type="button" className="aj-btn aj-btn-ink aj-btn-block" onClick={() => go(`/checkout/${car.id}?from=${from}&to=${to}`)}>احجز</button>
+            <button type="button" className="aj-btn aj-btn-ink aj-btn-block" onClick={() => go(`/checkout/${car.id}?from=${from}&to=${to}`, { state: DEMO ? null : { offer: apiCar.offer } })}>احجز</button>
           ) : !DEMO && apiAvail.loading ? (
             <p className="aj-muted aj-small" role="status">نتأكد من التوفر…</p>
           ) : (

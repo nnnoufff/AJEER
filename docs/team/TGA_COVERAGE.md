@@ -16,25 +16,25 @@ text under `data/raw/policy/REG-TGA-PRIVATE/tga_regulation/` (git-ignored) and i
 | Article | Rule | In AJEER |
 |---|---|---|
 | 31 | Contract lists insurance type and deductible | Office terms; shown on the car page and at checkout |
-| 31 | Odometer reading and allowed km | **Added:** odometer at pickup |
-| 31 | Fuel type and amount, refuel policy | **Added:** fuel reading at pickup |
+| 31 | Odometer reading and allowed km | Odometer at pickup (`pickup_odometer_km`); km over the limit charged at return |
+| 31 | Fuel type and amount, refuel policy | Fuel at pickup (`pickup_fuel_eighths`); missing fuel measured from it |
 | 31 | Condition of the car, inside and out, at pickup | 8 guided photos, locked with a hash |
 | 31 | Extension: possible or not, notice needed | Office terms (`extension_notice_hours`); agent answers |
 | 31 | Allowed late hours (grace) | **Missing in the terms** — Member 2/3: add `late_grace_hours` |
 | 31, 35 | Early return policy | `calc_fees(early_return)` when the office's terms give one |
-| 34 | Extension needs the office's approval before the end | Agent says the office confirms; **added:** extension request |
+| 34 | Extension needs the office's approval before the end | Agent gives the cost and says the office confirms. **Missing:** an extension request the office accepts in the app |
 | 35 | Late fee: ≤4 h → (daily × hours / 24) × 2, any part of an hour = 1 h; >4 h → 100% of a day | Decision `/fees` (`late_return`) |
 | 40 | Office bears consumable parts, towing a broken car, oil change within the contract km — unless misuse is proven | Agent answers from the article; liability rule "normal wear → office" |
-| 40 | Not less than a quarter tank at handover | **Added:** pickup warns below 2/8 |
+| 40 | Not less than a quarter tank at handover | Pickup page warns below 2/8 |
 | 40 | No charge that is not in the contract | Decision charges only contract items |
-| 42 | Insurance type and deductible disclosed in the contract, renter signs | **Added:** checkout shows both and asks the renter to accept |
+| 42 | Insurance type and deductible disclosed in the contract, renter signs | Checkout shows both; the renter ticks acceptance before paying |
 | 45, 46 | Renter returns the car in the same state; pays deductible, misuse damage, fuel, fines | Liability rules R1–R5 |
-| 47 | Online booking: clear price and cancellation policy, renter acknowledges both before booking | **Added:** acknowledgement at checkout |
+| 47 | Online booking: clear price and cancellation policy, renter acknowledges both before booking | Checkout shows the cancellation policy; acceptance required |
 | 47 | Booking reference number | Rental id shown as the booking number |
-| 47 | Refund when the booking is cancelled or not carried out | Office reject → refund; **added:** renter cancel before acceptance → refund |
+| 47 | Refund when the booking is cancelled or not carried out | Office reject → refund; renter cancels before acceptance → `cancelled`, refund |
 | 47 | Check the renter meets Art. 39 (valid ID, licence) before booking | **Missing:** licence expiry not collected (later) |
 | 33 | Clearance (مخالصة) when nothing is owed | Closed report = clearance; a printable copy is later |
-| 56 | Dispute on damage → assessed by an appraiser accredited by the Saudi Authority for Accredited Valuers (تقييم); the party at fault pays the report | **Added:** dispute screen and agent say this. AJEER never estimates a repair cost |
+| 56 | Dispute on damage → assessed by an appraiser accredited by the Saudi Authority for Accredited Valuers (تقييم); the party at fault pays the report | The dispute screen says this; the agent cites it. AJEER never estimates a repair cost |
 
 Out of scope: licensing, operating cards, hourly rental with a driver, penalties against offices (the violation tables
 are indexed separately as `REG-TGA-VIOL-*`, numbers unverified).

@@ -11,6 +11,8 @@ export const login = (phone, password, role = 'renter') => postJson(`${g}/auth/l
 // Offices and cars
 export const listCompanies = () => request(`${g}/companies`)
 export const companyCars = (companyId) => request(`${g}/companies/${companyId}/cars`)
+// The office's terms (PolicyTerms), read through the gateway: the policy service is internal.
+export const companyTerms = (companyId) => request(`${g}/companies/${companyId}/terms`)
 export const addCar = (companyId, car) => postJson(`${g}/companies/${companyId}/cars`, car)
 export const setCarStatus = (carId, status) => postJson(`${g}/cars/${carId}/status`, { status })
 
@@ -32,7 +34,11 @@ export const companyRentals = (companyId, status) =>
 export const officeDashboard = (companyId) => request(`${g}/companies/${companyId}/dashboard`)
 export const acceptRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/accept`, {})
 export const rejectRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/reject`, {})
-export const acknowledgePickup = (rentalId) => postJson(`${g}/rentals/${rentalId}/pickup/acknowledge`, {})
+// Renter cancels before the office accepts -> cancelled, booking payment refunded.
+export const cancelRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/cancel`, {})
+// The renter acknowledges the pickup report with the car's odometer and fuel (both are part of the contract).
+export const acknowledgePickup = (rentalId, { odometerKm, fuelEighths }) =>
+  postJson(`${g}/rentals/${rentalId}/pickup/acknowledge`, { odometer_km: odometerKm, fuel_eighths: fuelEighths })
 
 // Photos: pickup and return use the same 8 guided views.
 export function uploadPhoto(rentalId, { stage, view, takenAt, lat, lng, deviceId, file }) {
@@ -46,6 +52,9 @@ export function uploadPhoto(rentalId, { stage, view, takenAt, lat, lng, deviceId
   form.append('photo', file)
   return request(`${g}/rentals/${rentalId}/photos`, { method: 'POST', body: form })
 }
+
+// Damage check of a stored photo (the gateway sends the locked photo to vision; the page never calls vision itself).
+export const inspectPhoto = (rentalId, stage, view) => postJson(`${g}/rentals/${rentalId}/photos/${stage}/${view}/inspect`, {})
 
 // Return: renter submits readings after the 8 photos; the office receives the car (builds the report).
 export const submitReturn = (rentalId, { odometerKm, fuelEighths }) =>

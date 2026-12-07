@@ -17,6 +17,9 @@ export function RoleSwitch({ role, setRole }) {
   )
 }
 
+// Back to the page that asked for a login (e.g. checkout). Only a path on this site, and only for a renter.
+export const safeNext = (next, role) => (role === 'renter' && next && next.startsWith('/') && !next.startsWith('//') ? next : null)
+
 // Arabic digits -> Latin, digits only (the gateway also accepts +966).
 export const digits = (v) => v.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '')
 
@@ -81,7 +84,7 @@ export default function Login() {
         setBusy(false)
       }
     }
-    go(role === 'office' ? '/office' : '/my/bookings')
+    go(safeNext(p.get('next'), role) ?? (role === 'office' ? '/office' : '/my/bookings'))
   }
 
   return (

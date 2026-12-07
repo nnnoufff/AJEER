@@ -17,8 +17,9 @@ from ajeer_contracts.vision import Damage
 CONFIDENCE_THRESHOLD = 0.75
 
 RENTAL_MOVES = {
-    RentalStatus.requested: {RentalStatus.contracted, RentalStatus.rejected},  # office accepts or rejects
+    RentalStatus.requested: {RentalStatus.contracted, RentalStatus.rejected, RentalStatus.cancelled},  # office accepts or rejects; renter cancels
     RentalStatus.rejected: set(),
+    RentalStatus.cancelled: set(),
     RentalStatus.contracted: {RentalStatus.active},  # renter acknowledged the pickup report
     RentalStatus.active: {RentalStatus.returned},  # office received the car
     RentalStatus.returned: {RentalStatus.closed},  # report closed, Tajeer contract closed

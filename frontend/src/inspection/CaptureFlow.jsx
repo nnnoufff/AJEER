@@ -2,8 +2,7 @@
 // Camera only: the input asks for the rear camera (capture="environment"); phones open the camera, not the gallery.
 // Every photo is locked by the gateway (sha256, write-once), so a stored photo cannot be retaken.
 import { useRef, useState } from 'react'
-import { uploadPhoto } from '../api/gateway.js'
-import { inspect } from '../api/vision.js'
+import { inspectPhoto, uploadPhoto } from '../api/gateway.js'
 import { Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -23,10 +22,11 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
   const busy = shot && (shot.state === 'uploading' || shot.state === 'inspecting')
   const canShoot = geoReady && !locked && !busy && (!shot || shot.state === 'error')
 
-  async function runInspect(v, file) {
+  // The gateway inspects the photo it locked (hash checked), so the result is about the stored photo.
+  async function runInspect(v) {
     setShot(v, { state: 'inspecting', inspectError: false })
     try {
-      const res = await inspect(rentalId, v, file)
+      const res = await inspectPhoto(rentalId, stage, v)
       setShot(v, { state: 'done', damages: res.damages ?? [] })
     } catch {
       setShot(v, { state: 'done', damages: [], inspectError: true })
@@ -49,7 +49,7 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
       setShot(v, { state: 'error', error: 'تعذّر رفع الصورة. تأكد من الاتصال وصوّر مرة ثانية.' })
       return
     }
-    if (inspectEach) await runInspect(v, file)
+    if (inspectEach) await runInspect(v)
     const next = CAPTURE_ORDER.findIndex((x, i) => i !== idx && !shots[x])
     if (next >= 0) setIdx(next)
   }
@@ -107,7 +107,7 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
           {shot?.inspectError && (
             <p className="ins-err">
               الصورة محفوظة، لكن تعذّر الفحص الآلي.{' '}
-              <button type="button" className="ins-textbtn" onClick={() => runInspect(view, shot.file)} disabled={!shot.file}>أعد الفحص</button>
+              <button type="button" className="ins-textbtn" onClick={() => runInspect(view)} disabled={!shot.photo}>أعد الفحص</button>
             </p>
           )}
         </div>

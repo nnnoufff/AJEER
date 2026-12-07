@@ -76,6 +76,7 @@ class CarStatusRequest(BaseModel):
 class RentalStatus(str, Enum):
     requested = "requested"  # renter booked and paid; waiting for the office
     rejected = "rejected"  # office rejected; the booking payment is refunded
+    cancelled = "cancelled"  # renter cancelled before the office accepted; the booking payment is refunded
     contracted = "contracted"  # office accepted; Tajeer contract created (mocked)
     active = "active"  # renter acknowledged the pickup report
     returned = "returned"  # office received the car; return report is being reviewed
@@ -94,7 +95,8 @@ class BookingRequest(BaseModel):
 # GET /companies/{company_id}/rentals?status=     (office)  -> RentalsResponse
 # POST /rentals/{rental_id}/accept                (office)  -> Rental (requested -> contracted, Tajeer contract)
 # POST /rentals/{rental_id}/reject                (office)  -> Rental (requested -> rejected, refund)
-# POST /rentals/{rental_id}/pickup/acknowledge    (renter)  -> Rental (contracted -> active)
+# POST /rentals/{rental_id}/cancel               (renter)  -> Rental (requested -> cancelled, refund)
+# POST /rentals/{rental_id}/pickup/acknowledge    (renter, PickupRequest) -> Rental (contracted -> active)
 class Rental(BaseModel):
     rental_id: str
     company_id: str
@@ -112,6 +114,8 @@ class Rental(BaseModel):
     total_sar: float  # days x daily rate, paid at booking
     tajeer_contract_no: str | None = None  # set when the office accepts
     status: RentalStatus = RentalStatus.requested
+    pickup_odometer_km: int | None = None  # at pickup (TGA contract item): extra km = return - pickup
+    pickup_fuel_eighths: int | None = Field(default=None, ge=0, le=8)  # at pickup: missing fuel = pickup - return
     odometer_km: int | None = None  # at return, entered by the renter, checked by the office
     fuel_eighths: int | None = Field(default=None, ge=0, le=8)  # at return
     received_at: datetime | None = None  # when the office received the car (late fees count from end_at)
@@ -119,6 +123,12 @@ class Rental(BaseModel):
 
 class RentalsResponse(BaseModel):
     rentals: list[Rental]
+
+
+# POST /rentals/{rental_id}/pickup/acknowledge: the renter acknowledges the pickup report with the car's readings.
+class PickupRequest(BaseModel):
+    odometer_km: int = Field(ge=0)
+    fuel_eighths: int = Field(ge=0, le=8)
 
 
 # POST /rentals/{rental_id}/return   (renter, after the 8 return photos) -> Rental (still active)

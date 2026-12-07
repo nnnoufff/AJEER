@@ -61,6 +61,8 @@ export function DemoProvider({ children }) {
       // Office: accept (Tajeer contract, mocked) or reject (refund)
       accept: (id) => { patch(id, (b) => ({ ...b, status: 'contracted', tajeer: `TJ-MOCK-${id.replace(/\D/g, '').padStart(6, '0')}` })); toast('تم القبول، وتصدّر عقد تأجير') },
       reject: (id) => { patch(id, (b) => ({ ...b, status: 'rejected' })); toast('تم الرفض، ورجع المبلغ للعميل') },
+      // Renter: cancel before the office accepts -> cancelled, full refund
+      cancel: (id) => { patch(id, (b) => (b.status === 'requested' ? { ...b, status: 'cancelled' } : b)); toast('ألغيت الطلب، ويرجع لك المبلغ كامل') },
 
       // Renter: pickup photos done + acknowledged -> active
       acknowledgePickup: (id) => {

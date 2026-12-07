@@ -92,6 +92,7 @@ export const CARS_BY_ID = (id) => (carIndex ?? Object.fromEntries(CARS.map((c) =
 export const STATUS = {
   requested: { label: 'بانتظار المكتب', tone: 'warn' },
   rejected: { label: 'مرفوض', tone: 'bad' },
+  cancelled: { label: 'ملغي', tone: '' },
   contracted: { label: 'مؤكد', tone: 'ok' },
   active: { label: 'نشط', tone: 'info' },
   returned: { label: 'تم الإرجاع', tone: 'warn' },
@@ -121,5 +122,5 @@ export const DAMAGE_STATE = {
 // Renter-facing progress: 5 steps.
 export const JOURNEY = ['الطلب', 'التأكيد', 'الاستلام', 'الإرجاع', 'الإقفال']
 export function journeyStep(b) {
-  return { requested: 0, rejected: 0, contracted: 1, active: 2, returned: 3, closed: 4 }[b.status]
+  return { requested: 0, rejected: 0, cancelled: 0, contracted: 1, active: 2, returned: 3, closed: 4 }[b.status]
 }

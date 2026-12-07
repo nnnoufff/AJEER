@@ -175,7 +175,7 @@ def test_api_booking_and_errors(api):
     assert r.json()["renter_id"] == RENTER
     rid = r.json()["rental_id"]
     assert api.post("/rentals", json=body, headers=renter).json()["detail"]["code"] == "car_unavailable"
-    assert api.post(f"/rentals/{rid}/pickup/acknowledge", headers=renter).status_code == 409
+    assert api.post(f"/rentals/{rid}/pickup/acknowledge", json={"odometer_km": 41200, "fuel_eighths": 8}, headers=renter).status_code == 409
     assert api.post(f"/rentals/{rid}/accept", headers=renter).status_code == 403  # only the office accepts
     assert api.post(f"/rentals/{rid}/accept", headers=office).json()["status"] == "contracted"
     miss = api.get("/rentals/R-0000-0000", headers=renter)

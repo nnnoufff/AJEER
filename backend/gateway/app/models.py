@@ -84,6 +84,8 @@ class RentalRow(Base):
     total_sar: Mapped[Decimal] = mapped_column(Money)
     tajeer_contract_no: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="requested")  # RentalStatus
+    pickup_odometer_km: Mapped[int | None] = mapped_column(Integer)
+    pickup_fuel_eighths: Mapped[int | None] = mapped_column(Integer)
     odometer_km: Mapped[int | None] = mapped_column(Integer)
     fuel_eighths: Mapped[int | None] = mapped_column(Integer)
     received_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

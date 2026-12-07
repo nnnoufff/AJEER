@@ -1,10 +1,11 @@
 // Member 1 — pickup: guided 8-view capture -> uploadPhoto (stage pickup) + inspect per view
-// -> pickup report (pre-existing damages) -> renter taps "أقر بتقرير الاستلام" -> acknowledgePickup (contracted -> active).
+// -> pickup report (pre-existing damages) -> odometer and fuel -> renter taps "أقر بتقرير الاستلام" -> acknowledgePickup
+// (contracted -> active). The readings are part of the contract (TGA): extra km and missing fuel are measured from them.
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { config } from '../api/config.js'
 import { acknowledgePickup, getRental } from '../api/gateway.js'
-import { Icon } from '../ui/index.js'
+import { Field, FuelPicker, Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import CaptureFlow from './CaptureFlow.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -22,6 +23,9 @@ export default function PickupCapture() {
   const [sel, setSel] = useState(null)
   const [ack, setAck] = useState({ state: 'idle' }) // idle | sending | done | error
   const [agree, setAgree] = useState(false)
+  const [km, setKm] = useState('')
+  const [fuel, setFuel] = useState(0)
+  const readingsOk = /^\d{1,7}$/.test(km) && fuel > 0
 
   useEffect(() => {
     getRental(rentalId).then(setRental).catch(() => setLoadError(true))
@@ -37,7 +41,7 @@ export default function PickupCapture() {
   async function acknowledge() {
     setAck({ state: 'sending' })
     try {
-      const r = await acknowledgePickup(rentalId)
+      const r = await acknowledgePickup(rentalId, { odometerKm: Number(km), fuelEighths: fuel })
       setRental(r)
       setAck({ state: 'done' })
     } catch {
@@ -105,11 +109,26 @@ export default function PickupCapture() {
               </div>
             ) : (
               <>
+                <div className="ins-readings" aria-label="قراءات الاستلام">
+                  <h3 className="aj-h4">قراءات السيارة عند الاستلام</h3>
+                  <p className="aj-muted aj-small">تنكتب في العقد، ومنها تنحسب الكيلومترات الزايدة والوقود الناقص عند التسليم.</p>
+                  <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
+                    <input className="aj-input" inputMode="numeric" dir="ltr" value={km} placeholder="مثال: 45210"
+                      onChange={(e) => setKm(e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 7))} />
+                  </Field>
+                  <div className="aj-field">
+                    <span className="aj-field-l">الوقود</span>
+                    <FuelPicker value={fuel} onChange={setFuel} />
+                  </div>
+                  {fuel > 0 && fuel < 2 && (
+                    <p className="ins-err" role="alert">لائحة الهيئة تلزم المكتب يسلّم السيارة وفيها ربع خزان على الأقل. نبّه الموظف قبل ما تستلم.</p>
+                  )}
+                </div>
                 <label className="ins-check">
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                   <span>اطلعت على الصور والأضرار الموثقة أعلاه، وأقر بأنها حالة السيارة عند الاستلام.</span>
                 </label>
-                <button type="button" className="aj-btn aj-btn-ink" disabled={!agree || ack.state === 'sending' || statusBlocks} onClick={acknowledge}>
+                <button type="button" className="aj-btn aj-btn-ink" disabled={!agree || !readingsOk || ack.state === 'sending' || statusBlocks} onClick={acknowledge}>
                   {ack.state === 'sending' ? 'جاري الإرسال…' : 'أقر بتقرير الاستلام'}
                 </button>
                 {ack.state === 'error' && <p className="ins-err" role="alert">تعذّر إرسال الإقرار. حاول مرة ثانية.</p>}

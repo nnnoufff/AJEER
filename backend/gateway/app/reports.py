@@ -35,7 +35,7 @@ from app.clients import ServiceError, decision_decide, decision_fees, policy_ter
 from app.integrations import tajeer
 from app.models import CarRow, RentalRow, ReportDamageRow, ReturnReportRow
 
-FULL_TANK = 8  # eighths. No fuel reading at pickup in the MVP: the car is handed over full (see the fuel fee).
+FULL_TANK = 8  # eighths. A rental acknowledged before pickup readings existed is taken as handed over full.
 NOT_IN_CONTRACT = "هالمعلومة مو موجودة في عقد المكتب، والمكتب يحددها معك."
 
 
@@ -86,15 +86,23 @@ def _fee(rental_id: str, terms: PolicyTerms, kind: FeeKind, **kw) -> FeeResponse
 
 
 def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse]:
-    """Late return (from end_at to received_at, any part of an hour is an hour) and missing fuel.
-    Extra km needs the pickup odometer, which the MVP does not record yet: not charged."""
+    """Late return (from end_at to received_at, any part of an hour is an hour), missing fuel against the pickup
+    reading, and km over the office's daily limit (return odometer - pickup odometer). Without a pickup odometer
+    extra km is not charged."""
     fees = []
     late_hours = math.ceil((received_at - rental.end_at).total_seconds() / 3600)
     if late_hours > 0:
         fees.append(_fee(rental.rental_id, terms, FeeKind.late_return, hours=late_hours))
-    missing = FULL_TANK - (rental.fuel_eighths if rental.fuel_eighths is not None else FULL_TANK)
+    at_pickup = rental.pickup_fuel_eighths if rental.pickup_fuel_eighths is not None else FULL_TANK
+    missing = at_pickup - (rental.fuel_eighths if rental.fuel_eighths is not None else at_pickup)
     if missing > 0:
         fees.append(_fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing))
+    if rental.pickup_odometer_km is not None and rental.odometer_km is not None and terms.km_limit_per_day:
+        driven = max(0, rental.odometer_km - rental.pickup_odometer_km)
+        days = db.rental_days(rental.start_at, rental.end_at)
+        extra = driven - terms.km_limit_per_day * days
+        if extra > 0:
+            fees.append(_fee(rental.rental_id, terms, FeeKind.extra_km, extra_km=extra, days=days))
     return fees
 
 

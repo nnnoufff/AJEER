@@ -100,6 +100,7 @@ function SettlementDemo() {
       )}
       {modal === 'dispute' && (
         <Modal title="اعتراض على التقرير" onClose={() => setModal(null)}>
+          <p className="aj-muted aj-small">إذا ما اتفقتوا على تقدير الضرر، لائحة الهيئة (المادة 56) تلزم المكتب يقدّره عن طريق جهة تقييم معتمدة من الهيئة السعودية للمقيمين المعتمدين، والمتسبب بالضرر يتحمل تكلفة التقرير.</p>
           <Field label="وش السبب؟"><textarea className="aj-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!reason.trim()} onClick={() => { dispute(b.id, reason.trim()); setModal(null) }}>أرسل الاعتراض</button>
         </Modal>

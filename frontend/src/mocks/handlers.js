@@ -51,6 +51,7 @@ export const handlers = [
 
   http.get(`${g}/companies`, ok(companies)),
   http.get(`${g}/companies/:companyId/cars`, ok(cars)),
+  http.get(`${g}/companies/:companyId/terms`, ({ params }) => HttpResponse.json(TERMS[params.companyId] ?? terms1)),
   http.post(`${g}/companies/:companyId/cars`, async ({ request }) => HttpResponse.json(await request.json())),
   http.post(`${g}/cars/:carId/status`, async ({ params, request }) => {
     const car = cars.cars.find((c) => c.car_id === params.carId) ?? cars.cars[0]
@@ -68,7 +69,13 @@ export const handlers = [
   http.get(`${g}/rentals/:rentalId`, ok(rental)),
   http.post(`${g}/rentals/:rentalId/accept`, ok(withStatus(rental, 'contracted'))),
   http.post(`${g}/rentals/:rentalId/reject`, ok(withStatus(rental, 'rejected', { tajeer_contract_no: null }))),
-  http.post(`${g}/rentals/:rentalId/pickup/acknowledge`, ok(withStatus(rental, 'active'))),
+  http.post(`${g}/rentals/:rentalId/cancel`, ok(withStatus(rental, 'cancelled', { tajeer_contract_no: null }))),
+  http.post(`${g}/rentals/:rentalId/pickup/acknowledge`, async ({ request }) => {
+    const b = await request.json()
+    return HttpResponse.json(withStatus(rental, 'active', { pickup_odometer_km: b.odometer_km, pickup_fuel_eighths: b.fuel_eighths }))
+  }),
+  http.post(`${g}/rentals/:rentalId/photos/:stage/:view/inspect`, ({ params }) =>
+    HttpResponse.json({ ...inspect, rental_id: params.rentalId, view: params.view })),
   http.post(`${g}/rentals/:rentalId/photos`, ok(photo)),
   http.post(`${g}/rentals/:rentalId/return`, async ({ request }) => {
     const body = await request.json()

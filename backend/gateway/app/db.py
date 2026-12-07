@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -27,6 +27,7 @@ from ajeer_contracts.gateway import (
     OfficeDashboard,
     PaymentPurpose,
     PaymentStatus,
+    PickupRequest,
     Rental,
     RentalStatus,
     ReturnRequest,
@@ -38,7 +39,7 @@ from app.config import settings
 from app.integrations import payment, tajeer
 from app.models import AuditRow, Base, CarRow, CompanyRow, CounterRow, PaymentRow, RentalRow, UserRow
 
-# Bookings in these statuses hold the car for their dates. rejected and closed free it.
+# Bookings in these statuses hold the car for their dates. rejected, cancelled and closed free it.
 SEED_OFFICES = Path(__file__).with_name("seed_offices.json")
 HOLDS_CAR = (RentalStatus.requested, RentalStatus.contracted, RentalStatus.active, RentalStatus.returned)
 # The office day (dashboard "today") is in Saudi time.
@@ -80,7 +81,19 @@ def configure(url: str | None = None) -> Engine:
     _engine = create_engine(url, **kw)
     _sessions = sessionmaker(_engine, expire_on_commit=False)
     Base.metadata.create_all(_engine)
+    _add_missing_columns(_engine)
     return _engine
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """create_all() never changes an existing table: add the nullable columns that came later (no migration tool
+    in the MVP). Only nullable columns without a default may be added this way."""
+    have = {t: {c["name"] for c in inspect(engine).get_columns(t)} for t in inspect(engine).get_table_names()}
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            for col in table.columns:
+                if table.name in have and col.name not in have[table.name] and col.nullable:
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'))
 
 
 @contextmanager
@@ -284,7 +297,8 @@ def _rental(s: Session, row: RentalRow) -> Rental:
                   renter_id=row.renter_id, renter_name=renter.name, car_make=car.make, car_model=car.model,
                   car_year=car.year, plate=car.plate, insurance_type=row.insurance_type, start_at=row.start_at,
                   end_at=row.end_at, total_sar=float(row.total_sar), tajeer_contract_no=row.tajeer_contract_no,
-                  status=row.status, odometer_km=row.odometer_km, fuel_eighths=row.fuel_eighths,
+                  status=row.status, pickup_odometer_km=row.pickup_odometer_km,
+                  pickup_fuel_eighths=row.pickup_fuel_eighths, odometer_km=row.odometer_km, fuel_eighths=row.fuel_eighths,
                   received_at=row.received_at)
 
 
@@ -340,6 +354,17 @@ def _move(s: Session, row: RentalRow, status: RentalStatus, actor_id: str | None
     row.status = status.value
 
 
+def acknowledge_pickup(rental_id: str, req: PickupRequest) -> Rental:
+    """contracted -> active with the car's odometer and fuel at pickup (TGA: both are part of the contract).
+    Extra km and missing fuel at return are measured from these readings."""
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, RentalStatus.active, row.renter_id)
+        row.pickup_odometer_km, row.pickup_fuel_eighths = req.odometer_km, req.fuel_eighths
+        s.get(CarRow, row.car_id).status = CarStatus.rented.value
+        return _rental(s, row)
+
+
 def set_rental_status(rental_id: str, status: RentalStatus) -> Rental:
     """Uses lifecycle.move_rental, so only allowed moves are stored. active -> the car is rented."""
     with session() as s:
@@ -359,18 +384,32 @@ def accept_rental(rental_id: str) -> Rental:
         return _rental(s, row)
 
 
+def _refund_booking(s: Session, rental_id: str, actor_id: str | None) -> None:
+    paid = s.scalars(select(PaymentRow).where(PaymentRow.rental_id == rental_id,
+                                              PaymentRow.purpose == PaymentPurpose.booking.value,
+                                              PaymentRow.status == PaymentStatus.paid.value))
+    for p in paid:
+        payment.refund(p.provider_ref, float(p.amount_sar))
+        p.status = PaymentStatus.refunded.value
+        _audit(s, "payment_refunded", actor_id, {"payment_id": p.payment_id, "rental_id": rental_id})
+
+
 def reject_rental(rental_id: str) -> Rental:
     """requested -> rejected: integrations.payment.refund for the booking payment."""
     with session() as s:
         row = _get(s, RentalRow, rental_id, "rental")
         _move(s, row, RentalStatus.rejected)
-        paid = s.scalars(select(PaymentRow).where(PaymentRow.rental_id == rental_id,
-                                                  PaymentRow.purpose == PaymentPurpose.booking.value,
-                                                  PaymentRow.status == PaymentStatus.paid.value))
-        for p in paid:
-            payment.refund(p.provider_ref, float(p.amount_sar))
-            p.status = PaymentStatus.refunded.value
-            _audit(s, "payment_refunded", None, {"payment_id": p.payment_id, "rental_id": rental_id})
+        _refund_booking(s, rental_id, None)
+        return _rental(s, row)
+
+
+def cancel_rental(rental_id: str) -> Rental:
+    """requested -> cancelled by the renter before the office accepted: full refund (TGA: a booking that is cancelled
+    or not carried out is refunded). After the office accepts, a cancellation goes through the office."""
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, RentalStatus.cancelled, row.renter_id)
+        _refund_booking(s, rental_id, row.renter_id)
         return _rental(s, row)
 
 

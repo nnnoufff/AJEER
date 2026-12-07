@@ -16,11 +16,12 @@ from ajeer_contracts.gateway import (
     PaymentStatus,
     PhotoStage,
     PhotoStatus,
+    PickupRequest,
     RentalStatus,
     ReturnRequest,
 )
 from ajeer_contracts.policy import PolicyTerms
-from ajeer_contracts.vision import CompareResponse, Damage
+from ajeer_contracts.vision import CompareResponse, Damage, InspectResponse
 from app import db, main, payments, reports, storage
 from app.clients import ServiceError
 from app.config import settings
@@ -310,3 +311,60 @@ def test_api_photo_upload_serving_and_report(monkeypatch):
     assert api.get(f"/rentals/{r.rental_id}/report", headers=me).json()["detail"]["code"] == "report_not_found"
     bad = api.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("x.jpg", b"text", "image/jpeg")}, headers=me)
     assert bad.status_code == 409 and bad.json()["detail"]["code"] == "bad_image"
+    # Inspection goes through the gateway: only the stored, hash-checked photo is sent to vision.
+    sent = []
+    monkeypatch.setattr(main.clients, "vision_inspect", lambda rid, view, data: sent.append(data) or InspectResponse(
+        rental_id=rid, view=view, damages=[dmg(1, View.front, False)]))
+    ok = api.post(f"/rentals/{r.rental_id}/photos/pickup/front/inspect", headers=me)
+    assert ok.status_code == 200 and ok.json()["damages"][0]["damage_id"] == "d-001" and sent == [JPEG]
+    missing = api.post(f"/rentals/{r.rental_id}/photos/pickup/rear/inspect", headers=me)
+    assert missing.status_code == 404 and missing.json()["detail"]["code"] == "photo_not_found"
+    assert api.post(f"/rentals/{r.rental_id}/photos/pickup/front/inspect").status_code == 401
+
+
+# ---------- pickup readings and cancellation ----------
+
+def test_fuel_and_extra_km_are_measured_from_the_pickup_readings(monkeypatch):
+    """Fuel is missing against the pickup reading (not a full tank); km over the daily limit are charged."""
+    monkeypatch.setattr(reports, "policy_terms", lambda cid: PolicyTerms(
+        company_id=cid, insurance_type="comprehensive", deductible_sar=2000, daily_rate_sar=180,
+        km_limit_per_day=300, extra_km_fee_sar=0.5))
+    end = NOW + timedelta(hours=1)
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=end - timedelta(days=2), end_at=end), InsuranceType.comprehensive)
+    db.accept_rental(r.rental_id)
+    for v in View:
+        upload(r.rental_id, PhotoStage.pickup, v)
+    active = db.acknowledge_pickup(r.rental_id, PickupRequest(odometer_km=11000, fuel_eighths=5))
+    assert active.status is RentalStatus.active and active.pickup_odometer_km == 11000 and active.pickup_fuel_eighths == 5
+    for v in View:
+        upload(r.rental_id, PhotoStage.return_, v)
+    db.save_return_readings(r.rental_id, ReturnRequest(odometer_km=11700, fuel_eighths=4))  # 700 km, limit 600
+    calls.clear()
+    reports.create_on_receive(r.rental_id, office_user_id=None)
+    fees = [c for c in calls if c[0] == "fees"]
+    assert ("fees", "fuel", 0, 1) in fees  # 5/8 at pickup, 4/8 at return: one eighth, not four
+    assert any(c[1] == "extra_km" for c in fees)
+
+
+def test_renter_cancels_before_acceptance_and_is_refunded():
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=NOW + timedelta(days=3), end_at=NOW + timedelta(days=5)), InsuranceType.comprehensive)
+    p = payments.pay(PaymentRequest(rental_id=r.rental_id, purpose=PaymentPurpose.booking), "U-002")
+    assert p.status is PaymentStatus.paid
+    assert db.cancel_rental(r.rental_id).status is RentalStatus.cancelled
+    assert db.car_available(CAMRY, r.start_at, r.end_at)  # the dates are free again
+    with pytest.raises(InvalidTransition):
+        db.cancel_rental(r.rental_id)
+    r2 = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=r.start_at, end_at=r.end_at), InsuranceType.comprehensive)
+    db.accept_rental(r2.rental_id)
+    with pytest.raises(InvalidTransition):  # after the office accepted, cancelling goes through the office
+        db.cancel_rental(r2.rental_id)
+    from app.models import PaymentRow
+    with db.session() as s:
+        assert s.get(PaymentRow, p.payment_id).status == PaymentStatus.refunded.value
+
+
+def test_office_terms_are_read_through_the_gateway(monkeypatch):
+    monkeypatch.setattr(main.settings, "mock", False)
+    monkeypatch.setattr(main, "policy_terms", lambda cid: PolicyTerms(company_id=cid, insurance_type="comprehensive", deductible_sar=2000))
+    r = TestClient(main.app).get("/companies/CO-01/terms")
+    assert r.status_code == 200 and r.json()["deductible_sar"] == 2000

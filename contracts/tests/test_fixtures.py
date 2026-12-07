@@ -57,3 +57,14 @@ def test_chat_search_carries_the_filters():
     r = gateway.ChatResponse.model_validate(load_fixture("gateway/chat_search.json"))
     assert r.search is not None and r.search.max_daily_rate_sar == 200
     assert all(o.within_budget == (o.car.daily_rate_sar <= 200) for o in r.offers)
+
+
+def test_pickup_readings_and_cancel():
+    """Pickup odometer and fuel are kept on the rental (extra km and missing fuel are measured from them);
+    a renter may cancel before the office accepts."""
+    r = gateway.Rental.model_validate({**load_fixture("gateway/rental.json"), "pickup_odometer_km": 41200, "pickup_fuel_eighths": 8})
+    assert r.pickup_odometer_km == 41200
+    assert gateway.RentalStatus("cancelled") is gateway.RentalStatus.cancelled
+    gateway.PickupRequest(odometer_km=41200, fuel_eighths=6)
+    with pytest.raises(ValueError):
+        gateway.PickupRequest(odometer_km=41200, fuel_eighths=9)
