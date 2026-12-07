@@ -2,7 +2,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CarOutline, Icon, useReveal } from '../ui/index.js'
-import { CARS, img } from '../demo/data.js'
+import { CARS, PHOTOS, img } from '../demo/data.js'
+import { config } from '../api/config.js'
 import { DEFAULT_FROM, DEFAULT_TO } from '../demo/dates.js'
 import { ROUTES } from './routes.js'
 import './home.css'
@@ -111,9 +112,13 @@ export default function Home() {
           <div className="aj-hero-media">
             <span className="aj-hero-band" aria-hidden="true" />
             <div className="aj-stage">
-              <Suspense fallback={null}>
-                <CarModel className="aj-stage-canvas" />
-              </Suspense>
+              {config.car3d ? (
+                <Suspense fallback={null}>
+                  <CarModel className="aj-stage-canvas" />
+                </Suspense>
+              ) : (
+                <img className="aj-stage-canvas aj-stage-photo" src={img(PHOTOS.lcWhite, 1200)} alt="" />
+              )}
             </div>
             <div className="aj-float aj-float-a"><span>{Icon.camera}</span>توثيق حالة السيارة<br />بالذكاء الاصطناعي</div>
             <div className="aj-float aj-float-b"><span>{Icon.shieldCheck}</span>كل مبلغ مع<br />بنده من العقد</div>

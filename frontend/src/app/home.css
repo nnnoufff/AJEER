@@ -15,6 +15,7 @@
 .aj-hero-band { position: absolute; inset: 4% 22% 8% 8%; background: linear-gradient(160deg, #f1e4d5, #f8efe6); transform: skewX(-24deg); border-radius: 18px; }
 .aj-hero-media .aj-stage { background: none; }
 .aj-hero-media .aj-stage::before { display: none; }
+.aj-stage-photo { object-fit: cover; border-radius: var(--radius-md); cursor: default; }
 .aj-float { position: absolute; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(255, 255, 255, 0.92); border-radius: 16px; box-shadow: 0 18px 40px -22px rgba(42, 23, 18, 0.35); font-size: 14px; font-weight: 500; line-height: 1.5; }
 .aj-float span { color: var(--accent); display: grid; }
 .aj-float span svg { width: 26px; height: 26px; }
