@@ -2,9 +2,10 @@
 
 Flow: office presses "received" -> rental returned, car awaiting_review
 -> vision /compare on the 8 pickup and 8 return photos -> one ReportDamage per damage (lifecycle.damage_status)
--> photo hashes verified (tampered -> excluded) -> fees from decision /fees (late return, fuel, extra km)
+-> photo hashes verified (tampered -> excluded) -> fees from decision /fees (late or early return, fuel, extra km)
 -> office reviews each new / needs_confirmation damage and enters the repair cost -> decision /decide
--> office approves -> renter pays (closed) or disputes.
+-> office approves -> renter pays (closed) or disputes. A total below 0 (early-return refund larger than the charges)
+   is refunded to the renter and the report closes.
 AJEER never estimates a repair cost: the office enters it, and decision caps the renter's share by the contract.
 
 A value the office's policy does not give is never guessed: the fee line says it is not in the contract
@@ -21,6 +22,8 @@ from ajeer_contracts.common import CarStatus, View
 from ajeer_contracts.decision import DecideRequest, DecideResponse, FeeKind, FeeRequest, FeeResponse
 from ajeer_contracts.gateway import (
     DamageStatus,
+    PaymentPurpose,
+    PaymentStatus,
     PhotoStage,
     PhotoStatus,
     RentalStatus,
@@ -33,8 +36,9 @@ from ajeer_contracts.vision import CompareRequest, Damage
 from app import db, lifecycle, storage
 from app.clients import ServiceError, decision_decide, decision_fees, policy_terms, vision_compare
 from app.config import settings
+from app.integrations import payment as provider
 from app.integrations import tajeer
-from app.models import CarRow, RentalRow, ReportDamageRow, ReturnReportRow
+from app.models import CarRow, PaymentRow, RentalRow, ReportDamageRow, ReturnReportRow
 
 FULL_TANK = 8  # eighths. A rental acknowledged before pickup readings existed is taken as handed over full.
 NOT_IN_CONTRACT = "هالمعلومة مو موجودة في عقد المكتب، والمكتب يحددها معك."
@@ -104,13 +108,17 @@ def _fuel_fee(rental, terms: PolicyTerms, missing: int) -> FeeResponse:
 
 
 def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse]:
-    """Late return (from end_at to received_at, any part of an hour is an hour), missing fuel against the pickup
+    """Late return (from end_at to received_at, any part of an hour is an hour), early return (whole unused days:
+    a refund only if the office's policy allows one, otherwise a 0 line that says so), missing fuel against the pickup
     reading, and km over the office's daily limit (return odometer - pickup odometer). Without a pickup odometer
     extra km is not charged."""
     fees = []
     late_hours = math.ceil((received_at - rental.end_at).total_seconds() / 3600)
     if late_hours > 0:
         fees.append(_fee(rental.rental_id, terms, FeeKind.late_return, hours=late_hours))
+    unused_days = unused_days_of(rental, received_at)
+    if unused_days > 0:
+        fees.append(_fee(rental.rental_id, terms, FeeKind.early_return, days=unused_days))
     at_pickup = rental.pickup_fuel_eighths if rental.pickup_fuel_eighths is not None else FULL_TANK
     missing = at_pickup - (rental.fuel_eighths if rental.fuel_eighths is not None else at_pickup)
     if missing > 0:
@@ -122,6 +130,26 @@ def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse
         if extra > 0:
             fees.append(_fee(rental.rental_id, terms, FeeKind.extra_km, extra_km=extra, days=days))
     return fees
+
+
+def unused_days_of(rental, at: datetime) -> int:
+    """Whole days left between `at` and the booked return time (a part of a day is not refunded)."""
+    return max(0, math.floor((rental.end_at - at).total_seconds() / 86400))
+
+
+def _refund_balance(s, rental_id: str, amount_sar: float, actor_id: str | None) -> None:
+    """The report total is below 0: give the difference back on the booking payment (test provider)."""
+    booking = s.scalar(select(PaymentRow).where(PaymentRow.rental_id == rental_id,
+                                                PaymentRow.purpose == PaymentPurpose.booking.value,
+                                                PaymentRow.status == PaymentStatus.paid.value))
+    amount = round(min(amount_sar, float(booking.amount_sar)) if booking else 0, 2)
+    if amount <= 0:
+        return
+    ref = provider.refund(booking.provider_ref, amount).provider_ref
+    s.add(PaymentRow(payment_id=db._next_id(s, PaymentRow, "payment", "PAY-{:06d}"), rental_id=rental_id,
+                     purpose=PaymentPurpose.return_report.value, amount_sar=Decimal(str(amount)),
+                     status=PaymentStatus.refunded.value, provider_ref=ref, created_at=datetime.now(timezone.utc)))
+    db._audit(s, "early_return_refunded", actor_id, {"rental_id": rental_id, "amount_sar": amount})
 
 
 def _total(s, row: ReturnReportRow) -> None:
@@ -245,6 +273,8 @@ def approve(report_id: str, office_user_id: str | None) -> ReturnReport:
         db._audit(s, "report_approved", office_user_id, {"report_id": report_id, "status": status.value,
                                                          "total_sar": rep.renter_total_sar})
         if status is ReportStatus.closed:
+            if rep.renter_total_sar < 0:
+                _refund_balance(s, row.rental_id, -rep.renter_total_sar, office_user_id)
             _close_rental(s, row.rental_id, office_user_id)
         return _report(s, row)
 

@@ -165,7 +165,7 @@ export default function DamageReviewApi() {
               <tbody>
                 <tr><td>العداد</td><td className="num">—</td><td className="num">{rental.odometer_km != null ? num(rental.odometer_km) : '—'}</td></tr>
                 <tr><td>الوقود</td><td className="num">—</td><td className="num">{rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—'}</td></tr>
-                <tr><td>الوقت</td><td className="num">{fTime(rental.end_at)}</td><td className="num">{rental.received_at ? fTime(rental.received_at) : '—'}</td></tr>
+                <tr><td>الموعد</td><td className="num">{fDate(rental.end_at)} {fTime(rental.end_at)}</td><td className="num">{rental.received_at ? `${fDate(rental.received_at)} ${fTime(rental.received_at)}` : '—'}</td></tr>
               </tbody>
             </table>
           </section>

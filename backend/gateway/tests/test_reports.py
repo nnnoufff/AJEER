@@ -66,6 +66,9 @@ def fake_fees(req):
         if per is None:  # like decision /fees: no price, no fee
             raise ServiceError("decision", 422, "http_422", "policy has no fuel_fee_per_eighth_sar")
         return FeeResponse(kind=req.kind, amount_sar=req.fuel_eighths_missing * per, breakdown=[f"{req.fuel_eighths_missing}/8"])
+    if req.kind is FeeKind.early_return:  # like decision /fees: refund only when the policy allows it
+        amount = -req.days * req.terms.daily_rate_sar if req.terms.early_return_refund else 0
+        return FeeResponse(kind=req.kind, amount_sar=amount, breakdown=[f"{req.days} أيام"])
     return FeeResponse(kind=req.kind, amount_sar=req.hours * 15, breakdown=[f"{req.hours} ساعات"])
 
 
@@ -396,3 +399,63 @@ def test_without_db_copy_a_lost_photo_is_tampered():
     os.chmod(storage.file_path(p.url), 0o644)
     storage.file_path(p.url).unlink()
     assert storage.verify_photo(p.photo_id) is PhotoStatus.tampered
+
+
+# ---------- early return ----------
+
+def early_rental(days_early: int, refund: bool, monkeypatch, damages=()):
+    """A 4-day rental, paid, sent back `days_early` days (and a few hours) before its end."""
+    monkeypatch.setattr(reports, "policy_terms", lambda cid: PolicyTerms(
+        company_id=cid, insurance_type="comprehensive", deductible_sar=2000, daily_rate_sar=180,
+        early_return_refund=refund))
+    monkeypatch.setattr(reports, "vision_compare", lambda req: CompareResponse(rental_id=req.rental_id, damages=list(damages)))
+    end = NOW + timedelta(days=days_early, hours=3)
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=end - timedelta(days=4), end_at=end), InsuranceType.comprehensive)
+    payments.pay(PaymentRequest(rental_id=r.rental_id, purpose=PaymentPurpose.booking), "U-002")
+    db.accept_rental(r.rental_id)
+    for v in View:
+        upload(r.rental_id, PhotoStage.pickup, v)
+    db.set_rental_status(r.rental_id, RentalStatus.active)
+    for v in View:
+        upload(r.rental_id, PhotoStage.return_, v)
+    db.save_return_readings(r.rental_id, ReturnRequest(odometer_km=12000, fuel_eighths=8))
+    return r.rental_id
+
+
+def test_early_return_shows_on_the_office_dashboard(monkeypatch):
+    rid = early_rental(2, False, monkeypatch)
+    day = db.dashboard(db.get_rental(rid).company_id, NOW)
+    assert rid in [r.rental_id for r in day.returns_today]
+
+
+def test_early_return_without_refund_closes_with_a_zero_line(monkeypatch):
+    rid = early_rental(2, False, monkeypatch)
+    rep = reports.create_on_receive(rid, None)
+    early = [f for f in rep.fees if f.kind is FeeKind.early_return]
+    assert len(early) == 1 and early[0].amount_sar == 0 and ("fees", "early_return", 0, 0) in calls
+    rep = reports.approve(rep.report_id, "U-101")
+    assert rep.status.value == "closed" and db.get_rental(rid).status is RentalStatus.closed
+
+
+def test_early_return_refund_is_paid_back_at_approval(monkeypatch):
+    rid = early_rental(2, True, monkeypatch)  # 2 whole unused days x 180
+    rep = reports.create_on_receive(rid, None)
+    assert rep.renter_total_sar == -360
+    rep = reports.approve(rep.report_id, "U-101")
+    assert rep.status.value == "closed" and db.get_car(CAMRY).status is CarStatus.available
+    income = db.company_income(db.get_rental(rid).company_id, NOW - timedelta(days=1))
+    assert income["refunded_sar"] == 360 and income["bookings_paid_sar"] == 720
+
+
+def test_early_return_refund_is_netted_against_a_damage(monkeypatch):
+    rid = early_rental(2, True, monkeypatch, damages=[dmg(1, View.rear_right, True)])
+    rep = reports.create_on_receive(rid, None)
+    rep = reports.review_damage(rep.report_id, "d-001", True, 500, None)
+    assert rep.renter_total_sar == 140  # 500 damage - 360 refund
+    assert reports.approve(rep.report_id, "U-101").status.value == "awaiting_renter"
+
+
+def test_less_than_a_day_early_is_not_an_early_return(monkeypatch):
+    rid = early_rental(0, True, monkeypatch)
+    rep = reports.create_on_receive(rid, None)
+    assert not [f for f in rep.fees if f.kind is FeeKind.early_return]

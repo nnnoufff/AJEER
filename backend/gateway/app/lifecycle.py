@@ -96,5 +96,5 @@ def renter_total(items: list[ReportDamage], fees: list[FeeResponse]) -> float:
 
 
 def after_office_approval(total_sar: float) -> ReportStatus:
-    """Nothing to charge -> closed straight away; otherwise the renter accepts (pays) or disputes."""
-    return ReportStatus.closed if total_sar == 0 else ReportStatus.awaiting_renter
+    """Nothing to charge (0, or a refund below 0) -> closed straight away; otherwise the renter accepts (pays) or disputes."""
+    return ReportStatus.closed if total_sar <= 0 else ReportStatus.awaiting_renter

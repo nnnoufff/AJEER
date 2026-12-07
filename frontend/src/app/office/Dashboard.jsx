@@ -25,7 +25,8 @@ export default function Dashboard() {
   const { session, cars, bookings, income, accept, reject, receive, busy, extensions = [], approveExtension, rejectExtension } = useOffice()
   const go = useNavigate()
   const pickups = bookings.filter((b) => b.status === 'contracted' && sameDay(b.start))
-  const returns = bookings.filter((b) => b.status === 'active' && new Date(b.end) <= endOfToday())
+  // Due today (or late), or already sent back by the renter before the booked day (an early return).
+  const returns = bookings.filter((b) => b.status === 'active' && (new Date(b.end) <= endOfToday() || b.returnSubmitted))
   const requests = bookings.filter((b) => b.status === 'requested')
   const review = bookings.filter((b) => ['awaiting_office_review', 'disputed'].includes(b.report?.status))
   const fleet = Object.keys(CAR_STATUS).map((k) => ({ k, n: cars.filter((c) => c.status === k).length }))
@@ -91,9 +92,10 @@ export default function Dashboard() {
               <ul className="aj-blist">
                 {returns.map((b) => {
                   const late = new Date(b.end) < new Date()
+                  const early = new Date(b.end) - Date.now() >= 86400000 // sent back a day or more before the booked time
                   return (
                     <BookingRow key={b.id} b={b} sub={<>
-                      الموعد {fTime(b.end)} {late && <Pill tone="bad">متأخرة</Pill>} {b.returnSubmitted && <Pill tone="ok">العميل صوّر الإرجاع</Pill>}
+                      الموعد {early ? fDate(b.end) : fTime(b.end)} {late && <Pill tone="bad">متأخرة</Pill>} {early && <Pill tone="info">إرجاع مبكر</Pill>} {b.returnSubmitted && <Pill tone="ok">العميل صوّر الإرجاع</Pill>}
                     </>}>
                       <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" disabled={busy === 'receive'} onClick={() => receiveAndReview(receive, b.id, go)}>{busy === 'receive' ? 'جاري الفحص…' : 'استلمت السيارة'}</button>
                     </BookingRow>

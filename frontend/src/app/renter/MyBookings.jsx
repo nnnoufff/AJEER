@@ -25,7 +25,7 @@ const byNow = (a, b) => (RANK[a.status] ?? 4) - (RANK[b.status] ?? 4) || new Dat
 
 function next(b) {
   if (b.status === 'contracted') return pickupDay(b) <= today() ? { to: `/pickup/${b.id}`, label: 'ابدأ الاستلام' } : null
-  if (b.status === 'active') return b.returnSubmitted ? null : { to: `/return/${b.id}`, label: 'ابدأ الإرجاع' }
+  if (b.status === 'active') return b.returnSubmitted ? null : { to: `/return/${b.id}`, label: daysLeft(b) > 0 ? 'إرجاع مبكر' : 'ابدأ الإرجاع' }
   if (b.report?.status === 'awaiting_renter') return { to: `/report/${b.id}`, label: 'شوف التقرير وادفع' }
   if (b.report && b.status === 'closed') return { to: `/report/${b.id}`, label: 'التقرير', ghost: true }
   return null
@@ -38,13 +38,16 @@ const EXT_ERRORS = {
   not_in_contract: 'المكتب ما حدد سعر التمديد في شروطه. كلّم المكتب.',
   not_extendable: 'هالحجز ما يقبل تمديد.',
 }
-const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${n} أيام`)
+const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`)
+// Whole days left before the booked return time (the gateway refunds whole unused days only, if the contract allows).
+const daysLeft = (b) => Math.floor((new Date(b.end) - Date.now()) / 86400000)
 
 function note(b) {
   if (b.ext) return `تمديد ${dayWord(b.ext.days)} بانتظار المكتب`
   if (b.status === 'rejected') return 'رفضه المكتب، ورجع المبلغ'
   if (b.status === 'cancelled') return 'انلغى، ورجع المبلغ'
   if (b.status === 'active' && b.returnSubmitted) return 'سلّم المفتاح لموظف المكتب'
+  if (b.status === 'active' && daysLeft(b) > 0) return `باقي ${dayWord(daysLeft(b))} على الإرجاع · الاسترداد لو رجعت بدري حسب عقد المكتب`
   if (b.report?.status === 'awaiting_office_review') return 'المكتب يراجع السيارة'
   if (b.report?.status === 'disputed') return 'المكتب يراجع اعتراضك'
   return null

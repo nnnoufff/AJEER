@@ -495,7 +495,10 @@ def dashboard(company_id: str, day: datetime) -> OfficeDashboard:
         counts = dict(s.execute(select(CarRow.status, func.count()).where(CarRow.company_id == company_id)
                                 .group_by(CarRow.status)).all())
         return OfficeDashboard(company_id=company_id, date=start, pickups_today=pick(RentalStatus.contracted, "start_at"),
-                               returns_today=pick(RentalStatus.active, "end_at"), requests=pick(RentalStatus.requested),
+                               # due today, or already sent back by the renter (an early return)
+                               returns_today=[_rental(s, r) for r in rows if r.status == RentalStatus.active.value
+                                              and (start <= r.end_at < end or r.odometer_km is not None)],
+                               requests=pick(RentalStatus.requested),
                                awaiting_review=pick(RentalStatus.returned), fleet=FleetCounts(**counts),
                                extensions=extensions.pending_for_company(company_id))
 
