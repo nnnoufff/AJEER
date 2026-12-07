@@ -50,3 +50,10 @@ def test_return_report_total_adds_up():
 def test_offers_cheapest_first():
     prices = [o.car.daily_rate_sar for o in decision.CarSearchResponse.model_validate(load_fixture("decision/search.json")).offers]
     assert prices == sorted(prices)
+
+
+def test_chat_search_carries_the_filters():
+    """The chat's "see all results" link opens the same search: dates and the renter's budget."""
+    r = gateway.ChatResponse.model_validate(load_fixture("gateway/chat_search.json"))
+    assert r.search is not None and r.search.max_daily_rate_sar == 200
+    assert all(o.within_budget == (o.car.daily_rate_sar <= 200) for o in r.offers)

@@ -26,7 +26,7 @@ import re
 from datetime import datetime, timedelta
 
 from ajeer_contracts.common import Clause
-from ajeer_contracts.decision import CarOffer
+from ajeer_contracts.decision import CarOffer, SearchFilters
 from ajeer_contracts.gateway import BookingDraft, ChatRequest, ChatResponse
 
 from app import clients, db
@@ -361,7 +361,8 @@ class _Collector:
         # states a policy value without a clause is sent back by _Checker before it gets here.
         needs_staff = self.handed_off or (self.search_missed and not self.clauses)
         return ChatResponse(answer=answer, clauses=self.clauses, tools_used=self.used, needs_staff=needs_staff,
-                            offers=self.offers, booking_draft=self.draft or self._cheapest_draft())
+                            offers=self.offers, booking_draft=self.draft or self._cheapest_draft(),
+                            search=SearchFilters.model_validate(self.search["filters"]) if self.search else None)
 
     def _cheapest_draft(self) -> BookingDraft | None:
         """Offers without a draft: a draft for the cheapest car in budget, built by the prepare_booking tool

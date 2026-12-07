@@ -54,7 +54,7 @@ export default function CarSearch() {
         <label className="aj-filter"><span>الميزانية لليوم</span>
           <select className="aj-input" value={budget || ''} onChange={(e) => set('budget', e.target.value)}>
             <option value="">أي سعر</option>
-            {[200, 300, 400, 500].map((b) => <option key={b} value={b}>حتى {b} ريال</option>)}
+            {[...new Set([200, 300, 400, 500, ...(budget ? [budget] : [])])].sort((a, b) => a - b).map((b) => <option key={b} value={b}>حتى {b} ريال</option>)}
           </select>
         </label>
       </div>

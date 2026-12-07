@@ -184,6 +184,8 @@ def test_no_draft_when_the_cheapest_is_over_budget(llm):
     llm([_msg(calls=[("search_cars", args)]), _msg("ما فيه شي بهالميزانية، هذي أقرب الخيارات.")])
     r = agent.run(ChatRequest(message="أبي سيارة بحدود 50 باليوم من بكرة يومين"))
     assert r.offers and r.booking_draft is None
+    # The response carries the filters, so "see all results" opens the same search with the budget.
+    assert r.search is not None and r.search.max_daily_rate_sar == 50
 
 
 def test_a_car_request_with_a_day_starts_with_a_search(llm):

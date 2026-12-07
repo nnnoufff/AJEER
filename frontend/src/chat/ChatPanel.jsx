@@ -25,8 +25,10 @@ import './chat.css'
 // the agent never books. Dates go to the pages as YYYY-MM-DD (local day), like the search page.
 export function liveAnswer(r) {
   const draft = r.booking_draft
-  const from = draft ? ymd(new Date(draft.start_at)) : null
-  const to = draft ? ymd(new Date(draft.end_at)) : null
+  const f = r.search // the filters search_cars ran with: dates, category, budget
+  const span = draft ?? f
+  const from = span ? ymd(new Date(span.start_at)) : null
+  const to = span ? ymd(new Date(span.end_at)) : null
   const q = from ? `?from=${from}&to=${to}` : ''
   const offers = (r.offers ?? []).map((o) => ({
     car: { id: o.car.car_id, name: `${o.car.make} ${o.car.model}`, year: o.car.year, price: o.car.daily_rate_sar, photo: null },
@@ -35,7 +37,9 @@ export function liveAnswer(r) {
   }))
   const cats = new Set((r.offers ?? []).map((o) => o.car.category))
   const search = new URLSearchParams(from ? { from, to } : {})
-  if (cats.size === 1) search.set('cat', [...cats][0])
+  const cat = f?.category ?? (cats.size === 1 ? [...cats][0] : null)
+  if (cat) search.set('cat', cat)
+  if (f?.max_daily_rate_sar) search.set('budget', String(Math.round(f.max_daily_rate_sar)))
   return {
     text: r.answer,
     clauses: r.clauses,

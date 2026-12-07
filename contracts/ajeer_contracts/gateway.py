@@ -12,7 +12,7 @@ from enum import Enum
 from pydantic import BaseModel, Field
 
 from .common import Car, CarStatus, Clause, Company, InsuranceType, View
-from .decision import CarOffer, DecideResponse, FeeResponse
+from .decision import CarOffer, DecideResponse, FeeResponse, SearchFilters
 from .vision import Damage
 
 # Car, CarStatus, CarCategory and Company live in common.py (shared with decision).
@@ -291,3 +291,5 @@ class ChatResponse(BaseModel):
     offers: list[CarOffer] = []  # cars found by search_cars
     booking_draft: BookingDraft | None = None  # shown with a confirm button; never booked by the agent
     needs_staff: bool = False
+    # The filters search_cars ran with (dates, category, daily budget), so "see all results" opens the same search.
+    search: SearchFilters | None = None
