@@ -13,6 +13,7 @@
 .aj-line-a { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
 .aj-lines .aj-acc-body > div { overflow: hidden; }
 .aj-lines .aj-acc-body p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+.aj-lines li.open .aj-acc-body { grid-template-rows: 1fr; }
 .aj-lines li.open .aj-acc-body > div { padding-bottom: 14px; }
 .aj-clause-q { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--ink) !important; }
 .aj-clause-q b { color: var(--accent); font-weight: 500; margin-inline-end: 6px; }
