@@ -1,82 +1,373 @@
 """PostgreSQL access — Member 4.
 
-Tables: companies, users (role renter | office, company_id for office), cars, rentals (bookings),
+Tables (app/models.py): companies, users (role renter | office, company_id for office), cars, rentals (bookings),
 photos, return_reports, report_damages, payments, audit_log.
 Car availability for dates is computed from rentals (bookings); it is not stored on the car.
+
+Errors: NotFound (404), Conflict (409) and lifecycle.InvalidTransition (409) are turned into JSON in main.py.
 """
 
-from datetime import datetime
+import json
+import math
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
 
-from ajeer_contracts.common import Car, CarStatus, Company
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from ajeer_contracts.common import Car, CarStatus, Company, InsuranceType
 from ajeer_contracts.decision import Booking
-from ajeer_contracts.gateway import BookingRequest, OfficeDashboard, Rental, RentalStatus, ReturnRequest
+from ajeer_contracts.gateway import (
+    BookingRequest,
+    FleetCounts,
+    OfficeDashboard,
+    PaymentPurpose,
+    PaymentStatus,
+    Rental,
+    RentalStatus,
+    ReturnRequest,
+    Role,
+)
+from ajeer_contracts.mock import load_fixture
+from app import lifecycle
+from app.config import settings
+from app.integrations import payment, tajeer
+from app.models import AuditRow, Base, CarRow, CompanyRow, CounterRow, PaymentRow, RentalRow, UserRow
+
+# Bookings in these statuses hold the car for their dates. rejected and closed free it.
+SEED_OFFICES = Path(__file__).with_name("seed_offices.json")
+HOLDS_CAR = (RentalStatus.requested, RentalStatus.contracted, RentalStatus.active, RentalStatus.returned)
+# The office day (dashboard "today") is in Saudi time.
+RIYADH = timezone(timedelta(hours=3))
 
 
-def init_db() -> None:
-    raise NotImplementedError
+class NotFound(LookupError):
+    def __init__(self, what: str, key: str):
+        super().__init__(f"{what} {key} not found")
+        self.code = f"{what}_not_found"
 
 
-# Companies and cars
+class Conflict(ValueError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+# ---------- Engine and sessions ----------
+
+_engine: Engine | None = None
+_sessions: sessionmaker | None = None
+
+
+def _url(url: str) -> str:
+    # The requirements install psycopg 3; SQLAlchemy's plain "postgresql://" means psycopg2.
+    return "postgresql+psycopg://" + url.removeprefix("postgresql://") if url.startswith("postgresql://") else url
+
+
+def configure(url: str | None = None) -> Engine:
+    """Connect to DATABASE_URL (or url, e.g. sqlite in tests) and create missing tables."""
+    global _engine, _sessions
+    url = _url(url or settings.database_url)
+    kw = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {"pool_pre_ping": True}
+    if url in ("sqlite://", "sqlite:///:memory:"):
+        from sqlalchemy.pool import StaticPool  # one shared in-memory database
+
+        kw["poolclass"] = StaticPool
+    _engine = create_engine(url, **kw)
+    _sessions = sessionmaker(_engine, expire_on_commit=False)
+    Base.metadata.create_all(_engine)
+    return _engine
+
+
+@contextmanager
+def session() -> Iterator[Session]:
+    if _sessions is None:
+        configure()
+    with _sessions() as s, s.begin():
+        yield s
+
+
+def init_db(seed: bool = True) -> None:
+    """Create the tables; on an empty database add the example offices, cars and two demo accounts."""
+    configure()
+    if seed:
+        seed_demo()
+
+
+def seed_demo() -> None:
+    """Example data from contracts/fixtures/gateway (all names are marked [مثال])."""
+    with session() as s:
+        if s.scalar(select(func.count()).select_from(CompanyRow)):
+            return
+        offices = json.loads(SEED_OFFICES.read_text(encoding="utf-8"))  # offices with a real published policy
+        for c in load_fixture("gateway/companies.json")["companies"] + offices["companies"]:
+            s.add(CompanyRow(**c))
+        s.flush()
+        for c in load_fixture("gateway/cars.json")["cars"] + offices["cars"]:
+            s.add(CarRow(**{**c, "daily_rate_sar": Decimal(str(c["daily_rate_sar"]))}))
+        renter = load_fixture("gateway/login.json")
+        office = load_fixture("gateway/login_office.json")
+        s.add(UserRow(user_id=renter["user_id"], role=Role.renter.value, name=renter["name"], phone="0500000002"))
+        s.add(UserRow(user_id=office["user_id"], role=Role.office.value, name=office["name"], phone="0500000101",
+                      company_id=office["company_id"]))
+
+
+def _next_id(s: Session, row_type, name: str, fmt: str) -> str:
+    """Next free id from a counter. Skips ids already taken (the seeded examples use the same ranges)."""
+    row = s.execute(select(CounterRow).where(CounterRow.name == name).with_for_update()).scalar_one_or_none()
+    if row is None:
+        row = CounterRow(name=name, value=0)
+        s.add(row)
+    while True:
+        row.value += 1
+        key = fmt.format(row.value)
+        if s.get(row_type, key) is None:
+            s.flush()
+            return key
+
+
+def _audit(s: Session, event: str, actor_id: str | None, details: dict) -> None:
+    s.add(AuditRow(at=datetime.now(timezone.utc), event=event, actor_id=actor_id, details=details))
+
+
+def _get(s: Session, row_type, key: str, what: str):
+    row = s.get(row_type, key)
+    if row is None:
+        raise NotFound(what, key)
+    return row
+
+
+# ---------- Users (auth.py builds on these) ----------
+
+def create_user(role: Role, name: str, phone: str, company_id: str | None = None) -> UserRow:
+    with session() as s:
+        if s.scalar(select(UserRow).where(UserRow.phone == phone, UserRow.role == role.value)):
+            raise Conflict("phone_taken", "an account with this phone already exists")
+        user = UserRow(user_id=_next_id(s, UserRow, "user", "U-{:03d}"), role=role.value, name=name, phone=phone,
+                       company_id=company_id)
+        s.add(user)
+        return user
+
+
+def create_company(name: str, city: str, address: str = "") -> Company:
+    with session() as s:
+        row = CompanyRow(company_id=_next_id(s, CompanyRow, "company", "CO-{:02d}"), name=name, city=city, address=address)
+        s.add(row)
+        return _company(row)
+
+
+def get_user(user_id: str) -> UserRow:
+    with session() as s:
+        return _get(s, UserRow, user_id, "user")
+
+
+def user_by_phone(phone: str, role: Role) -> UserRow | None:
+    with session() as s:
+        return s.scalar(select(UserRow).where(UserRow.phone == phone, UserRow.role == role.value))
+
+
+# ---------- Companies and cars ----------
+
+def _company(row: CompanyRow) -> Company:
+    return Company(company_id=row.company_id, name=row.name, city=row.city, address=row.address)
+
+
+def _car(row: CarRow) -> Car:
+    return Car(car_id=row.car_id, company_id=row.company_id, make=row.make, model=row.model, year=row.year,
+               plate=row.plate, category=row.category, seats=row.seats, daily_rate_sar=float(row.daily_rate_sar),
+               status=row.status)
+
+
 def list_companies() -> list[Company]:
-    raise NotImplementedError
+    with session() as s:
+        return [_company(r) for r in s.scalars(select(CompanyRow).order_by(CompanyRow.company_id))]
 
 
 def company_cars(company_id: str) -> list[Car]:
-    raise NotImplementedError
+    with session() as s:
+        _get(s, CompanyRow, company_id, "company")
+        return [_car(r) for r in s.scalars(select(CarRow).where(CarRow.company_id == company_id).order_by(CarRow.car_id))]
+
+
+def get_car(car_id: str) -> Car:
+    with session() as s:
+        return _car(_get(s, CarRow, car_id, "car"))
 
 
 def add_car(company_id: str, car: Car) -> Car:
-    raise NotImplementedError
+    """The car id is assigned here; company_id comes from the path, not the body."""
+    with session() as s:
+        _get(s, CompanyRow, company_id, "company")
+        if s.scalar(select(CarRow).where(CarRow.plate == car.plate)):
+            raise Conflict("plate_taken", f"a car with plate {car.plate} already exists")
+        row = CarRow(car_id=_next_id(s, CarRow, "car", "CAR-{:04d}"), company_id=company_id, make=car.make, model=car.model,
+                     year=car.year, plate=car.plate, category=car.category.value, seats=car.seats,
+                     daily_rate_sar=Decimal(str(car.daily_rate_sar)), status=car.status.value)
+        s.add(row)
+        _audit(s, "car_added", None, {"car_id": row.car_id, "company_id": company_id})
+        return _car(row)
 
 
 def set_car_status(car_id: str, status: CarStatus) -> Car:
-    raise NotImplementedError
+    with session() as s:
+        row = _get(s, CarRow, car_id, "car")
+        row.status = status.value
+        _audit(s, "car_status", None, {"car_id": car_id, "status": status.value})
+        return _car(row)
+
+
+def _overlapping(s: Session, start_at: datetime, end_at: datetime, car_ids: list[str] | None = None):
+    q = select(RentalRow).where(RentalRow.status.in_([x.value for x in HOLDS_CAR]),
+                                RentalRow.start_at < end_at, RentalRow.end_at > start_at)
+    if car_ids is not None:
+        q = q.where(RentalRow.car_id.in_(car_ids))
+    return list(s.scalars(q))
 
 
 def search_inputs(start_at: datetime, end_at: datetime, city: str | None) -> tuple[list[Car], list[Booking]]:
     """Cars not in maintenance (in the city if given) and their bookings overlapping [start_at, end_at].
     The ranking and the budget logic are in decision /search (Member 3), not here."""
-    raise NotImplementedError
+    with session() as s:
+        q = select(CarRow).join(CompanyRow).where(CarRow.status != CarStatus.maintenance.value)
+        if city:
+            q = q.where(CompanyRow.city == city)
+        cars = list(s.scalars(q.order_by(CarRow.car_id)))
+        rentals = _overlapping(s, start_at, end_at, [c.car_id for c in cars])
+        return [_car(c) for c in cars], [Booking(car_id=r.car_id, start_at=r.start_at, end_at=r.end_at) for r in rentals]
 
 
-# Rentals
-def create_rental(renter_id: str, req: BookingRequest) -> Rental:
-    """Insert the booking as requested, total = days x the car's daily rate."""
-    raise NotImplementedError
+# ---------- Rentals ----------
+
+def rental_days(start_at: datetime, end_at: datetime) -> int:
+    """Started days count as full days, at least one (same rule as the pages)."""
+    return max(1, math.ceil((end_at - start_at) / timedelta(days=1)))
+
+
+def _rental(s: Session, row: RentalRow) -> Rental:
+    company, car, renter = s.get(CompanyRow, row.company_id), s.get(CarRow, row.car_id), s.get(UserRow, row.renter_id)
+    return Rental(rental_id=row.rental_id, company_id=row.company_id, company_name=company.name, car_id=row.car_id,
+                  renter_id=row.renter_id, renter_name=renter.name, car_make=car.make, car_model=car.model,
+                  car_year=car.year, plate=car.plate, insurance_type=row.insurance_type, start_at=row.start_at,
+                  end_at=row.end_at, total_sar=float(row.total_sar), tajeer_contract_no=row.tajeer_contract_no,
+                  status=row.status, odometer_km=row.odometer_km, fuel_eighths=row.fuel_eighths,
+                  received_at=row.received_at)
+
+
+def create_rental(renter_id: str, req: BookingRequest, insurance_type: InsuranceType) -> Rental:
+    """Insert the booking as requested, total = days x the car's daily rate.
+    insurance_type comes from the office's policy terms at booking time (the gateway reads them)."""
+    if req.start_at.tzinfo is None or req.end_at.tzinfo is None:
+        raise Conflict("invalid_dates", "start_at and end_at need a timezone")
+    if req.end_at <= req.start_at:
+        raise Conflict("invalid_dates", "end_at must be after start_at")
+    with session() as s:
+        renter = _get(s, UserRow, renter_id, "user")
+        if renter.role != Role.renter.value:
+            raise Conflict("not_a_renter", "only renter accounts can book")
+        car = _get(s, CarRow, req.car_id, "car")
+        if car.status == CarStatus.maintenance.value:
+            raise Conflict("car_unavailable", "the car is in maintenance")
+        if _overlapping(s, req.start_at, req.end_at, [car.car_id]):
+            raise Conflict("car_unavailable", "the car is booked for these dates")
+        row = RentalRow(rental_id=_next_id(s, RentalRow, f"rental-{req.start_at.year}", f"R-{req.start_at.year}-{{:04d}}"),
+                        company_id=car.company_id, car_id=car.car_id, renter_id=renter_id,
+                        insurance_type=insurance_type.value, start_at=req.start_at, end_at=req.end_at,
+                        total_sar=car.daily_rate_sar * rental_days(req.start_at, req.end_at),
+                        status=RentalStatus.requested.value, created_at=datetime.now(timezone.utc))
+        s.add(row)
+        s.flush()
+        _audit(s, "rental_requested", renter_id, {"rental_id": row.rental_id, "car_id": car.car_id})
+        return _rental(s, row)
 
 
 def get_rental(rental_id: str) -> Rental:
-    raise NotImplementedError
+    with session() as s:
+        return _rental(s, _get(s, RentalRow, rental_id, "rental"))
 
 
 def renter_rentals(renter_id: str) -> list[Rental]:
-    raise NotImplementedError
+    with session() as s:
+        rows = s.scalars(select(RentalRow).where(RentalRow.renter_id == renter_id).order_by(RentalRow.start_at.desc()))
+        return [_rental(s, r) for r in rows]
 
 
 def company_rentals(company_id: str, status: RentalStatus | None = None) -> list[Rental]:
-    raise NotImplementedError
+    with session() as s:
+        q = select(RentalRow).where(RentalRow.company_id == company_id)
+        if status is not None:
+            q = q.where(RentalRow.status == status.value)
+        return [_rental(s, r) for r in s.scalars(q.order_by(RentalRow.start_at))]
+
+
+def _move(s: Session, row: RentalRow, status: RentalStatus, actor_id: str | None = None) -> None:
+    lifecycle.move_rental(RentalStatus(row.status), status)
+    _audit(s, "rental_status", actor_id, {"rental_id": row.rental_id, "from": row.status, "to": status.value})
+    row.status = status.value
 
 
 def set_rental_status(rental_id: str, status: RentalStatus) -> Rental:
-    """Uses lifecycle.move_rental, so only allowed moves are stored."""
-    raise NotImplementedError
+    """Uses lifecycle.move_rental, so only allowed moves are stored. active -> the car is rented."""
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, status)
+        if status is RentalStatus.active:
+            s.get(CarRow, row.car_id).status = CarStatus.rented.value
+        return _rental(s, row)
 
 
 def accept_rental(rental_id: str) -> Rental:
     """requested -> contracted: integrations.tajeer.create_contract, store tajeer_contract_no."""
-    raise NotImplementedError
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, RentalStatus.contracted)
+        row.tajeer_contract_no = tajeer.create_contract(rental_id).contract_no
+        return _rental(s, row)
 
 
 def reject_rental(rental_id: str) -> Rental:
     """requested -> rejected: integrations.payment.refund for the booking payment."""
-    raise NotImplementedError
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        _move(s, row, RentalStatus.rejected)
+        paid = s.scalars(select(PaymentRow).where(PaymentRow.rental_id == rental_id,
+                                                  PaymentRow.purpose == PaymentPurpose.booking.value,
+                                                  PaymentRow.status == PaymentStatus.paid.value))
+        for p in paid:
+            payment.refund(p.provider_ref, float(p.amount_sar))
+            p.status = PaymentStatus.refunded.value
+            _audit(s, "payment_refunded", None, {"payment_id": p.payment_id, "rental_id": rental_id})
+        return _rental(s, row)
 
 
 def save_return_readings(rental_id: str, req: ReturnRequest) -> Rental:
     """Renter finished the 8 return photos: store odometer and fuel. Status stays active until the office receives."""
-    raise NotImplementedError
+    with session() as s:
+        row = _get(s, RentalRow, rental_id, "rental")
+        if row.status != RentalStatus.active.value:
+            raise lifecycle.InvalidTransition(f"return readings need an active rental, not {row.status}")
+        row.odometer_km, row.fuel_eighths = req.odometer_km, req.fuel_eighths
+        return _rental(s, row)
 
 
 def dashboard(company_id: str, day: datetime) -> OfficeDashboard:
     """Pickups and returns of the day, requests, returned rentals waiting for review, fleet counts."""
-    raise NotImplementedError
+    local = (day if day.tzinfo else day.replace(tzinfo=RIYADH)).astimezone(RIYADH)
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=1)
+    with session() as s:
+        _get(s, CompanyRow, company_id, "company")
+        rows = list(s.scalars(select(RentalRow).where(RentalRow.company_id == company_id).order_by(RentalRow.start_at)))
+
+        def pick(status: RentalStatus, field: str | None = None) -> list[Rental]:
+            return [_rental(s, r) for r in rows
+                    if r.status == status.value and (field is None or start <= getattr(r, field) < end)]
+
+        counts = dict(s.execute(select(CarRow.status, func.count()).where(CarRow.company_id == company_id)
+                                .group_by(CarRow.status)).all())
+        return OfficeDashboard(company_id=company_id, date=start, pickups_today=pick(RentalStatus.contracted, "start_at"),
+                               returns_today=pick(RentalStatus.active, "end_at"), requests=pick(RentalStatus.requested),
+                               awaiting_review=pick(RentalStatus.returned), fleet=FleetCounts(**counts))

@@ -47,6 +47,18 @@ stage `incident` is a scratch photo the renter sends in Ask AJEER (information o
 Agent rules: every policy answer cites a clause or sets `needs_staff=True`; the LLM never computes money; the agent never books
 (it returns a `booking_draft` and the renter confirms); AJEER never estimates repair costs.
 
+## Demo offices with a real published policy
+Two offices use real published rental T&Cs (Member 2's corpus) under invented names, so the team can tell them apart.
+The real company is never named in the UI without its written permission. Seeded from `backend/gateway/app/seed_offices.json`.
+
+| company_id | name in AJEER | policy document (Member 2 key) |
+|---|---|---|
+| CO-04 | [مثال] مكتب هرمز | `hertz_tc` (eval id `EVAL-HERTZ`) |
+| CO-05 | [مثال] مكتب الفهد | `theeb_tc` (eval id `EVAL-THEEB`) |
+
+A term their policy does not give stays empty: AJEER answers "not in the office's contract" and never adds a clause or a number.
+The policy service must index each document under this `company_id` and hide the real company name in clause text.
+
 ## Research before building
 - [ ] **Tajeer (TGA)**: what an electronic contract contains; access needs a commercial registration and a TGA licence, so the adapter stays mocked (roadmap). Verify how the API is reached before saying it in the pitch
 - [ ] **Payment provider**: hosted payment page options in KSA (test mode only); no card data in AJEER
@@ -67,7 +79,9 @@ Agent rules: every policy answer cites a clause or sets `needs_staff=True`; the 
 - [x] Ask AJEER on every page (`chat/AgentDock.jsx`): offers and booking draft, voice (`chat/useVoice.js`), scratch photo — local demo brain (`chat/brain.js`)
 - [ ] Connect the pages to the gateway (replace `useDemo()` with `src/api/`)
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
-- [ ] PostgreSQL schema: companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
+- [x] PostgreSQL schema (`app/models.py`): companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
+- [x] `app/db.py`: companies, cars, users, search inputs, bookings (overlap check, days x rate), accept (Tajeer mock), reject (refund), return readings, dashboard; errors 404/409 as JSON (`tests/test_db.py`, SQLite)
+- [ ] Read `renter_id` / `company_id` from the token (`auth.py`) instead of `TODO-from-token`
 - [ ] Photo locking + audit log; return report builder (`reports.py`)
 - [x] Clients for the three services (`app/clients.py`, errors keep the service's code)
 - [x] Agent on the OpenAI API (`LLM_API_KEY`) with the policy tools: office policy, extracted terms, TGA violation tables; no key = quoted clause or hand-over (`tests/test_agent.py`)

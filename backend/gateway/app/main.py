@@ -5,7 +5,10 @@ In mock mode every route returns its fixture from contracts/fixtures/gateway/ (s
 
 from datetime import datetime
 
-from fastapi import FastAPI, File, Form, UploadFile
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ajeer_contracts.common import Car, CarCategory, View
@@ -40,11 +43,44 @@ from ajeer_contracts.mock import load_fixture
 
 from app import auth, db, payments, reports, storage
 from app.agent import agent
-from app.clients import decision_search, policy_terms
+from app.clients import ServiceError, decision_search, policy_terms
 from app.config import settings
+from app.lifecycle import InvalidTransition
 
-app = FastAPI(title="AJEER Gateway")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if not settings.mock:
+        db.init_db()  # create missing tables; seed the example offices on an empty database
+    yield
+
+
+app = FastAPI(title="AJEER Gateway", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"detail": {"code": code, "message": message}})
+
+
+@app.exception_handler(db.NotFound)
+def _not_found(_: Request, e: db.NotFound):
+    return _error(404, e.code, str(e))
+
+
+@app.exception_handler(db.Conflict)
+def _conflict(_: Request, e: db.Conflict):
+    return _error(409, e.code, str(e))
+
+
+@app.exception_handler(InvalidTransition)
+def _invalid_transition(_: Request, e: InvalidTransition):
+    return _error(409, "invalid_transition", str(e))
+
+
+@app.exception_handler(ServiceError)
+def _service_error(_: Request, e: ServiceError):
+    return _error(502, f"{e.service}_{e.code}", str(e))
 
 
 def _rental(status: RentalStatus, **extra) -> dict:
@@ -125,8 +161,18 @@ def search_cars(
         return load_fixture("decision/search.json")
     filters = SearchFilters(start_at=start_at, end_at=end_at, city=city, category=category, max_daily_rate_sar=max_daily_rate_sar)
     cars, bookings = db.search_inputs(start_at, end_at, city)
-    terms = {cid: policy_terms(cid) for cid in {c.company_id for c in cars}}
-    return decision_search(CarSearchRequest(filters=filters, cars=cars, bookings=bookings, terms=terms))
+    terms = {}
+    for cid in {c.company_id for c in cars}:
+        try:
+            terms[cid] = policy_terms(cid)
+        except ServiceError as e:
+            if e.code != "policy_not_found":
+                raise  # an office without a policy is left out (decision skips its cars); other errors are real
+    res = decision_search(CarSearchRequest(filters=filters, cars=cars, bookings=bookings, terms=terms))
+    names = {c.company_id: c.name for c in db.list_companies()}  # the search contract carries ids only
+    for o in res.offers:
+        o.company_name = names.get(o.car.company_id, o.company_name)
+    return res
 
 
 # ---------- Rentals (bookings) ----------
@@ -136,7 +182,14 @@ def create_rental(req: BookingRequest):
     """Renter books -> requested. The renter then pays (POST /payments, purpose booking)."""
     if settings.mock:
         return _rental(RentalStatus.requested, tajeer_contract_no=None)
-    return db.create_rental(renter_id="TODO-from-token", req=req)
+    # The contract keeps the insurance type of the office's policy at booking time.
+    try:
+        terms = policy_terms(db.get_car(req.car_id).company_id)
+    except ServiceError as e:
+        if e.code != "policy_not_found":
+            raise
+        raise db.Conflict("policy_missing", "this office has not uploaded its policy yet, so it cannot take bookings") from e
+    return db.create_rental(renter_id="TODO-from-token", req=req, insurance_type=terms.insurance_type)
 
 
 @app.get("/rentals/{rental_id}", response_model=Rental)

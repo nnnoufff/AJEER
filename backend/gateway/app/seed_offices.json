@@ -1,0 +1,13 @@
+{
+  "_note": "Offices whose policy is a real published rental-company T&C (policy service). Names are invented on purpose: the real company is not named in the UI without its written permission (CLAUDE.md). Cars and daily rates are examples. Key in docs/team/MEMBER_4_PLATFORM.md.",
+  "companies": [
+    {"company_id": "CO-04", "name": "[مثال] مكتب هرمز", "city": "الرياض", "address": "طريق الملك فهد"},
+    {"company_id": "CO-05", "name": "[مثال] مكتب الفهد", "city": "الرياض", "address": "طريق الملك عبدالعزيز"}
+  ],
+  "cars": [
+    {"car_id": "CAR-0401", "company_id": "CO-04", "make": "Toyota", "model": "Corolla", "year": 2025, "plate": "HRM 4001", "category": "sedan", "seats": 5, "daily_rate_sar": 150, "status": "available"},
+    {"car_id": "CAR-0402", "company_id": "CO-04", "make": "Hyundai", "model": "Tucson", "year": 2024, "plate": "HRM 4002", "category": "suv", "seats": 5, "daily_rate_sar": 260, "status": "available"},
+    {"car_id": "CAR-0501", "company_id": "CO-05", "make": "Kia", "model": "Pegas", "year": 2025, "plate": "FHD 5001", "category": "sedan", "seats": 5, "daily_rate_sar": 110, "status": "available"},
+    {"car_id": "CAR-0502", "company_id": "CO-05", "make": "Toyota", "model": "Land Cruiser", "year": 2024, "plate": "FHD 5002", "category": "family", "seats": 7, "daily_rate_sar": 450, "status": "available"}
+  ]
+}
