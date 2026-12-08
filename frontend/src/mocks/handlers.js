@@ -25,6 +25,9 @@ import photo from '@fixtures/gateway/photo.json'
 import report from '@fixtures/gateway/return_report.json'
 import chat from '@fixtures/gateway/chat.json'
 import chatSearch from '@fixtures/gateway/chat_search.json'
+import maintenance from '@fixtures/gateway/maintenance.json'
+import deposit from '@fixtures/gateway/deposit.json'
+import reputation from '@fixtures/gateway/reputation.json'
 
 const TERMS = { 'CO-01': terms1, 'CO-02': terms2, 'CO-03': terms3 }
 const g = config.gateway
@@ -82,6 +85,11 @@ export const handlers = [
   http.post(`${g}/extensions/:id/cancel`, ok({ ...extension, status: 'cancelled' })),
   http.get(`${g}/me/licence`, ok({ licence_expiry: '2029-12-31' })),
   http.post(`${g}/cars/:carId/photos`, ok(cars.cars[0])),
+  // Office advice: predictive maintenance, a renter's reputation, a suggested deposit (fixtures only).
+  http.get(`${g}/companies/:companyId/maintenance`, ok(maintenance)),
+  http.post(`${g}/cars/:carId/service`, ok(maintenance)),
+  http.get(`${g}/companies/:companyId/renters/:renterId/reputation`, ok(reputation)),
+  http.get(`${g}/companies/:companyId/rentals/:rentalId/deposit`, ok(deposit)),
   http.post(`${g}/cars/:carId/photos/remove`, ok(cars.cars[0])),
   http.post(`${g}/rentals/:rentalId/pickup/acknowledge`, async ({ request }) => {
     const b = await request.json()

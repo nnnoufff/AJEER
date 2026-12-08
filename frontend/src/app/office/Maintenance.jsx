@@ -32,8 +32,10 @@ export default function Maintenance() {
 
   return (
     <>
-      <div className="aj-title-row">
-        <h1 className="aj-h2">الصيانة <span className="aj-muted aj-h4">{list.length} سيارات</span></h1>
+      <div className="aj-ohead">
+        <p className="aj-muted">الصيانة التنبؤية</p>
+        <h1 className="aj-ohead-t">الصيانة</h1>
+        <p className="aj-muted aj-small">{office.name} · {num(list.length)} مركبة</p>
       </div>
       <p className="aj-muted aj-small aj-mnote">توقّع موعد تغيير الزيت من قراءات العداد عند الإرجاع وآخر تغيير سجّلته. فترة كل سيارة من الشركة المصنعة أو موزّعها الإقليمي حيث وُجدت (مكتوب "من الشركة المصنعة")، وإلا فسقف تقديري ١٠٬٠٠٠ كم. الفرامل والإطارات تُفحص عند كل خدمة، ما لها كيلومترات ثابتة.</p>
 
