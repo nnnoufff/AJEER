@@ -1,9 +1,11 @@
 // Member 2 — office terms: current terms, and uploading a new policy document.
 // Upload reads the document and extracts the key numbers and clauses (simulated here); the office confirms them.
 import { useRef, useState } from 'react'
+import { config } from '../api/config.js'
 import { useDemo } from '../demo/store.jsx'
 import { officeOf } from '../demo/logic.js'
 import { Icon, Modal } from '../ui/index.js'
+import PolicyUploadApi from './PolicyUploadApi.jsx'
 import Terms, { keyTerms } from './Terms.jsx'
 import './policy.css'
 
@@ -47,6 +49,10 @@ function Upload({ office, onClose, onDone }) {
 }
 
 export default function PolicyUpload() {
+  return config.demo ? <PolicyUploadDemo /> : <PolicyUploadApi />
+}
+
+function PolicyUploadDemo() {
   const { session, toast } = useDemo()
   const office = officeOf(session?.office ?? 'CO-01')
   const [open, setOpen] = useState(false)
@@ -55,7 +61,6 @@ export default function PolicyUpload() {
       <div className="aj-title-row">
         <div>
           <h1 className="aj-h2">شروط المكتب</h1>
-          <p className="aj-muted aj-small">العميل يشوفها قبل الحجز، وأجير يحسب منها أي مبلغ بعد الإرجاع.</p>
         </div>
         <button type="button" className="aj-btn aj-btn-ink" onClick={() => setOpen(true)}>{Icon.upload} رفع وثيقة جديدة</button>
       </div>

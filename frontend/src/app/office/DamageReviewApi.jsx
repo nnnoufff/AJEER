@@ -3,7 +3,7 @@
 // (Member 3) caps the renter's share by the contract. Nothing is charged until the renter pays.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { approveReport, getRental, getReport, reviewDamage } from '../../api/gateway.js'
+import { approveReport, getRental, getReport, resolveDispute, reviewDamage } from '../../api/gateway.js'
 import { photoSrc } from '../../api/vision.js'
 import Blueprint from '../../inspection/Blueprint.jsx'
 import PhotoOverlay from '../../inspection/PhotoOverlay.jsx'
@@ -22,17 +22,18 @@ const canApprove = (items) => items.every((i) => i.status !== 'needs_confirmatio
   && (!chargeable(i) || i.decision?.renter_amount_sar != null))
 const title = (d) => `${TYPE_LABEL[d.type] ?? d.type} — ${partLabel(d.part)}`
 
-function DamageCard({ item, open, editable, busy, onSelect, onReview }) {
+// The selected damage: pickup vs return photo with the camera's box, and what the decision service said.
+function DamagePhotos({ item }) {
   const d = item.damage
-  const [cost, setCost] = useState(item.repair_cost_sar ?? '')
   const st = DAMAGE_STATE[item.status]
   const dec = item.decision
   const tampered = item.photo_status === 'tampered'
   const box = [{ id: d.damage_id, bbox: d.bbox, tone: TONE[item.status], label: title(d) }]
   return (
-    <article className={`aj-dcard ${open ? 'on' : ''}`} onClick={onSelect}>
-      <div className="aj-dcard-h">
-        <div><b>{title(d)}</b><span className="aj-muted aj-small"> · {VIEW_LABEL[d.view]} · {SEVERITY_LABEL[d.severity]} · ثقة {pct(d.confidence)}</span></div>
+    <>
+      <div className="aj-rv-meta">
+        <b>{title(d)}</b>
+        <span className="aj-muted aj-small">{SEVERITY_LABEL[d.severity]} · ثقة الكاميرا {pct(d.confidence)}</span>
         <Pill tone={st.tone}>{st.label}</Pill>
       </div>
       <div className="aj-shots">
@@ -40,8 +41,7 @@ function DamageCard({ item, open, editable, busy, onSelect, onReview }) {
           boxes={item.status === 'pre_existing' ? box : []} fallback="ما فيه صورة استلام لهذي الزاوية" />
         <PhotoOverlay src={photoSrc(d.photo_after)} alt={`صورة الإرجاع — ${VIEW_LABEL[d.view]}`} tag="الإرجاع" boxes={box} />
       </div>
-
-      {tampered && <p className="aj-small aj-warn-t">{Icon.alert} الصورة ما اجتازت فحص التوثيق (تغيّرت بعد الرفع)، فما تنحسب على العميل.</p>}
+      {tampered && <p className="aj-small aj-warn-t">{Icon.alert} الصورة تغيّرت بعد الرفع، فما تنحسب.</p>}
       {item.status === 'pre_existing' && <p className="aj-muted aj-small">موجود في صور الاستلام، فما ينحسب على العميل.</p>}
       {item.status === 'rejected' && <p className="aj-muted aj-small">رفضته. ما ينحسب على العميل.</p>}
       {chargeable(item) && dec?.renter_amount_sar != null && (
@@ -50,27 +50,43 @@ function DamageCard({ item, open, editable, busy, onSelect, onReview }) {
           {dec.insurer_amount_sar > 0 && <span className="aj-muted"> · الباقي على التأمين</span>}
         </p>
       )}
-      {chargeable(item) && dec?.clause && <p className="aj-muted aj-small">حسب البند {dec.clause.ref}: “{dec.clause.text}”</p>}
-      {chargeable(item) && dec && !dec.clause && <p className="aj-muted aj-small">ما لقينا بند في عقدك عن هالحالة. راجعه بنفسك.</p>}
+      {chargeable(item) && dec?.clause && <p className="aj-clause-q aj-small"><b>{dec.clause.ref}</b> {dec.clause.text}</p>}
+      {chargeable(item) && dec && !dec.clause && <p className="aj-muted aj-small">ما فيه بند لهالحالة. راجعه.</p>}
+    </>
+  )
+}
 
-      {editable && !tampered && (item.status === 'new' || item.status === 'needs_confirmation') && (
-        <div className="aj-dcard-act" onClick={(e) => e.stopPropagation()}>
-          {item.status === 'needs_confirmation' && <p className="aj-small aj-warn-t">{Icon.alert} الكاميرا مو متأكدة. تأكد بنفسك قبل لا تحسبه.</p>}
-          <Field label="تكلفة الإصلاح (ريال)" hint="من فاتورة الورشة أو عرض السعر">
-            <input className="aj-input" type="number" min="0" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" />
-          </Field>
-          <div className="aj-btns">
-            <button type="button" className="aj-btn aj-btn-sm aj-btn-ink" disabled={busy || cost === '' || Number(cost) < 0} onClick={() => onReview(true, Number(cost))}>تأكيد الضرر</button>
-            <button type="button" className="aj-btn aj-btn-sm aj-btn-danger" disabled={busy} onClick={() => onReview(false)}>ليس ضرر</button>
-          </div>
-        </div>
-      )}
-      {editable && tampered && item.status !== 'rejected' && (
-        <div className="aj-btns" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="aj-btn aj-btn-sm aj-btn-danger" disabled={busy} onClick={() => onReview(false)}>استبعد</button>
-        </div>
-      )}
-    </article>
+// The bar under the panels: the repair cost from the workshop for the selected damage, confirm or reject it.
+function DamageBar({ item, busy, onReview }) {
+  const [cost, setCost] = useState(item.repair_cost_sar ?? '')
+  const tampered = item.photo_status === 'tampered'
+  if (tampered) {
+    if (item.status === 'rejected') return null
+    return (
+      <section className="aj-card aj-rv-bar">
+        <p className="aj-small aj-warn-t">{Icon.alert} الصورة تغيّرت بعد الرفع: استبعد هذا الضرر.</p>
+        <button type="button" className="aj-btn aj-btn-danger" disabled={busy} onClick={() => onReview(false)}>استبعد</button>
+      </section>
+    )
+  }
+  if (item.status !== 'new' && item.status !== 'needs_confirmation') return null
+  return (
+    <section className="aj-card aj-rv-bar">
+      <label className="aj-rv-cost">
+        <span>{Icon.key}<b>تكلفة الإصلاح</b></span>
+        <span className="aj-rv-input">
+          <input className="aj-input" type="number" min="0" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" aria-describedby="cost-hint" />
+          <span>ريال</span>
+        </span>
+      </label>
+      <p id="cost-hint" className="aj-muted aj-small aj-rv-hint">
+        {item.status === 'needs_confirmation' ? 'الكاميرا مو متأكدة: تأكد بنفسك قبل لا تحسبه. ' : ''}من فاتورة الورشة أو عرض السعر.
+      </p>
+      <div className="aj-btns">
+        <button type="button" className="aj-btn aj-btn-ghost" disabled={busy} onClick={() => onReview(false)}>ليس ضرر</button>
+        <button type="button" className="aj-btn aj-btn-ink" disabled={busy || cost === '' || Number(cost) < 0} onClick={() => onReview(true, Number(cost))}>{Icon.check} تأكيد الضرر</button>
+      </div>
+    </section>
   )
 }
 
@@ -83,6 +99,7 @@ export default function DamageReviewApi() {
   const [state, setState] = useState('loading') // loading | ready | none | error
   const [busy, setBusy] = useState(false)
   const [sel, setSel] = useState(null)
+  const [agreed, setAgreed] = useState('')
 
   useEffect(() => {
     let live = true
@@ -101,7 +118,6 @@ export default function DamageReviewApi() {
   const st = REPORT_STATUS[rep.status]
   const ready = canApprove(rep.damages)
   const charged = rep.damages.filter((i) => chargeable(i) && i.decision?.renter_amount_sar > 0)
-  const cap = rep.damages.find((i) => i.decision?.renter_cap_sar != null)?.decision.renter_cap_sar
 
   const act = async (call, ok) => {
     setBusy(true)
@@ -123,51 +139,61 @@ export default function DamageReviewApi() {
       (x) => (x.status === 'closed' ? 'تم الاعتماد. ما فيه مبالغ، وتقفل العقد' : 'تم الاعتماد، وانرسل التقرير للعميل'))
     if (r) go('/office')
   }
+  const onResolve = async (amount) => {
+    const r = await act(() => resolveDispute(rep.report_id, amount),
+      (x) => (x.status === 'closed' ? 'أسقطت المطالبة، وانقفل العقد' : 'انرسل المبلغ الجديد للعميل'))
+    if (r) go('/office')
+  }
+
+  const item = rep.damages.find((i) => i.damage.damage_id === sel) ?? rep.damages[0]
+  const review = (i) => (confirmed, repairCost = null) => act(() => reviewDamage(rep.report_id, i.damage.damage_id, { confirmed, repairCost }))
+  const reading = (a, b) => <><span className="num">{a}</span><span className="aj-muted">←</span><span className="num">{b}</span></>
 
   return (
     <>
-      <Link to="/office" className="aj-back">{Icon.back} الرئيسية</Link>
-      <div className="aj-title-row">
+      <div className="aj-rhead">
         <div>
-          <p className="aj-eyebrow">{rental.rental_id} · {rental.renter_name} · {fDate(rental.start_at)} – {fDate(rental.end_at)}</p>
-          <h1 className="aj-h2">مراجعة {rental.car_make} {rental.car_model}</h1>
+          <nav className="aj-crumb aj-small" aria-label="المسار"><Link to="/office/bookings">الحجوزات</Link><span aria-hidden="true">‹</span><span>فحص المركبة</span></nav>
+          <div className="aj-rhead-t"><h1>فحص المركبة</h1><Pill tone={st.tone}>{st.label}</Pill></div>
+          <p className="aj-muted aj-small">{rental.car_make} {rental.car_model} <span aria-hidden="true">|</span> رقم الحجز: {rental.rental_id} <span aria-hidden="true">|</span> {rental.renter_name} · {fDate(rental.start_at)} – {fDate(rental.end_at)}</p>
         </div>
-        <Pill tone={st.tone}>{st.label}</Pill>
+        <Link to="/office" className="aj-btn aj-btn-sm aj-btn-ghost">{Icon.arrow} عودة</Link>
       </div>
 
-      <div className="aj-review">
-        <div className="aj-review-main">
-          <section className="aj-card">
-            <div className="aj-card-h"><h2 className="aj-h4">اللي لقته الكاميرا</h2><span className="aj-muted aj-small">مقارنة صور الاستلام مع صور الإرجاع</span></div>
-            <Blueprint dots={rep.damages.map((i) => ({ id: i.damage.damage_id, view: i.damage.view, tone: TONE[i.status] }))} selected={sel} onDot={setSel} />
-            <ul className="aj-bp-legend aj-small aj-muted">
-              <li><span className="dot new" />جديد</li><li><span className="dot warn" />يحتاج تأكيد</li><li><span className="dot" />سابق أو مرفوض</li>
-            </ul>
-          </section>
-          {rep.damages.length === 0 && <section className="aj-card"><p className="aj-muted aj-none">الكاميرا ما لقت أي ضرر جديد.</p></section>}
-          {rep.damages.map((i) => (
-            <DamageCard key={i.damage.damage_id} item={i} open={sel === i.damage.damage_id} editable={editable} busy={busy}
-              onSelect={() => setSel(i.damage.damage_id)}
-              onReview={(confirmed, repairCost = null) => act(() => reviewDamage(rep.report_id, i.damage.damage_id, { confirmed, repairCost }))} />
-          ))}
-        </div>
+      <div className="aj-rv">
+        <section className="aj-card aj-ocard aj-rv-photos">
+          <div className="aj-ocard-h"><h2 className="aj-h4">صور المركبة</h2>{Icon.camera}</div>
+          {rep.damages.length > 1 && (
+            <div className="aj-rv-chips" role="tablist" aria-label="الأضرار">
+              {rep.damages.map((i) => (
+                <button key={i.damage.damage_id} type="button" role="tab" aria-selected={item === i} className={item === i ? 'on' : ''} onClick={() => setSel(i.damage.damage_id)}>
+                  <span className={`dot ${TONE[i.status]}`} />{title(i.damage)}
+                </button>
+              ))}
+            </div>
+          )}
+          {item ? <DamagePhotos item={item} /> : <p className="aj-muted aj-none">الكاميرا ما لقت أي ضرر جديد.</p>}
+        </section>
 
-        <aside className="aj-review-side">
-          <section className="aj-card">
-            <h2 className="aj-h4">القراءات</h2>
-            <table className="aj-table aj-readings">
-              <thead><tr><th /><th>الاستلام</th><th>الإرجاع</th></tr></thead>
-              <tbody>
-                <tr><td>العداد</td><td className="num">—</td><td className="num">{rental.odometer_km != null ? num(rental.odometer_km) : '—'}</td></tr>
-                <tr><td>الوقود</td><td className="num">—</td><td className="num">{rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—'}</td></tr>
-                <tr><td>الوقت</td><td className="num">{fTime(rental.end_at)}</td><td className="num">{rental.received_at ? fTime(rental.received_at) : '—'}</td></tr>
-              </tbody>
-            </table>
-            <p className="aj-muted aj-small">قراءة العداد والوقود عند الاستلام ما تنسجل للحين، فالحساب يفترض خزان مليان.</p>
+        <section className="aj-card aj-ocard aj-rv-bp">
+          <div className="aj-ocard-h"><h2 className="aj-h4">مخطط الأضرار</h2>{Icon.gauge}</div>
+          <Blueprint dots={rep.damages.map((i) => ({ id: i.damage.damage_id, view: i.damage.view, tone: TONE[i.status] }))} selected={item?.damage.damage_id} onDot={setSel} />
+          <ul className="aj-bp-legend aj-small aj-muted">
+            <li><span className="dot new" />ضرر</li><li><span className="dot warn" />يحتاج تأكيد</li><li><span className="dot" />سابق أو مرفوض</li>
+          </ul>
+        </section>
+
+        <aside className="aj-rv-side">
+          <section className="aj-card aj-ocard">
+            <div className="aj-ocard-h"><h2 className="aj-h4">القراءات</h2>{Icon.gauge}</div>
+            <p className="aj-muted aj-small aj-rd-note">الاستلام ← الإرجاع</p>
+            <div className="aj-rd"><span>{Icon.gauge} العداد</span><span>{reading(rental.pickup_odometer_km != null ? num(rental.pickup_odometer_km) : '—', rental.odometer_km != null ? `${num(rental.odometer_km)} كم` : '—')}</span></div>
+            <div className="aj-rd"><span>{Icon.fuel} الوقود</span><span>{reading(rental.pickup_fuel_eighths != null ? `${rental.pickup_fuel_eighths}/8` : '—', rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—')}</span></div>
+            <div className="aj-rd"><span>{Icon.clock} الموعد</span><span>{reading(`${fDate(rental.end_at)} ${fTime(rental.end_at)}`, rental.received_at ? `${fDate(rental.received_at)} ${fTime(rental.received_at)}` : '—')}</span></div>
           </section>
 
-          <section className="aj-card aj-sum">
-            <h2 className="aj-h4">على العميل</h2>
+          <section className="aj-card aj-ocard aj-sum">
+            <div className="aj-ocard-h"><h2 className="aj-h4">على العميل</h2>{Icon.shield}</div>
             {charged.map((i) => <div key={i.damage.damage_id} className="aj-kv"><span>{title(i.damage)}</span><span>{num(i.decision.renter_amount_sar)}</span></div>)}
             {rep.fees.map((f) => (
               <div key={f.kind}>
@@ -176,20 +202,30 @@ export default function DamageReviewApi() {
               </div>
             ))}
             <div className="aj-kv total"><span>الإجمالي</span><span>{num(rep.renter_total_sar)} ريال</span></div>
-            <p className="aj-muted aj-small">
-              محسوب من شروط مكتبك: {rental.insurance_type === 'comprehensive' ? `تأمين شامل${cap != null ? `، الحد الأقصى ${num(cap)} ريال` : ''}` : 'ضد الغير، كامل التكلفة'}.
-            </p>
 
             {editable ? (
               <>
-                <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!ready || busy} onClick={onApprove}>اعتمد وأرسل للعميل</button>
-                {!ready && <p className="aj-muted aj-small aj-center">أكّد أو ارفض كل ملاحظة، وأدخل تكلفة كل ضرر جديد</p>}
-                <p className="aj-muted aj-small aj-center">السيارة ترجع متاحة بعد ما يدفع العميل.</p>
+                <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!ready || busy} onClick={onApprove}>{Icon.check} اعتمد وأرسل للعميل</button>
+                {!ready && <p className="aj-muted aj-small aj-center">أكّد أو ارفض كل ضرر</p>}
               </>
-            ) : rep.status === 'disputed' ? <p className="aj-small">اعتراض العميل: “{rep.dispute_reason}”</p> : null}
+            ) : rep.status === 'disputed' ? (
+              <div className="aj-dispute">
+                <p className="aj-small">اعتراض العميل: “{rep.dispute_reason}”</p>
+                <Field label="المبلغ المتفق عليه">
+                  <input className="aj-input" type="number" min="0" max={rep.renter_total_sar} inputMode="numeric" value={agreed}
+                    onChange={(e) => setAgreed(e.target.value)} placeholder={String(rep.renter_total_sar)} />
+                </Field>
+                <button type="button" className="aj-btn aj-btn-ink aj-btn-block"
+                  disabled={busy || agreed === '' || Number(agreed) <= 0 || Number(agreed) > rep.renter_total_sar}
+                  onClick={() => onResolve(Number(agreed))}>أرسل للعميل</button>
+                <button type="button" className="aj-btn aj-btn-ghost aj-btn-block" disabled={busy} onClick={() => onResolve(0)}>أسقط المطالبة</button>
+              </div>
+            ) : null}
           </section>
         </aside>
+        {editable && item && <DamageBar key={item.damage.damage_id} item={item} busy={busy} onReview={review(item)} />}
       </div>
+
     </>
   )
 }

@@ -17,7 +17,7 @@ from ajeer_contracts.decision import (
     FeeRequest,
     FeeResponse,
 )
-from ajeer_contracts.policy import PolicyTerms, SearchRequest, SearchResponse
+from ajeer_contracts.policy import PolicyTerms, SearchRequest, SearchResponse, UploadPolicyResponse
 from ajeer_contracts.vision import CompareRequest, CompareResponse, InspectResponse
 
 from app.config import settings
@@ -74,6 +74,15 @@ def vision_compare(req: CompareRequest) -> CompareResponse:
 def policy_terms(company_id: str) -> PolicyTerms:
     """GET {POLICY_URL}/terms/{company_id}"""
     return PolicyTerms.model_validate(_call("policy", "GET", f"{settings.policy_url}/terms/{company_id}"))
+
+
+def policy_upload(company_id: str, filename: str, data: bytes, content_type: str | None) -> UploadPolicyResponse:
+    """POST {POLICY_URL}/policies: read the office's policy document, extract its terms and index its clauses.
+    OCR and embeddings can take a while on a scanned PDF."""
+    res = _call("policy", "POST", f"{settings.policy_url}/policies", timeout=SLOW_TIMEOUT,
+                data={"company_id": company_id},
+                files={"file": (filename or "policy", data, content_type or "application/octet-stream")})
+    return UploadPolicyResponse.model_validate(res)
 
 
 def policy_search(req: SearchRequest) -> SearchResponse:

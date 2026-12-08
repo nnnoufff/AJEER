@@ -210,6 +210,19 @@ def _same_parent(cur: list[int] | None, new: list[int]) -> bool:
     return last < new[1] <= last + 3 and len(new) == 2
 
 
+def _lead(text: str) -> str:
+    """The opening of a clause that introduces a list ("المادة الأربعون: يلتزم مقدم الخدمة بالآتي:"), so every part of a
+    long clause says who its items bind. Empty when the clause does not open with a short line ending in ':'."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    lead = []
+    for ln in lines[:3]:
+        lead.append(ln)
+        if ln.endswith((":", "：")) and not re.fullmatch(r"(?:الماده|المادة|article|clause)[^:]*:", ln, re.IGNORECASE):
+            joined = " ".join(lead)
+            return joined if len(joined) <= 250 else ""
+    return ""
+
+
 def _split_long(text: str) -> list[str]:
     if len(text) <= MAX_CHARS:
         return [text]
@@ -328,9 +341,12 @@ def segment(text: str) -> list[Segment]:
         body = "\n".join(lines).strip()
         blocks = [_BLANKS.sub("\n", body)] if number else _paragraph_blocks(body)
         for block in blocks:
-            for part in _split_long(block):
+            lead = _lead(block) if number else ""
+            for i, part in enumerate(_split_long(block)):
                 if meaningful_chars(part) < 3:
                     continue
+                if i and lead:  # a later part of a long clause is a list item: keep who it binds
+                    part = f"{lead} … {part}"
                 para = 1
                 if not number:
                     paras[page] = para = paras.get(page, 0) + 1

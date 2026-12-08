@@ -81,7 +81,7 @@ The policy service must index each document under this `company_id` and hide the
   - [x] Office pages (`VITE_DEMO=false`): dashboard, bookings (accept / reject / receive), fleet (add car, status), damage review
     on the real report (`office/officeApi.js`, `DamageReviewApi.jsx`). Checked in the browser on the real gateway and services.
     The gateway has no route to change a car's price or keep a car photo yet, so the fleet shows the price read-only.
-  - [ ] Renter pages (checkout, my bookings, pickup)
+  - [x] Renter pages (checkout, my bookings, pickup): checked in the browser on the real services
 - [x] Ask AJEER chat (`AskAjeer.jsx`): `/ask` (marketplace) and `/chat/:rentalId` (contract + scratch photo)
 - [x] PostgreSQL schema (`app/models.py`): companies, users, cars, rentals, photos, return_reports, report_damages, payments, audit_log
 - [x] `app/db.py`: companies, cars, users, search inputs, bookings (overlap check, days x rate), accept (Tajeer mock), reject (refund), return readings, dashboard; errors 404/409 as JSON (`tests/test_db.py`, SQLite)
@@ -91,8 +91,10 @@ The policy service must index each document under this `company_id` and hide the
 - [ ] Set a real `JWT_SECRET` in `.env` before any shared deployment (the default is `change-me`)
 - [x] Photo locking + audit log; return report builder (`reports.py`); payments (mocked provider); photos served at `/data/photos/...`
   (tests: `tests/test_reports.py`; checked end to end on real vision, policy and decision services)
-- [ ] Pickup odometer and fuel reading (extra km is not charged and fuel assumes a full tank until then)
-- [ ] Pickup page: upload photos to the gateway (`uploadPhoto`), not straight to the vision service
+- [x] Pickup odometer and fuel reading (`PickupRequest` with the acknowledgement): missing fuel and km over the daily limit
+  are measured from them at return. The page warns below a quarter tank (TGA 4801, Art. 40)
+- [x] Pickup page: photos and their damage check go through the gateway (`POST /rentals/{id}/photos/{stage}/{view}/inspect`
+  inspects the stored, hash-checked photo); the browser never calls vision, policy or decision (terms: `GET /companies/{id}/terms`)
 - [x] Clients for the three services (`app/clients.py`, errors keep the service's code)
 - [x] Agent on the OpenAI API (`LLM_API_KEY`) with the policy tools: office policy, extracted terms, TGA violation tables; no key = quoted clause or hand-over (`tests/test_agent.py`)
 - [x] Agent car search: `search_cars` (all offices, or the current office on its page) -> `offers`, `prepare_booking` -> `booking_draft`
@@ -106,7 +108,9 @@ The policy service must index each document under this `company_id` and hide the
   dates, total) is in the context and the rental's office policy is loaded. `calc_fees` (decision `/fees`) answers
   extension (cost, new end date, is the car free), late and early return. The late-fee answer is the tool's own steps.
 - [ ] Agent tools still to build: scratch photo (`inspect_damage`), liability
-- [ ] Renter checkout on the gateway (until then the draft opens the car's page)
+- [x] Renter checkout on the gateway: `POST /rentals` + `POST /payments` (test payment). The renter accepts the price, insurance,
+  deductible and cancellation policy first (TGA 4801, Art. 42, 47). Cancel before the office accepts → `cancelled`, refund
+- [ ] Extension request the office accepts in the app (TGA Art. 34); today the agent gives the cost and the office confirms
 - [ ] Unit tests in `tests/test_core.py`; `tests/test_api.py` must keep passing
 - [ ] Agree the `needs_confirmation` threshold with Member 1
 - [ ] Later: reminders before the end of the rental, extension requests

@@ -27,7 +27,7 @@
 .aj-stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .aj-stage-canvas:active { cursor: grabbing; }
 .aj-stage-hint { position: absolute; inset-inline: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; color: var(--muted); pointer-events: none; }
-.aj-pagehead { padding-top: 96px; padding-bottom: 48px; }
+.aj-pagehead { padding-top: 56px; padding-bottom: 32px; }
 .aj-pagehead .aj-seg { margin-top: 32px; }
 .aj-tabs { display: flex; align-items: center; gap: 28px; border-bottom: 1px solid var(--line); margin-bottom: 40px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .aj-tabs button { background: none; border: 0; padding: 14px 0; min-height: 48px; color: var(--muted); cursor: pointer; position: relative; white-space: nowrap; }
@@ -86,7 +86,7 @@ model-viewer.aj-stage-canvas::part(default-progress-bar) { display: none; }
   .aj-nav-in { padding: 0 16px; height: 60px; }
   .aj-hide-sm { display: none; }
   .aj-stage { aspect-ratio: 4 / 3; }
-  .aj-pagehead { padding-top: 56px; padding-bottom: 32px; }
+  .aj-pagehead { padding-top: 32px; padding-bottom: 24px; }
   .aj-foot-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -105,3 +105,6 @@ model-viewer.aj-stage-canvas::part(default-progress-bar) { display: none; }
 /* Placeholder pages (until the owner builds them) */
 .aj-todo { list-style: none; margin: 0 0 64px; padding: 0; display: grid; gap: 10px; max-width: 720px; }
 .aj-todo li { padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--soft); }
+.aj-foot-credit { margin: 0; padding-block: 0 28px; font-size: 12px; }
+.aj-foot-credit a { color: var(--ink); text-decoration: underline; display: inline-block; min-height: 24px; }
+@media (max-width: 720px) { .aj-foot-credit { padding-bottom: 96px; } } /* clear of the Ask AJEER button */

@@ -7,7 +7,7 @@ import { Empty, Icon, Rating } from '../ui/index.js'
 import { companyCars } from '../api/gateway.js'
 import { CATEGORIES, img } from '../demo/data.js'
 import { DEFAULT_FROM, DEFAULT_TO, toIso } from '../demo/dates.js'
-import { days as countDays, INSURANCE, isAvailable, num, officeOf } from '../demo/logic.js'
+import { days as countDays, HIDDEN_FROM_RENTERS, INSURANCE, isAvailable, num, officeOf } from '../demo/logic.js'
 import { useDemo } from '../demo/store.jsx'
 import { DEMO, offerFromApi, useApiSearch, useApiTerms, useCompanies } from './source.js'
 import './search.css'
@@ -52,7 +52,7 @@ export default function CarDetails() {
     car = demo.cars.find((c) => c.id === carId)
     office = car && officeOf(car.office)
     t = office?.terms
-    free = car && car.status !== 'maintenance' && isAvailable(car.id, toIso(from), toIso(to), demo.bookings)
+    free = car && !HIDDEN_FROM_RENTERS.includes(car.status) && isAvailable(car.id, toIso(from), toIso(to), demo.bookings)
   } else {
     car = apiCar.offer?.car
     office = apiCar.offer?.office
@@ -74,7 +74,7 @@ export default function CarDetails() {
   ].filter(([, l]) => l)
   const terms = [
     ['التأمين', t.insurance === 'comprehensive' ? `شامل، والتحمّل ${num(t.deductible ?? 0)} ريال` : 'ضد الغير: أي ضرر جديد عليك كامل'],
-    // Late return follows the TGA regulation (Art. 26), not a per-office hourly price.
+    // Late return follows the TGA regulation (4801, Art. 35), not a per-office hourly price.
     ['التأخير', 'بالساعة حتى 4 ساعات، وبعدها يوم كامل'],
     t.fuelFeeEighth != null && ['الوقود', `يُسلَّم ممتلئ · ${t.fuelFeeEighth} ريال لكل ثُمن ناقص`],
     t.kmPerDay != null && ['الكيلومترات', `${t.kmPerDay} كم يومياً`],
@@ -121,7 +121,7 @@ export default function CarDetails() {
           <div className="aj-kv"><span>{num(car.price)} × {n} {n === 1 ? 'يوم' : n === 2 ? 'يومين' : 'أيام'}</span><span>{num(car.price * n)} ريال</span></div>
           <div className="aj-kv total"><span>الإجمالي</span><span>{num(car.price * n)} ريال</span></div>
           {free ? (
-            <button type="button" className="aj-btn aj-btn-ink aj-btn-block" onClick={() => go(`/checkout/${car.id}?from=${from}&to=${to}`)}>احجز</button>
+            <button type="button" className="aj-btn aj-btn-ink aj-btn-block" onClick={() => go(`/checkout/${car.id}?from=${from}&to=${to}`, { state: DEMO ? null : { offer: apiCar.offer } })}>احجز</button>
           ) : !DEMO && apiAvail.loading ? (
             <p className="aj-muted aj-small" role="status">نتأكد من التوفر…</p>
           ) : (

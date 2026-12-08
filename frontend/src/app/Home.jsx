@@ -4,14 +4,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CarOutline, Icon, useReveal } from '../ui/index.js'
 import { CARS, PHOTOS, img } from '../demo/data.js'
 import { config } from '../api/config.js'
+import { companyCars, listCompanies } from '../api/gateway.js'
 import { DEFAULT_FROM, DEFAULT_TO } from '../demo/dates.js'
 import { ROUTES } from './routes.js'
+import { MODEL_CREDIT } from '../ui/modelCredit.js'
 import './home.css'
 
 const CarModel = lazy(() => import('../ui/CarModel.jsx')) // keeps three.js out of the main bundle
 
-// The 3D car's author allowed its use on the condition that he is credited under it.
-const MODEL_CREDIT = { name: 'parsaBABALOO', url: 'https://github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience' }
 
 const PHRASES = ['بصور مقفلة بوقتها!', 'وسلّمها بدون خلاف.', 'واعرف وش عليك قبل.']
 
@@ -91,8 +91,27 @@ function Row({ title, text, to, cta, children, flip }) {
   )
 }
 
+// The offices' own photos: the cover of one car from each of three offices (demo mode: the demo cars).
+function useOfficePhotos() {
+  const [photos, setPhotos] = useState(config.demo ? [CARS[5], CARS[3], CARS[0]].map((c) => c.photo) : [])
+  useEffect(() => {
+    if (config.demo) return
+    let live = true
+    listCompanies()
+      .then(({ companies }) => Promise.all(companies.map((c) => companyCars(c.company_id).catch(() => ({ cars: [] })))))
+      .then((lists) => {
+        const covers = lists.map(({ cars }) => cars.find((c) => c.photo_urls?.length)?.photo_urls[0]).filter(Boolean)
+        if (live) setPhotos(covers.slice(0, 3))
+      })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
+  return photos
+}
+
 export default function Home() {
   const typed = useTyping(PHRASES)
+  const stack = useOfficePhotos()
   const { hash } = useLocation()
   useReveal()
   useEffect(() => {
@@ -125,8 +144,8 @@ export default function Home() {
             </div>
             {config.car3d && (
               <p className="aj-credit">
-                مجسم السيارة ثلاثي الأبعاد من <a href={MODEL_CREDIT.url} target="_blank" rel="noreferrer">{MODEL_CREDIT.name}</a>
-                {' '}· لكزس وتويوتا علامات تجارية لمالكها، وأجير غير مرتبط بها.
+                {/* The author allowed the model on condition of a credit under the car: keep the name here. */}
+                مجسم: <a href={MODEL_CREDIT.url} target="_blank" rel="noreferrer">{MODEL_CREDIT.name}</a>
               </p>
             )}
             <div className="aj-float aj-float-a"><span>{Icon.camera}</span>توثيق حالة السيارة<br />بالذكاء الاصطناعي</div>
@@ -144,7 +163,7 @@ export default function Home() {
       <div className="aj-rows" id="how">
         <Row title="سيارات من أكثر من مكتب" text="قارن السعر ونوع التأمين ونسبة التحمّل بين المكاتب. قل ميزانيتك، وإذا ما فيه شي فيها نعرض لك أقرب البدائل." to={ROUTES.search} cta="تصفح السيارات">
           <div className="aj-stack">
-            {[CARS[5], CARS[3], CARS[0]].map((c, n) => <img key={c.id} src={img(c.photo, 700)} alt="" style={{ '--n': n }} />)}
+            {stack.map((p, n) => <img key={p} src={img(p, 700)} alt="" style={{ '--n': n }} />)}
           </div>
         </Row>
 
@@ -174,7 +193,7 @@ export default function Home() {
           <div className="aj-glow">
             <div className="aj-mini-chat">
               <p className="me">أبي سيارة بحدود 200 باليوم من 12 لين 15</p>
-              <p className="bot">لقيت لك 3. أرخصها 160 ريال باليوم من مكتب السحاب.<span>بحث في 3 مكاتب</span></p>
+              <p className="bot">لقيت لك 3 سيارات في ميزانيتك. أرخصها 160 ريال باليوم.<span>بحث في كل المكاتب</span></p>
             </div>
           </div>
         </Row>

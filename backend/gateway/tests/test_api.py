@@ -51,7 +51,7 @@ def test_booking_flow():
     assert client.post(f"/rentals/{RID}/accept").json()["status"] == "contracted"
     assert client.post(f"/rentals/{RID}/reject").json()["status"] == "rejected"
     assert client.post("/payments/PAY-0001/refund").json()["status"] == "refunded"
-    assert client.post(f"/rentals/{RID}/pickup/acknowledge").json()["status"] == "active"
+    assert client.post(f"/rentals/{RID}/pickup/acknowledge", json={"odometer_km": 41200, "fuel_eighths": 8}).json()["status"] == "active"
     Rental.model_validate(client.get(f"/rentals/{RID}").json())
 
 

@@ -1,0 +1,26 @@
+/* Member 4 — header of the rental's own pages (FlowHead.jsx). The car card is the landing page's white search card. */
+
+.aj-flowhead { padding-top: 28px; padding-bottom: 28px; }
+.aj-flowcar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.3fr); align-items: center; gap: 12px 20px;
+  margin: 4px 0 32px; padding: 12px 24px 12px 12px; background: #fff; border-radius: 26px;
+  box-shadow: 0 24px 60px -30px rgba(42, 23, 18, 0.3); }
+.aj-flowcar > img, .aj-flowcar-i { width: 96px; height: 72px; border-radius: 16px; object-fit: cover; }
+.aj-flowcar-i { display: grid; place-items: center; background: var(--soft); color: var(--muted); }
+.aj-flowcar-t { display: grid; line-height: 1.5; min-width: 0; }
+.aj-flowcar-t b { font-weight: 500; font-size: 17px; }
+.aj-flowcar-t span { font-size: 14px; color: var(--muted); }
+.aj-flowcar .aj-prog { padding-inline-start: 20px; border-inline-start: 1px solid var(--line); }
+.aj-flowhead-lead { margin: 12px 0 0; font-size: 17px; color: var(--muted); }
+
+@media (max-width: 960px) {
+  .aj-flowcar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .aj-flowcar .aj-prog { grid-column: 1 / -1; padding: 12px 0 4px; border-inline-start: 0; border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 640px) {
+  .aj-flowhead { padding-top: 12px; padding-bottom: 20px; }
+  .aj-flowcar { gap: 10px 12px; padding: 10px; border-radius: 22px; margin-bottom: 24px; }
+  .aj-flowcar > img, .aj-flowcar-i { width: 72px; height: 56px; border-radius: 12px; }
+  .aj-flowcar-t b { font-size: 15px; }
+  .aj-flowcar-t span { font-size: 13px; }
+}

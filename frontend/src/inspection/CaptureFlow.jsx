@@ -2,8 +2,7 @@
 // Camera only: the input asks for the rear camera (capture="environment"); phones open the camera, not the gallery.
 // Every photo is locked by the gateway (sha256, write-once), so a stored photo cannot be retaken.
 import { useRef, useState } from 'react'
-import { uploadPhoto } from '../api/gateway.js'
-import { inspect } from '../api/vision.js'
+import { inspectPhoto, uploadPhoto } from '../api/gateway.js'
 import { Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -13,20 +12,20 @@ import { CAPTURE_ORDER, SEVERITY_LABEL, TYPE_LABEL, VIEW_GUIDE, VIEW_LABEL, part
 const STATE_TEXT = { uploading: 'جاري رفع الصورة وقفلها…', inspecting: 'جاري فحص الصورة…' }
 
 // shots: { [view]: { state: 'uploading' | 'inspecting' | 'done' | 'error', url, file, photo, damages, error, inspectError } }
-export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRetryGeo, inspectEach = false, locked = false }) {
+export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, inspectEach = false, locked = false }) {
   const [idx, setIdx] = useState(() => Math.max(0, CAPTURE_ORDER.findIndex((v) => !shots[v])))
   const input = useRef(null)
   const view = CAPTURE_ORDER[idx]
   const shot = shots[view]
   const doneCount = CAPTURE_ORDER.filter((v) => shots[v]?.state === 'done').length
-  const geoReady = geo.state === 'ok' || geo.state === 'mock'
   const busy = shot && (shot.state === 'uploading' || shot.state === 'inspecting')
-  const canShoot = geoReady && !locked && !busy && (!shot || shot.state === 'error')
+  const canShoot = !locked && !busy && (!shot || shot.state === 'error')
 
-  async function runInspect(v, file) {
+  // The gateway inspects the photo it locked (hash checked), so the result is about the stored photo.
+  async function runInspect(v) {
     setShot(v, { state: 'inspecting', inspectError: false })
     try {
-      const res = await inspect(rentalId, v, file)
+      const res = await inspectPhoto(rentalId, stage, v)
       setShot(v, { state: 'done', damages: res.damages ?? [] })
     } catch {
       setShot(v, { state: 'done', damages: [], inspectError: true })
@@ -49,7 +48,7 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
       setShot(v, { state: 'error', error: 'تعذّر رفع الصورة. تأكد من الاتصال وصوّر مرة ثانية.' })
       return
     }
-    if (inspectEach) await runInspect(v, file)
+    if (inspectEach) await runInspect(v)
     const next = CAPTURE_ORDER.findIndex((x, i) => i !== idx && !shots[x])
     if (next >= 0) setIdx(next)
   }
@@ -83,31 +82,23 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
           <PhotoOverlay
             src={shot.url}
             alt={`صورة ${VIEW_LABEL[view]}`}
-            tag={shot.photo ? `مقفلة • sha256 ${shot.photo.sha256.slice(0, 6)}…` : null}
+            tag={shot.photo ? <>{Icon.lock} مقفلة</> : null}
             boxes={damages.map((d) => ({ id: d.damage_id, bbox: d.bbox, tone: 'old', label: `${TYPE_LABEL[d.type]} — ${partLabel(d.part)}` }))}
           />
         ) : (
-          <div className="ins-frame" aria-hidden="true"><span>{VIEW_LABEL[view]}</span></div>
+          <div className="ins-frame" aria-hidden="true"><span className="ins-frame-i">{Icon.camera}</span><span>{VIEW_LABEL[view]}</span></div>
         )}
 
         <div className="ins-status" aria-live="polite">
           {busy && <p className="aj-muted"><span className="ins-spin" /> {STATE_TEXT[shot.state]}</p>}
           {shot?.error && <p className="ins-err" role="alert">{shot.error}</p>}
-          {geo.state === 'asking' && <p className="aj-muted">جاري تحديد الموقع…</p>}
-          {geo.state === 'denied' && (
-            <p className="ins-err" role="alert">
-              نحتاج موقعك لتوثيق الصور. فعّل الموقع للمتصفح ثم{' '}
-              <button type="button" className="ins-textbtn" onClick={onRetryGeo}>حاول مرة ثانية</button>
-            </p>
-          )}
-          {geo.state === 'mock' && <p className="aj-muted aj-small">وضع تجريبي: الموقع غير متاح، استخدمنا موقعاً تجريبياً.</p>}
           {shot?.state === 'done' && inspectEach && !shot.inspectError && (
-            <p className="aj-muted">{damages.length ? `رصدنا ${damages.length} ${damages.length === 1 ? 'ضرر سابق' : 'أضرار سابقة'} في هذه الزاوية.` : 'ما رصدنا أضرار في هذه الزاوية.'}</p>
+            <p className="aj-muted">{damages.length ? `${damages.length} ${damages.length === 1 ? 'ضرر سابق' : 'أضرار سابقة'}` : 'ما فيه أضرار.'}</p>
           )}
           {shot?.inspectError && (
             <p className="ins-err">
               الصورة محفوظة، لكن تعذّر الفحص الآلي.{' '}
-              <button type="button" className="ins-textbtn" onClick={() => runInspect(view, shot.file)} disabled={!shot.file}>أعد الفحص</button>
+              <button type="button" className="ins-textbtn" onClick={() => runInspect(view)} disabled={!shot.photo}>أعد الفحص</button>
             </p>
           )}
         </div>
@@ -134,7 +125,6 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, onRe
             <button type="button" className="aj-btn aj-btn-ghost" onClick={() => setIdx(idx + 1)}>الزاوية التالية {Icon.arrow}</button>
           )}
         </div>
-        {shot?.state === 'done' && <p className="aj-muted aj-small">الصورة مقفلة بعد الرفع ولا يمكن تغييرها.</p>}
       </div>
     </section>
   )

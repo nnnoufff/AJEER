@@ -17,9 +17,10 @@ from ajeer_contracts.vision import Damage
 CONFIDENCE_THRESHOLD = 0.75
 
 RENTAL_MOVES = {
-    RentalStatus.requested: {RentalStatus.contracted, RentalStatus.rejected},  # office accepts or rejects
+    RentalStatus.requested: {RentalStatus.contracted, RentalStatus.rejected, RentalStatus.cancelled},  # office accepts or rejects; renter cancels
     RentalStatus.rejected: set(),
-    RentalStatus.contracted: {RentalStatus.active},  # renter acknowledged the pickup report
+    RentalStatus.cancelled: set(),
+    RentalStatus.contracted: {RentalStatus.active, RentalStatus.cancelled},  # renter acknowledged pickup; office cancels (refund)
     RentalStatus.active: {RentalStatus.returned},  # office received the car
     RentalStatus.returned: {RentalStatus.closed},  # report closed, Tajeer contract closed
     RentalStatus.closed: set(),
@@ -28,7 +29,9 @@ RENTAL_MOVES = {
 REPORT_MOVES = {
     ReportStatus.awaiting_office_review: {ReportStatus.awaiting_renter, ReportStatus.closed},  # closed when total is 0
     ReportStatus.awaiting_renter: {ReportStatus.closed, ReportStatus.disputed},  # renter pays or disputes
-    ReportStatus.disputed: {ReportStatus.closed},  # office settles it outside the app
+    # The office answers a dispute (reports.resolve_dispute): an agreed lower amount goes back to the renter to pay,
+    # or the claim is dropped (closed). If they still disagree: TGA 4801 Art. 56, an accredited assessor.
+    ReportStatus.disputed: {ReportStatus.awaiting_renter, ReportStatus.closed},
     ReportStatus.closed: set(),
 }
 
@@ -93,5 +96,5 @@ def renter_total(items: list[ReportDamage], fees: list[FeeResponse]) -> float:
 
 
 def after_office_approval(total_sar: float) -> ReportStatus:
-    """Nothing to charge -> closed straight away; otherwise the renter accepts (pays) or disputes."""
-    return ReportStatus.closed if total_sar == 0 else ReportStatus.awaiting_renter
+    """Nothing to charge (0, or a refund below 0) -> closed straight away; otherwise the renter accepts (pays) or disputes."""
+    return ReportStatus.closed if total_sar <= 0 else ReportStatus.awaiting_renter

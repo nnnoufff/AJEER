@@ -16,6 +16,7 @@ export const ROUTES = {
   signup: '/signup',
   office: '/office', // Member 4: office dashboard
   officeFleet: '/office/fleet',
+  officeMaintenance: '/office/maintenance',
   officeBookings: '/office/bookings',
   officePolicy: '/office/policy', // Member 2: the office's terms and policy upload
   officeReview: (id = 'R-0405') => `/office/review/${id}`, // Member 4: damage review (shows Member 1's results)

@@ -45,14 +45,15 @@ def early_return_fee(req: FeeRequest) -> FeeResponse:
     return _resp(req, -amount, [f"استرداد {_days(n)} × {_n(rate)} ريال = {_n(amount)} ريال"], "early_return")
 
 
-LATE_HOURLY_MAX = 4  # TGA car rental regulation, Art. 26: hourly late charges up to 4 hours
+LATE_HOURLY_MAX = 4  # TGA private car rental regulation (4801), Art. 35: hourly late charges up to 4 hours
 
 
 def late_return_fee(req: FeeRequest) -> FeeResponse:
     """Late return, counted from end_at to the office's received_at (req.hours, whole hours: the gateway
     counts any part of an hour as a full hour).
 
-    TGA, اللائحة المنظمة لنشاط تأجير السيارات ووسطاء التأجير, Art. 26:
+    TGA, اللائحة التنفيذية لنشاط تأجير السيارات الخاصة ونشاط الوساطة في تأجير السيارات الخاصة (4801), Art. 35
+    (Art. 26 of the replaced regulation 1540, same formula):
       - up to 4 hours: ((daily rate x late hours) / 24) x 2
       - over 4 hours (no extension agreed): 100% of the daily rate
     Interpretation for delays over 24 hours: each full 24 hours is one day at the daily rate, and the
@@ -76,7 +77,7 @@ def late_return_fee(req: FeeRequest) -> FeeResponse:
         amount += rate
     if len(steps) > 1:
         steps.append(f"الإجمالي {_n(amount)} ريال")
-    steps.append("حسب المادة ٢٦ من لائحة تأجير السيارات (هيئة النقل)")
+    steps.append("حسب لائحة تأجير السيارات الخاصة (هيئة النقل)، المادة 35")
     return _resp(req, amount, steps, "late_return")
 
 

@@ -82,7 +82,7 @@ function SettlementDemo() {
           )}
           {rep.status === 'closed' && <p className="aj-ok-note">{Icon.check} تم الدفع وتقفل العقد في تأجير.</p>}
           {rep.status === 'disputed' && <p className="aj-muted">اعتراضك: “{b.report.reason}”. المكتب بيتواصل معك.</p>}
-          {rep.status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة. يوصلك إشعار إذا خلص.</p>}
+          {rep.status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة.</p>}
         </div>
 
         <ul className="aj-lines">
@@ -100,6 +100,7 @@ function SettlementDemo() {
       )}
       {modal === 'dispute' && (
         <Modal title="اعتراض على التقرير" onClose={() => setModal(null)}>
+          <p className="aj-muted aj-small">ما اتفقتوا؟ يقدّره مقيّم معتمد (المادة 56).</p>
           <Field label="وش السبب؟"><textarea className="aj-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!reason.trim()} onClick={() => { dispute(b.id, reason.trim()); setModal(null) }}>أرسل الاعتراض</button>
         </Modal>

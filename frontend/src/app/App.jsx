@@ -6,6 +6,8 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer, Icon, Nav } from '../ui/index.js'
 import { useDemo } from '../demo/store.jsx'
 import { ROUTES } from './routes.js'
+import { config } from '../api/config.js'
+import { MODEL_CREDIT } from '../ui/modelCredit.js'
 
 import Home from './Home.jsx'
 import Login from './Login.jsx'
@@ -15,6 +17,7 @@ import MyBookings from './renter/MyBookings.jsx'
 import OfficeLayout from './office/OfficeLayout.jsx'
 import Dashboard from './office/Dashboard.jsx'
 import Fleet from './office/Fleet.jsx'
+import Maintenance from './office/Maintenance.jsx'
 import Bookings from './office/Bookings.jsx'
 import DamageReview from './office/DamageReview.jsx'
 import CarSearch from '../search/CarSearch.jsx'
@@ -37,14 +40,19 @@ const FOOTER = [
   { title: 'مكاتب التأجير', links: [
     { to: ROUTES.officeLogin, label: 'دخول المكاتب' },
     { to: ROUTES.signup, label: 'سجّل مكتبك' },
-    { to: ROUTES.policy(), label: 'مثال: شروط مكتب' },
+    ...(config.demo ? [{ to: ROUTES.policy(), label: 'مثال: شروط مكتب' }] : []),
   ] },
-  { title: 'العرض', links: [
-    { to: ROUTES.reset, label: 'إعادة ضبط البيانات' },
-  ] },
+  // the demo store only: the real system has no example data to reset
+  ...(config.demo ? [{ title: 'العرض', links: [{ to: ROUTES.reset, label: 'إعادة ضبط البيانات' }] }] : []),
 ]
 
-const LEGAL = 'المكاتب والأرقام والبنود أمثلة. الدفع وعقد تأجير تجريبيان. نموذج السيارة ثلاثي الأبعاد ملك لتويوتا ومستخدم للعرض فقط.'
+const CREDIT = config.car3d && (
+  <>
+    مجسم السيارة ثلاثي الأبعاد من <a href={MODEL_CREDIT.url} target="_blank" rel="noreferrer">{MODEL_CREDIT.name}</a>
+    {' '}· لكزس وتويوتا علامات تجارية لمالكها، وأجير غير مرتبط بها.
+  </>
+)
+const LEGAL = `${config.demo ? 'المكاتب والأرقام والبنود أمثلة. ' : ''}الدفع وعقد تأجير تجريبيان. أسماء السيارات وعلاماتها التجارية لمالكيها، وأجير غير مرتبط بها.`
 
 function RenterLayout() {
   const { session } = useDemo()
@@ -63,7 +71,7 @@ function RenterLayout() {
         cta={renter ? { to: ROUTES.myBookings, label: session.name, icon: Icon.user } : { to: ROUTES.login, label: 'تسجيل الدخول', icon: Icon.user }}
       />
       <main key={pathname} className="aj-main"><Outlet /></main>
-      <Footer note="سيارات من أكثر من مكتب تأجير، بفحص موثّق بالكاميرا وتقرير إرجاع واضح." columns={FOOTER} legal={LEGAL} />
+      <Footer note="سيارات من أكثر من مكتب تأجير، بفحص موثّق بالكاميرا وتقرير إرجاع واضح." columns={FOOTER} legal={LEGAL} credit={CREDIT} />
       <AgentDock />
     </>
   )
@@ -108,6 +116,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="fleet" element={<Fleet />} />
+        <Route path="maintenance" element={<Maintenance />} />
         <Route path="review/:rentalId" element={<DamageReview />} />
         <Route path="policy" element={<PolicyUpload />} />
       </Route>

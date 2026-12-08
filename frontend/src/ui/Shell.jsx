@@ -69,16 +69,16 @@ export function Nav({ links, cta, secondary }) {
 export function PageHead({ eyebrow, title, lead, children }) {
   return (
     <section className="aj-pagehead aj-wrap">
-      {eyebrow && <p className="aj-eyebrow" data-reveal>{eyebrow}</p>}
-      <h1 className="aj-h1" data-reveal>{title}</h1>
-      {lead && <p className="aj-lead" data-reveal>{lead}</p>}
+      {eyebrow && <p className="aj-eyebrow">{eyebrow}</p>}
+      <h1 className="aj-h1">{title}</h1>
+      {lead && <p className="aj-lead">{lead}</p>}
       {children}
     </section>
   )
 }
 
-// columns: [{ title, links: [{ to, label }] }]; note and legal are plain text.
-export function Footer({ note, columns, legal }) {
+// columns: [{ title, links: [{ to, label }] }]; note and legal are plain text; credit is a last line (node).
+export function Footer({ note, columns, legal, credit }) {
   return (
     <footer className="aj-foot">
       <div className="aj-wrap aj-foot-grid">
@@ -97,6 +97,7 @@ export function Footer({ note, columns, legal }) {
         <span>© 2026 أجير</span>
         {legal && <span>{legal}</span>}
       </div>
+      {credit && <p className="aj-wrap aj-foot-credit aj-muted">{credit}</p>}
     </footer>
   )
 }

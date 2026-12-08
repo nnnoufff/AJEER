@@ -47,3 +47,20 @@
   .aj-bcard { grid-template-columns: minmax(0, 1fr); }
   .aj-bcard-img { aspect-ratio: 16 / 9; min-height: 0; }
 }
+
+/* Checkout: the cancellation policy and the renter's acceptance (TGA 4801, Art. 42 and 47). */
+.aj-policy-box { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.aj-policy-box .aj-h4 { margin: 0 0 4px; }
+.aj-policy-box p { margin: 0; }
+.aj-consent { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; line-height: 1.6; }
+.aj-consent input { width: 20px; height: 20px; margin-top: 3px; flex: none; accent-color: var(--ink); }
+.aj-summary-car .aj-noimg { width: 96px; height: 72px; border-radius: 10px; background: var(--soft); }
+.aj-consent .aj-link { display: inline; min-height: 0; margin: 0; padding: 0; text-decoration: underline; }
+/* A booking without a car photo (API mode: the gateway keeps no car photos yet). */
+.aj-bcard-img.aj-noimg { display: grid; place-items: center; background: var(--soft); color: var(--muted); min-height: 96px; height: 100%; }
+.aj-bcard-img.aj-noimg svg { width: 40px; height: 40px; }
+@media (max-width: 640px) { .aj-bcard-img.aj-noimg { height: 88px; min-height: 0; aspect-ratio: auto; } }
+
+/* My bookings: ask for more days */
+.aj-extend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aj-extend .aj-input { width: auto; min-height: var(--tap); }
