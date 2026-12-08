@@ -316,3 +316,18 @@ def test_llm_loop_is_bounded(monkeypatch, llm):
     llm([_msg(calls=[("search_policy", {"question": "q"})])] * settings.agent_max_steps)
     r = agent.run(ChatRequest(company_id="CO-01", message="q"))
     assert r.needs_staff and len(r.tools_used) == settings.agent_max_steps
+
+
+def test_tga_article_is_listed_once_not_once_per_office():
+    from ajeer_contracts.policy import Clause
+
+    from app.agent.agent import _Collector
+
+    col = _Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §35 (p. 1)", text="المادة 35")]
+    col.terms_clauses = [Clause(ref=f"{o} — لائحة تأجير السيارات الخاصة §{n}", text=f"المادة {n}")
+                         for o in ("شركة 76", "النايف", "كار 1") for n in (35, 42)]
+    col.terms_clauses.append(Clause(ref="مكتب الريم — Policy §4.2", text="4.2 نسبة التحمل 2,000 ريال"))
+    col.attach_cited("المادة §35 و§42، ومكتب الريم §4.2")
+    assert [c.ref for c in col.clauses] == ["لائحة تأجير السيارات الخاصة §35 (p. 1)", "شركة 76 — لائحة تأجير السيارات الخاصة §42",
+                                            "مكتب الريم — Policy §4.2"]

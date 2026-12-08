@@ -471,8 +471,15 @@ class _Collector:
         """Attach the terms clauses the answer cites by section number."""
         cited = set(_SECTION.findall(answer))
         for c in self.terms_clauses:
-            if set(_SECTION.findall(c.ref)) & cited and c not in self.clauses:
-                self.clauses.append(c)
+            if not (set(_SECTION.findall(c.ref)) & cited) or c in self.clauses:
+                continue
+            if "Policy" not in c.ref and "لائحة" in c.ref:
+                # An office on the TGA terms: its clause is the regulation's article with the office's name. One copy
+                # of each article is enough (in testing a marketplace answer listed §35 and §42 once per office).
+                arts = set(_SECTION.findall(c.ref))
+                if any("Policy" not in x.ref and "لائحة" in x.ref and set(_SECTION.findall(x.ref)) == arts for x in self.clauses):
+                    continue
+            self.clauses.append(c)
 
     def _articles(self, answer: str) -> str:
         """A bare "§40" that is a TGA article (and no office clause) reads "المادة 40", not "البند 40"."""
