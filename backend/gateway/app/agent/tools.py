@@ -122,9 +122,31 @@ def _dates(start_at: str, end_at: str | None, days: int | None = None) -> tuple[
     return start, end
 
 
+def _norm(text: str) -> str:
+    """"Mercedes-Benz G63" -> "mercedesbenzg63": names compare without case, spaces or hyphens."""
+    return re.sub(r"[^a-z0-9]", "", str(text).lower())
+
+
+def car_names(company_id: str | None = None) -> list[str]:
+    """Every "Make Model" of the catalog (or one office), for the model to pick the exact names the user means."""
+    cars = [c for co in db.list_companies() if not company_id or co.company_id == company_id
+            for c in db.company_cars(co.company_id)]
+    return sorted({f"{c.make} {c.model}" for c in cars})
+
+
+def _matches(o, names: list[str], min_seats: int | None, min_year: int | None) -> bool:
+    full = _norm(f"{o.car.make} {o.car.model}")
+    return ((not names or any(_norm(n) and _norm(n) in full for n in names))
+            and (not min_seats or o.car.seats >= min_seats)
+            and (not min_year or o.car.year >= min_year))
+
+
 def search_cars(start_at: str, end_at: str | None = None, city: str | None = None, category: str | None = None,
-                max_daily_rate_sar: float | None = None, company_id: str | None = None, days: int | None = None) -> dict:
-    """Available cars across offices (or in one office), cheapest first. Totals come from decision /search."""
+                max_daily_rate_sar: float | None = None, company_id: str | None = None, days: int | None = None,
+                cars: list[str] | None = None, min_seats: int | None = None, min_year: int | None = None) -> dict:
+    """Available cars across offices (or in one office), cheapest first. Totals come from decision /search.
+    cars: makes or "Make Model" names (from car_names); min_seats, min_year: the user's other specs. Only cars that
+    meet every spec are offered; when none does, the closest cars are offered as alternatives (no_match says so)."""
     when = _dates(start_at, end_at, days)
     if isinstance(when, dict):
         return when
@@ -132,13 +154,50 @@ def search_cars(start_at: str, end_at: str | None = None, city: str | None = Non
         cat = CarCategory(category) if category else None
     except ValueError:
         cat = None  # an unknown category searches all categories
+    names = [str(n) for n in (cars or []) if str(n).strip()]
     filters = SearchFilters(start_at=when[0], end_at=when[1], city=city or None, category=cat,
                             max_daily_rate_sar=max_daily_rate_sar or None)
-    res = marketplace_search(filters)
-    offers = [o for o in res.offers if not company_id or o.car.company_id == company_id][:MAX_OFFERS]
+    specs = bool(names or min_seats or min_year)
+
+    def run(f: SearchFilters):
+        r = marketplace_search(f)
+        p = [o for o in r.offers if not company_id or o.car.company_id == company_id]
+        return r, p, ([o for o in p if _matches(o, names, min_seats, min_year)] if specs else p)
+
+    res, pool, matched = run(filters)
+    over_budget = False
+    if specs and not matched:
+        # The named car or spec may be outside the guessed category (in testing: Lexus -> sedan hid the LX 600),
+        # then outside the budget: look again without them, and say the car is over budget.
+        for drop in ({"category": None}, {"category": None, "max_daily_rate_sar": None}):
+            if all(getattr(filters, k) is None for k in drop):
+                continue
+            _, _, wider = run(filters.model_copy(update=drop))
+            if wider:
+                matched, over_budget = wider, "max_daily_rate_sar" in drop and filters.max_daily_rate_sar is not None
+                if not over_budget:
+                    filters = filters.model_copy(update=drop)
+                break
+    alternatives = res.alternatives or over_budget
+    if res.alternatives and matched and specs and not over_budget:
+        # The decision's closest cars include the named one: offer only cars that meet the specs.
+        matched = [o for o in matched if o.within_budget] or matched
+    no_match = None
+    if specs and not matched:
+        # Nothing meets the specs: the closest cars of the same search, said so (never shown as a match).
+        no_match = {"cars": names, "min_seats": min_seats, "min_year": min_year}
+        alternatives = True
+        matched = pool
+    offers = matched[:MAX_OFFERS]
+    if over_budget:
+        # Found by searching without the budget: they are over it, and the cards must say so.
+        offers = [o.model_copy(update={"within_budget": o.car.daily_rate_sar <= filters.max_daily_rate_sar}) for o in offers]
     return {
         "found": bool(offers),
-        "alternatives": res.alternatives,  # nothing matched the category/budget: these are the closest cars
+        "alternatives": alternatives,  # nothing matched the specs, category or budget: these are the closest cars
+        "no_match": no_match,  # nothing has the specs the user gave: say so, these are other cars
+        "over_budget": over_budget,  # the cars with the specs cost more than the budget
+        "matching_count": 0 if no_match else len(matched),
         "start_at": when[0].isoformat(),
         "end_at": when[1].isoformat(),
         "filters": filters.model_dump(mode="json"),
@@ -466,6 +525,9 @@ def calc_fees(rental_id: str, kind: str, days: int = 0, hours: int = 0) -> dict:
     except ValueError:
         return {"found": False, "error": "unknown_kind", "kinds": [k.value for k in FeeKind]}
     rental = db.get_rental(rental_id)
+    if fee_kind is FeeKind.early_return and not days:
+        # "لو رجعتها بدري": the unused days are the whole days left of the booking from now.
+        days = max(0, (rental.end_at - datetime.now(timezone.utc)).days)
     terms = for_car(terms_of(rental.company_id), rental.car_id)
     try:
         fee = clients.decision_fees(FeeRequest(rental_id=rental_id, terms=terms, kind=fee_kind, days=max(0, int(days or 0)),
