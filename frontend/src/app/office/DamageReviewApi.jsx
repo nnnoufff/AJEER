@@ -32,7 +32,7 @@ function DamageCard({ item, open, editable, busy, onSelect, onReview }) {
   return (
     <article className={`aj-dcard ${open ? 'on' : ''}`} onClick={onSelect}>
       <div className="aj-dcard-h">
-        <div><b>{title(d)}</b><span className="aj-muted aj-small"> · {VIEW_LABEL[d.view]} · {SEVERITY_LABEL[d.severity]} · ثقة {pct(d.confidence)}</span></div>
+        <div><b>{title(d)}</b><span className="aj-muted aj-small"> · {SEVERITY_LABEL[d.severity]} · ثقة {pct(d.confidence)}</span></div>
         <Pill tone={st.tone}>{st.label}</Pill>
       </div>
       <div className="aj-shots">
@@ -50,7 +50,7 @@ function DamageCard({ item, open, editable, busy, onSelect, onReview }) {
           {dec.insurer_amount_sar > 0 && <span className="aj-muted"> · الباقي على التأمين</span>}
         </p>
       )}
-      {chargeable(item) && dec?.clause && <p className="aj-muted aj-small">حسب البند {dec.clause.ref}: “{dec.clause.text}”</p>}
+      {chargeable(item) && dec?.clause && <p className="aj-clause-q aj-small"><b>{dec.clause.ref}</b> {dec.clause.text}</p>}
       {chargeable(item) && dec && !dec.clause && <p className="aj-muted aj-small">ما فيه بند لهالحالة. راجعه.</p>}
 
       {editable && !tampered && (item.status === 'new' || item.status === 'needs_confirmation') && (

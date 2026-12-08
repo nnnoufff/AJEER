@@ -6,6 +6,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer, Icon, Nav } from '../ui/index.js'
 import { useDemo } from '../demo/store.jsx'
 import { ROUTES } from './routes.js'
+import { config } from '../api/config.js'
 
 import Home from './Home.jsx'
 import Login from './Login.jsx'
@@ -37,14 +38,13 @@ const FOOTER = [
   { title: 'مكاتب التأجير', links: [
     { to: ROUTES.officeLogin, label: 'دخول المكاتب' },
     { to: ROUTES.signup, label: 'سجّل مكتبك' },
-    { to: ROUTES.policy(), label: 'مثال: شروط مكتب' },
+    ...(config.demo ? [{ to: ROUTES.policy(), label: 'مثال: شروط مكتب' }] : []),
   ] },
-  { title: 'العرض', links: [
-    { to: ROUTES.reset, label: 'إعادة ضبط البيانات' },
-  ] },
+  // the demo store only: the real system has no example data to reset
+  ...(config.demo ? [{ title: 'العرض', links: [{ to: ROUTES.reset, label: 'إعادة ضبط البيانات' }] }] : []),
 ]
 
-const LEGAL = 'المكاتب والأرقام والبنود أمثلة. الدفع وعقد تأجير تجريبيان. أسماء السيارات وعلاماتها التجارية لمالكيها، وأجير غير مرتبط بها.'
+const LEGAL = `${config.demo ? 'المكاتب والأرقام والبنود أمثلة. ' : ''}الدفع وعقد تأجير تجريبيان. أسماء السيارات وعلاماتها التجارية لمالكيها، وأجير غير مرتبط بها.`
 
 function RenterLayout() {
   const { session } = useDemo()

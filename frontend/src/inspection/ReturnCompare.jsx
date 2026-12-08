@@ -44,7 +44,7 @@ export default function ReturnCompare() {
 
   if (report) return <ReportView rental={rental} rentalId={rentalId} report={report} />
 
-  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الـ 8 زوايا." />
+  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="نفس الـ 8 زوايا اللي صورتها عند الاستلام." />
   const note = (text, link) => (
     <>
       {head}
@@ -99,7 +99,8 @@ function Capture({ head, rentalId, onSent }) {
       {head}
       <CaptureFlow rentalId={rentalId} stage="return" shots={shots} setShot={setShot} geo={geo} onRetryGeo={retryGeo} />
 
-      <section className="aj-wrap ins-finish" aria-label="قراءات التسليم">
+      <section className="aj-wrap" aria-label="قراءات التسليم">
+        <div className="ins-finish">
         <h2 className="aj-h4">قراءات السيارة</h2>
         <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
           <input className="aj-input" inputMode="numeric" dir="ltr" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)))} placeholder="مثال: 45210" />
@@ -114,6 +115,7 @@ function Capture({ head, rentalId, onSent }) {
         {!allDone && <p className="aj-muted aj-small">صوّر الزوايا الثمان أولاً.</p>}
         {allDone && !kmOk && <p className="aj-muted aj-small">اكتب قراءة العداد.</p>}
         {error && <p className="ins-err" role="alert">{error}</p>}
+        </div>
       </section>
     </>
   )
@@ -126,7 +128,7 @@ function Sent({ head, rental }) {
       <div className="aj-wrap ins-foot">
         <div className="aj-note">
           <p><strong>{Icon.check} وصلنا التسليم.</strong> العداد {rental.odometer_km.toLocaleString('en-US')} كم، والوقود {rental.fuel_eighths}/8.</p>
-          <p>سلّم المفتاح للمكتب. لما يستلم السيارة نقارن صور التسليم بصور الاستلام ويطلع لك تقرير الإرجاع هنا.</p>
+          <p>سلّم المفتاح للمكتب، وتقرير الإرجاع يطلع لك هنا.</p>
         </div>
         <Link className="aj-btn aj-btn-ghost" to={ROUTES.myBookings}>حجوزاتي {Icon.arrow}</Link>
       </div>

@@ -11,6 +11,7 @@ import { fRange, JOURNEY, journeyStep, num, officeOf, reportOf, REPORT_STATUS, s
 import { useDemo } from '../../demo/store.jsx'
 import { config } from '../../api/config.js'
 import { cancelExtension, cancelRental, getReport, listExtensions, myRentals, requestExtension } from '../../api/gateway.js'
+import { officeCovers } from '../carPhoto.js'
 import '../pages.css'
 
 const TABS = [['now', 'الحالية'], ['past', 'السابقة']]
@@ -47,7 +48,7 @@ function note(b) {
   if (b.status === 'rejected') return 'رفضه المكتب، ورجع المبلغ'
   if (b.status === 'cancelled') return 'انلغى، ورجع المبلغ'
   if (b.status === 'active' && b.returnSubmitted) return 'سلّم المفتاح لموظف المكتب'
-  if (b.status === 'active' && daysLeft(b) > 0) return `باقي ${dayWord(daysLeft(b))} على الإرجاع · الاسترداد لو رجعت بدري حسب عقد المكتب`
+  if (b.status === 'active' && daysLeft(b) > 0) return `باقي ${dayWord(daysLeft(b))} على الإرجاع`
   if (b.report?.status === 'awaiting_office_review') return 'المكتب يراجع السيارة'
   if (b.report?.status === 'disputed') return 'المكتب يراجع اعتراضك'
   return null
@@ -72,9 +73,11 @@ function useApiBookings(toast) {
       const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status) ? getReport(r.rental_id).catch(() => null) : null)))
       const exts = await Promise.all(rentals.map((r) => (['contracted', 'active'].includes(r.status)
         ? listExtensions(r.rental_id).then((x) => x.extensions.find((e) => e.status === 'pending') ?? null).catch(() => null) : null)))
+      // the office's cover photo of each car
+      const covers = Object.assign({}, ...await Promise.all([...new Set(rentals.map((r) => r.company_id))].map(officeCovers)))
       setS({ loading: false, error: null, list: rentals.map((r, i) => ({
         id: r.rental_id, status: r.status, start: r.start_at, end: r.end_at, total: r.total_sar,
-        carName: `${r.car_make} ${r.car_model} ${r.car_year}`, officeName: r.company_name, photo: null,
+        carName: `${r.car_make} ${r.car_model} ${r.car_year}`, officeName: r.company_name, photo: covers[r.car_id] ?? null,
         returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar, ext: exts[i],
       })) })
     } catch (error) {

@@ -1,7 +1,6 @@
 // Member 1 — pieces shared by the pickup and return pages.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PageHead } from '../ui/index.js'
-import { RENTAL_STATUS } from './labels.js'
+import FlowHead from '../app/FlowHead.jsx'
 
 // Photos taken in this session, per view. setShot(view, patch) merges the patch.
 export function useShots() {
@@ -15,12 +14,7 @@ export function useShots() {
   return [shots, setShot]
 }
 
-export function RentalHead({ rental, rentalId, title, lead, children }) {
-  const car = rental ? `${rental.car_make} ${rental.car_model} ${rental.car_year} • ${rental.plate}` : ''
-  return (
-    <PageHead eyebrow={`عقد ${rentalId}${car ? ` • ${car}` : ''}`} title={title} lead={lead}>
-      {rental && <p className="ins-chip-status">حالة العقد: <strong>{RENTAL_STATUS[rental.status] ?? rental.status}</strong></p>}
-      {children}
-    </PageHead>
-  )
+// The rental's header (UI edit by Member 4): app/FlowHead.jsx, shared with the report page.
+export function RentalHead({ rental, title, lead, children }) {
+  return <FlowHead rental={rental} title={title} lead={lead}>{children}</FlowHead>
 }

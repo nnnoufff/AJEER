@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, Field, Icon, Modal, Pill } from '../ui/index.js'
 import { disputeReport, getRental, getReport, pay } from '../api/gateway.js'
-import { DAMAGE_STATE, fRange, num, REPORT_STATUS } from '../demo/logic.js'
+import { DAMAGE_STATE, num, REPORT_STATUS } from '../demo/logic.js'
+import FlowHead from '../app/FlowHead.jsx'
 import { Line } from './Settlement.jsx'
 import './report.css'
 
@@ -95,12 +96,11 @@ export default function SettlementApi() {
   }
 
   return (
-    <div className="aj-wrap aj-section aj-report">
-      <Link to="/my/bookings" className="aj-back">{Icon.back} حجوزاتي</Link>
+    <>
+    <FlowHead rental={rental} title="تقرير الإرجاع" />
+    <div className="aj-wrap aj-report">
       <div className="aj-report-grid">
         <div>
-          <p className="aj-eyebrow">{rental.car_make} {rental.car_model} {rental.car_year} · {rental.company_name} · {fRange(rental.start_at, rental.end_at)}</p>
-          <h1 className="aj-h2">تقرير الإرجاع</h1>
           <p className="aj-muted aj-report-l">المبلغ عليك</p>
           <p className="aj-amount">{num(total)} <small>ريال</small></p>
           <Pill tone={st.tone}>{st.label}</Pill>
@@ -113,11 +113,10 @@ export default function SettlementApi() {
           )}
           {status === 'closed' && <p className="aj-ok-note">{Icon.check} تم الدفع وتقفل العقد في تأجير.</p>}
           {status === 'disputed' && <p className="aj-muted">اعتراضك: “{rep.dispute_reason}”. المكتب بيتواصل معك.</p>}
-          {status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة.</p>}
         </div>
 
         <ul className="aj-lines">
-          {lines.map((l, n) => <Line key={l.key} {...l} open={open === n} onToggle={() => setOpen(open === n ? -1 : n)} />)}
+          {lines.map(({ key, ...l }, n) => <Line key={key} {...l} open={open === n} onToggle={() => setOpen(open === n ? -1 : n)} />)}
           <li className="aj-lines-total"><span>الإجمالي</span><span>{num(total)} ريال</span></li>
         </ul>
       </div>
@@ -137,5 +136,6 @@ export default function SettlementApi() {
         </Modal>
       )}
     </div>
+    </>
   )
 }

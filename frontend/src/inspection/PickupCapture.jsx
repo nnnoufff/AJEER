@@ -51,7 +51,7 @@ export default function PickupCapture() {
 
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="فحص الاستلام" lead="صوّر السيارة من 8 زوايا." />
+      <RentalHead rental={rental} rentalId={rentalId} title="فحص الاستلام" lead="8 صور، وكل صورة تنقفل بوقتها." />
       {loadError && <p className="aj-wrap ins-err" role="alert">تعذّر تحميل بيانات العقد. تقدر تكمل التصوير، وتأكد من رقم العقد.</p>}
       {statusBlocks && (
         <div className="aj-wrap"><div className="aj-note"><p>تم الإقرار بتقرير الاستلام لهذا العقد مسبقاً، أو العقد في مرحلة لاحقة.</p></div></div>

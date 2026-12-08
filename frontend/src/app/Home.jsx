@@ -174,7 +174,7 @@ export default function Home() {
           <div className="aj-glow">
             <div className="aj-mini-chat">
               <p className="me">أبي سيارة بحدود 200 باليوم من 12 لين 15</p>
-              <p className="bot">لقيت لك 3. أرخصها 160 ريال باليوم من مكتب السحاب.<span>بحث في 3 مكاتب</span></p>
+              <p className="bot">لقيت لك 3 سيارات في ميزانيتك. أرخصها 160 ريال باليوم.<span>بحث في كل المكاتب</span></p>
             </div>
           </div>
         </Row>

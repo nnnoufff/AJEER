@@ -140,3 +140,6 @@
 .aj-terms-form { display: grid; gap: 16px; margin-bottom: 20px; justify-items: start; }
 .aj-terms-form .aj-card-h { margin: 0; width: 100%; }
 .aj-terms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; width: 100%; }
+
+.aj-dcard .aj-clause-q { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); }
+.aj-dcard .aj-clause-q b { color: var(--accent); font-weight: 500; margin-inline-end: 6px; }

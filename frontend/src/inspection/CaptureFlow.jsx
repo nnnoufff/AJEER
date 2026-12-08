@@ -82,11 +82,11 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
           <PhotoOverlay
             src={shot.url}
             alt={`صورة ${VIEW_LABEL[view]}`}
-            tag={shot.photo ? `مقفلة • sha256 ${shot.photo.sha256.slice(0, 6)}…` : null}
+            tag={shot.photo ? <>{Icon.lock} مقفلة</> : null}
             boxes={damages.map((d) => ({ id: d.damage_id, bbox: d.bbox, tone: 'old', label: `${TYPE_LABEL[d.type]} — ${partLabel(d.part)}` }))}
           />
         ) : (
-          <div className="ins-frame" aria-hidden="true"><span>{VIEW_LABEL[view]}</span></div>
+          <div className="ins-frame" aria-hidden="true"><span className="ins-frame-i">{Icon.camera}</span><span>{VIEW_LABEL[view]}</span></div>
         )}
 
         <div className="ins-status" aria-live="polite">
