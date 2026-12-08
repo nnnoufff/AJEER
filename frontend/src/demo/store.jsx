@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CARS, DMG, OFFICE_USER, RENTER, seedBookings } from './data.js'
 import { setCarIndex } from './logic.js'
-import { setToken } from '../api/config.js'
+import { config, getToken, setToken } from '../api/config.js'
 
 const KEY = 'ajeer-demo-v2'
 const Ctx = createContext(null)
@@ -13,7 +13,12 @@ const fresh = () => ({ session: null, cars: CARS, bookings: seedBookings(), seq:
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s?.bookings && s?.cars) return s
+    if (s?.bookings && s?.cars) {
+      // Real site: a saved session without a login token is left over (e.g. from the example data); sign it out.
+      if (!config.demo && s.session && !getToken()) s.session = null
+      if (s.session?.name) s.session.name = s.session.name.replace(/\[مثال\]\s*/g, '')
+      return s
+    }
   } catch { /* ignore */ }
   return fresh()
 }
