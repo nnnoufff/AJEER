@@ -1,5 +1,7 @@
 // Member 4 — one login for both portals: phone + password (MVP, OTP later).
-// Demo mode (VITE_DEMO, default): any password, the demo store's accounts. API mode: POST /auth/login.
+// Demo mode (VITE_DEMO, default): any password, the demo store's accounts, so the person picks renter or office.
+// API mode: POST /auth/login. No account type to pick: the account's own role decides the portal (an office account
+// goes to /office, a renter to their bookings). The session is per tab, so a renter tab and an office tab can sit side by side.
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Field } from '../ui/index.js'
@@ -42,6 +44,17 @@ async function officeDetails(companyId) {
   }
 }
 
+// One form for both account types: the gateway checks the phone against one role at a time, so try the renter
+// account first and the office account if there is no renter with that phone and password.
+async function signIn(phone, password) {
+  try {
+    return await apiLogin(phone, password, 'renter')
+  } catch (e) {
+    if (e?.code !== 'invalid_login') throw e
+    return apiLogin(phone, password, 'office')
+  }
+}
+
 export function PasswordField({ value, onChange, autoComplete }) {
   const [show, setShow] = useState(false)
   return (
@@ -69,14 +82,16 @@ export default function Login() {
     e.preventDefault()
     if (!ok || busy) return
     setError('')
+    let who = role
     if (config.demo) {
       login(role)
     } else {
       setBusy(true)
       try {
-        const me = await apiLogin(phone, password, role)
+        const me = await signIn(phone, password)
         setToken(me.token)
         login(me.role, { ...me, ...(await officeDetails(me.company_id)) })
+        who = me.role
       } catch (err) {
         setError(errorText(err))
         return
@@ -84,13 +99,13 @@ export default function Login() {
         setBusy(false)
       }
     }
-    go(safeNext(p.get('next'), role) ?? (role === 'office' ? '/office' : '/my/bookings'))
+    go(safeNext(p.get('next'), who) ?? (who === 'office' ? '/office' : '/my/bookings'))
   }
 
   return (
     <div className="aj-auth">
       <h1 className="aj-h2">تسجيل الدخول</h1>
-      <RoleSwitch role={role} setRole={(r) => { setRole(r); setError('') }} />
+      {config.demo && <RoleSwitch role={role} setRole={(r) => { setRole(r); setError('') }} />}
       <form className="aj-auth-form" onSubmit={submit} noValidate>
         <Field label="رقم الجوال">
           <input className="aj-input" inputMode="tel" autoComplete="tel" placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(digits(e.target.value))} dir="ltr" />

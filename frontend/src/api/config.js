@@ -15,9 +15,11 @@ export const config = {
 }
 
 // Login token from POST /auth/login, sent to the gateway as "Authorization: Bearer <token>".
+// Kept per browser tab (sessionStorage), so a renter tab and an office tab can be open side by side without
+// logging each other out. Closing the tab signs it out.
 const TOKEN = 'ajeer-token'
-export const getToken = () => localStorage.getItem(TOKEN)
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN))
+export const getToken = () => sessionStorage.getItem(TOKEN)
+export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN))
 
 // Errors keep the gateway's { detail: { code, message } } so pages can show the right message.
 export class ApiError extends Error {
