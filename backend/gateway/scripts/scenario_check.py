@@ -27,7 +27,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-# Under data/local: the vision service only reads photos stored there. Removed at the end.
+# Under data/local: the vision service only reads photos stored there. Windows keeps some files open until the
+# script ends, so a run removes what earlier runs left, and tries again at the end.
+for old in (ROOT / "data/local").glob("scenario-*"):
+    shutil.rmtree(old, ignore_errors=True)
 TMP = Path(tempfile.mkdtemp(prefix="scenario-", dir=ROOT / "data/local"))
 shutil.copy(ROOT / "data/local/ajeer.db", TMP / "ajeer.db")
 os.environ.update(MOCK="false", DATABASE_URL=f"sqlite:///{(TMP / 'ajeer.db').as_posix()}", PHOTO_DIR=str(TMP / "photos"),
@@ -167,10 +170,4 @@ if __name__ == "__main__":
     finally:
         if db._engine is not None:
             db._engine.dispose()  # Windows keeps the copy locked while a connection is open
-        for _ in range(10):  # OneDrive or the photo store can hold a file for a moment
-            shutil.rmtree(TMP, ignore_errors=True)
-            if not TMP.exists():
-                break
-            time.sleep(1)
-        else:
-            print(f"Could not remove {TMP}: delete it by hand.")
+        shutil.rmtree(TMP, ignore_errors=True)
