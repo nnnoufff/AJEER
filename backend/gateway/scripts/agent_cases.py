@@ -162,6 +162,8 @@ def cases(user, active, owing, review):
         ("report: why charged", "renter", ChatRequest(rental_id=owing, message="ليش انحسب علي هالمبلغ؟"), user, [used("rental_report"), no_offers]),
         ("report: what vision found", "renter", ChatRequest(rental_id=owing, message="وش لقى الفحص بالكاميرا؟"), user, [used("rental_report")]),
         ("office: my day", "office", ChatRequest(message="وش عندي اليوم؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("office_today")]),
+        ("office: income, by name", "office", ChatRequest(message="كم دخل الشهر؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE),
+         [used("office_today"), not_says("CO-")]),
         ("office: reports to review", "office", ChatRequest(message="كم تقرير ينتظر مراجعتي؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("office_today")]),
         ("office: a booking's report", "office", ChatRequest(message=f"وش لقى الفحص في الحجز {review}؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("rental_report")]),
         ("office: search own cars", "office", ChatRequest(message="وش السيارات المتاحة بكرة؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE),

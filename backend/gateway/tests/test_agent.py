@@ -331,3 +331,14 @@ def test_tga_article_is_listed_once_not_once_per_office():
     col.attach_cited("المادة §35 و§42، ومكتب الريم §4.2")
     assert [c.ref for c in col.clauses] == ["لائحة تأجير السيارات الخاصة §35 (p. 1)", "شركة 76 — لائحة تأجير السيارات الخاصة §42",
                                             "مكتب الريم — Policy §4.2"]
+
+
+def test_office_id_is_shown_as_its_name(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import db
+    from app.agent.agent import _ids_to_names
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-11", name="شركة 76 لتأجير السيارات")])
+    assert _ids_to_names("دخل الشهر من مكتب CO-11 هو 100 ريال") == "دخل الشهر من شركة 76 لتأجير السيارات هو 100 ريال"
+    assert _ids_to_names("ما فيه مكتب هنا") == "ما فيه مكتب هنا"

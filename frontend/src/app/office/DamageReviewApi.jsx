@@ -163,8 +163,8 @@ export default function DamageReviewApi() {
             <table className="aj-table aj-readings">
               <thead><tr><th /><th>الاستلام</th><th>الإرجاع</th></tr></thead>
               <tbody>
-                <tr><td>العداد</td><td className="num">—</td><td className="num">{rental.odometer_km != null ? num(rental.odometer_km) : '—'}</td></tr>
-                <tr><td>الوقود</td><td className="num">—</td><td className="num">{rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—'}</td></tr>
+                <tr><td>العداد</td><td className="num">{rental.pickup_odometer_km != null ? num(rental.pickup_odometer_km) : '—'}</td><td className="num">{rental.odometer_km != null ? num(rental.odometer_km) : '—'}</td></tr>
+                <tr><td>الوقود</td><td className="num">{rental.pickup_fuel_eighths != null ? `${rental.pickup_fuel_eighths}/8` : '—'}</td><td className="num">{rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—'}</td></tr>
                 <tr><td>الموعد</td><td className="num">{fDate(rental.end_at)} {fTime(rental.end_at)}</td><td className="num">{rental.received_at ? `${fDate(rental.received_at)} ${fTime(rental.received_at)}` : '—'}</td></tr>
               </tbody>
             </table>

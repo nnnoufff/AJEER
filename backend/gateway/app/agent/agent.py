@@ -87,7 +87,8 @@ Hard rules:
    cost more than the budget and give the cheapest one's rate. Otherwise, if alternatives=true, say nothing matched
    the category or budget and these are the closest. Say the user can open any card, or see all results in the
    search page.
-11. Under the cards the app shows a booking draft of the cheapest car in budget, with a confirm button: never ask
+11. Office staff get no booking draft and never confirm a booking from the chat. For a renter: under the cards the app
+   shows a booking draft of the cheapest car in budget, with a confirm button: never ask
    "تبي أجهز لك الحجز؟"; say they can confirm it or open another car. When the user picks a car or asks you to
    book, call prepare_booking. You never book: say the draft is ready and
    the booking happens only when they press confirm and pay in the app.
@@ -315,12 +316,31 @@ def _call_tool(name: str, args: dict, ctx: dict) -> dict:
     return {"error": f"unknown tool {name}"}
 
 
+def _office_name(company_id: str) -> str:
+    try:
+        return next((c.name for c in db.list_companies() if c.company_id == company_id), company_id)
+    except Exception:  # noqa: BLE001 — a name is only for the wording
+        return company_id
+
+
+def _ids_to_names(answer: str) -> str:
+    """Office ids (CO-11) are internal: in testing the office chat said "مكتب CO-11". Show the office's name."""
+    if not _OFFICE_ID.search(answer):
+        return answer
+    names = {c.company_id: c.name for c in db.list_companies()}
+    answer = _OFFICE_ID.sub(lambda m: names.get(m[0], m[0]), answer)
+    return re.sub(r"(?:مكتب|المكتب)\s+(?=(?:مكتب|شركة)\s)", "", answer)  # "مكتب شركة 76" -> "شركة 76"
+
+
+_OFFICE_ID = re.compile(r"\bCO-\d+\b")
+
+
 def _context_note(ctx: dict) -> str:
     now = datetime.now(tools.RIYADH)
     week = ", ".join(f"{d:%A} {d:%Y-%m-%d}" for d in (now + timedelta(days=n) for n in range(1, 8)))
     parts = [f"Today is {now:%A} {now:%Y-%m-%d} (Riyadh). Tomorrow (بكرة) and the next days: {week}."]
     if ctx["company_id"]:
-        parts.append(f"Current office: {ctx['company_id']} (search_cars searches this office only).")
+        parts.append(f"Current office: {_office_name(ctx['company_id'])} ({ctx['company_id']}; search_cars searches this office only).")
         if ctx["terms"] and ctx["terms"].get("source") == "tga":
             parts.append("This office has not given its own terms: the TGA rental regulation applies. Insurance is "
                          "third-party only (Art. 42, the legal minimum): it covers damage to OTHERS, not the rented car. "
@@ -346,7 +366,8 @@ def _context_note(ctx: dict) -> str:
         except Exception as e:  # noqa: BLE001 — the list only helps the model name cars; never fail the chat on it
             log.warning("car names not loaded: %s", e)
     if ctx.get("office"):
-        parts.append(f"The user is staff of office {ctx['office']}: the office tools read this office only.")
+        parts.append(f"The user is staff of office {_office_name(ctx['office'])} ({ctx['office']}): the office tools read this office only. "
+                     "Call the office by its name, never by its id.")
     if ctx["rental"]:
         r = ctx["rental"]
         start, end = (datetime.fromisoformat(r[k]).astimezone(tools.RIYADH) for k in ("start_at", "end_at"))
@@ -540,6 +561,7 @@ class _Collector:
         if draft and self.wants_booking and "تأكيد" not in answer:
             # In testing "احجز لي" was answered with the car only: the user must know nothing is booked yet.
             answer += "\nجهزت لك الحجز تحت، وما ينحجز إلا لما تضغط «تأكيد» وتدفع."
+        answer = _ids_to_names(answer)
         return ChatResponse(answer=answer, clauses=self.clauses, tools_used=self.used, needs_staff=needs_staff,
                             offers=self.offers, booking_draft=draft,
                             search=SearchFilters.model_validate(self.search["filters"]) if self.search else None)
@@ -709,7 +731,7 @@ _CAR_WORDS = re.compile(r"سيار|سياره|دفع رباعي|عائلي|سي�
                         r"|lexus|toyota|mercedes|bmw|range|rover|nissan|patrol|gmc|yukon|tahoe|hyundai|ford|porsche|rolls", re.I)
 # Days, not rates: "باليوم" (per day, a budget) is not a date.
 _DAY_WORDS = re.compile(r"بكر|(?<!ب)اليوم|الليلة|السبت|الأحد|الاحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|الجمعه"
-                        r"|يومين|أيام|ايام|أسبوع|اسبوع|\d{1,2}\s*/\s*\d{1,2}|tomorrow|today|days?", re.I)
+                        r"|يومين|أيام|ايام|أسبوع|اسبوع|\d{1,2}\s*/\s*\d{1,2}|tomorrow|today|days?", re.I)
 
 
 # Contract words: a question about the policy, not a request for a car ("كم التحمل لو صدمت السيارة اليوم؟").
