@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { img } from '../../demo/data.js'
-import { fDate, num, OFFICE_REPORT_STATUS as REPORT_STATUS, STATUS } from '../../demo/logic.js'
-import { Empty, Pill } from '../../ui/index.js'
+import { days, fDate, num, OFFICE_REPORT_STATUS as REPORT_STATUS, STATUS } from '../../demo/logic.js'
+import { Empty, Icon, Pill } from '../../ui/index.js'
+import { dayWord, Kpi } from './Dashboard.jsx'
 import { receiveAndReview, useOffice } from './useOffice.js'
 
 const TABS = [
@@ -17,7 +18,7 @@ const TABS = [
 const CANCEL_REASONS = ['السيارة تعطلت أو دخلت الصيانة', 'العميل ما حضر للاستلام', 'العميل طلب الإلغاء', 'العميل ما استوفى شروط الاستئجار']
 
 export default function Bookings() {
-  const { bookings, accept, reject, receive, busy, officeCancel } = useOffice()
+  const { office, bookings, accept, reject, receive, busy, officeCancel } = useOffice()
   const [picked, setTab] = useState(null)
   const [cancelling, setCancelling] = useState(null) // { id, reason }
   // Until the office picks a tab: the first one with bookings (in API mode they arrive after the first render).
@@ -47,39 +48,57 @@ export default function Bookings() {
     return null
   }
 
+  const count = (id) => bookings.filter(TABS.find((t) => t.id === id).has).length
+
   return (
     <>
-      <div className="aj-title-row"><h1 className="aj-h2">الحجوزات</h1></div>
-      <div className="aj-tabs" role="tablist">
-        {TABS.map((t) => {
-          const n = bookings.filter(t.has).length
-          return <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label} <span className="aj-muted">{n}</span></button>
-        })}
+      <div className="aj-ohead">
+        <p className="aj-muted">إدارة الحجوزات</p>
+        <h1 className="aj-ohead-t">الحجوزات</h1>
+        <p className="aj-muted aj-small">{office.name} · {num(bookings.length)} حجز</p>
       </div>
 
-      {list.length ? (
-        <div className="aj-card aj-card-flush">
-          <table className="aj-table aj-otable">
-            <thead><tr><th>الحجز</th><th>العميل</th><th>السيارة</th><th>المدة</th><th>المبلغ</th><th>الحالة</th><th><span className="aj-sr">إجراء</span></th></tr></thead>
-            <tbody>
-              {list.map((b) => {
-                const st = b.report && b.status === 'returned' ? REPORT_STATUS[b.report.status] : STATUS[b.status]
-                return (
-                  <tr key={b.id}>
-                    <td data-l="الحجز" className="num">{b.id}</td>
-                    <td data-l="العميل"><b>{b.renter}</b><br /><span className="aj-muted aj-small" dir="ltr">{b.phone}</span></td>
-                    <td data-l="السيارة"><span className="aj-tcar"><img src={img(b.carObj.photo, 120)} alt="" loading="lazy" />{b.carObj.name}</span></td>
-                    <td data-l="المدة" className="num">{fDate(b.start)} – {fDate(b.end)}</td>
-                    <td data-l="المبلغ" className="num">{num(b.rent)} ريال</td>
-                    <td data-l="الحالة"><Pill tone={st.tone}>{st.label}</Pill></td>
-                    <td className="aj-tact">{action(b)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+      <div className="aj-kpis aj-okpis">
+        <Kpi icon={Icon.list} label="طلبات جديدة" value={count('requested')} foot="بانتظار ردّك" />
+        <Kpi icon={Icon.calendar} label="القادمة" value={count('upcoming')} foot="مؤكدة، ما استلمت" />
+        <Kpi icon={Icon.key} label="النشطة" value={count('active')} foot="عند العملاء الحين" />
+        <Kpi icon={Icon.shield} label="المراجعة" value={count('returned')} foot="رجعت وتنتظر التقرير" />
+      </div>
+
+      <section className="aj-card aj-ocard">
+        <div className="aj-ocard-h"><h2 className="aj-h4">كل الحجوزات</h2>{Icon.calendar}</div>
+        <div className="aj-tabs aj-otabs-in" role="tablist">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+              {t.label} ({count(t.id)})
+            </button>
+          ))}
         </div>
-      ) : <Empty title="ما فيه حجوزات هنا" />}
+
+        {list.length ? (
+          <div className="aj-table-wrap">
+            <table className="aj-table aj-otable aj-dtable">
+              <thead><tr><th>رقم الحجز</th><th>العميل</th><th>المركبة</th><th>فترة التأجير</th><th>المبلغ</th><th>الحالة</th><th><span className="aj-sr">الإجراءات</span></th></tr></thead>
+              <tbody>
+                {list.map((b) => {
+                  const st = b.report && b.status === 'returned' ? REPORT_STATUS[b.report.status] : STATUS[b.status]
+                  return (
+                    <tr key={b.id}>
+                      <td data-l="رقم الحجز" className="num aj-nw">{b.id}</td>
+                      <td data-l="العميل"><span className="aj-tuser">{Icon.user}<span><b>{b.renter}</b>{b.phone && <><br /><span className="aj-muted aj-small" dir="ltr">{b.phone}</span></>}</span></span></td>
+                      <td data-l="المركبة"><span className="aj-tcar"><img src={img(b.carObj.photo, 160)} alt="" loading="lazy" />{b.carObj.name}</span></td>
+                      <td data-l="فترة التأجير" className="num"><span className="aj-nw">{fDate(b.start)} – {fDate(b.end)}</span><br /><span className="aj-muted aj-small">({dayWord(days(b.start, b.end))})</span></td>
+                      <td data-l="المبلغ" className="num aj-nw">{num(b.rent)} ريال</td>
+                      <td data-l="الحالة"><Pill tone={st.tone}>{st.label}</Pill></td>
+                      <td className="aj-tact">{action(b)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <Empty title="ما فيه حجوزات هنا" />}
+      </section>
     </>
   )
 }

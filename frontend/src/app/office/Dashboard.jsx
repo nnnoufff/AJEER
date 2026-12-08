@@ -18,9 +18,9 @@ const inArrow = (
 const outArrow = (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
 )
-const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`)
+export const dayWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`)
 // Fleet ring colours, in CAR_STATUS order: available, rented, awaiting_review, maintenance.
-const RING = { available: '#4a2618', rented: '#d8b48c', awaiting_review: '#d9d2cb', maintenance: '#d99a2b' }
+export const RING = { available: '#4a2618', rented: '#d8b48c', awaiting_review: '#d9d2cb', maintenance: '#d99a2b' }
 
 export function BookingRow({ b, sub, children }) {
   return (
@@ -36,7 +36,7 @@ export function BookingRow({ b, sub, children }) {
   )
 }
 
-function Kpi({ icon, label, value, unit, foot }) {
+export function Kpi({ icon, label, value, unit, foot }) {
   return (
     <div className="aj-kpi">
       <div className="aj-kpi-h"><span>{label}</span>{icon}</div>

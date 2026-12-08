@@ -4,6 +4,7 @@ import { CATEGORIES, img, PHOTOS } from '../../demo/data.js'
 import { CAR_STATUS, num } from '../../demo/logic.js'
 import { Field, Icon, Modal, Pill } from '../../ui/index.js'
 import { config } from '../../api/config.js'
+import { Kpi, RING } from './Dashboard.jsx'
 import { useOffice } from './useOffice.js'
 
 const NEW = { name: '', year: 2024, cat: 'suv', seats: 5, price: 250, plate: '', photo: PHOTOS.lcWhite }
@@ -71,16 +72,33 @@ export default function Fleet() {
   const [filter, setFilter] = useState('all')
   const list = cars.filter((c) => filter === 'all' || c.status === filter)
 
+  const n = (k) => cars.filter((c) => c.status === k).length
+  const share = (k) => (cars.length ? `${Math.round((n(k) / cars.length) * 100)}% من الأسطول` : '—')
+  const sq = (k) => <span className="aj-sq" style={{ background: RING[k] }} />
+
   return (
     <>
-      <div className="aj-title-row">
-        <h1 className="aj-h2">الأسطول <span className="aj-muted aj-h4">{cars.length} سيارات</span></h1>
+      <div className="aj-rhead aj-rhead-add">
+        <div className="aj-ohead">
+          <p className="aj-muted">إدارة المركبات</p>
+          <h1 className="aj-ohead-t">الأسطول</h1>
+          <p className="aj-muted aj-small">{office.name} · {num(cars.length)} مركبة</p>
+        </div>
         <button type="button" className="aj-btn aj-btn-ink" onClick={() => setAdding(true)}>{Icon.plus} أضف سيارة</button>
       </div>
-      <div className="aj-chips aj-fleet-f">
-        <button type="button" className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>الكل</button>
-        {Object.entries(CAR_STATUS).map(([k, v]) => <button key={k} type="button" className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{v.label} {cars.filter((c) => c.status === k).length}</button>)}
+
+      <div className="aj-kpis aj-okpis">
+        {Object.entries(CAR_STATUS).map(([k, v]) => <Kpi key={k} icon={sq(k)} label={v.label} value={n(k)} foot={share(k)} />)}
       </div>
+
+      <section className="aj-card aj-ocard">
+        <div className="aj-ocard-h"><h2 className="aj-h4">المركبات</h2>{Icon.car}</div>
+        <div className="aj-tabs aj-otabs-in" role="tablist">
+          <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>الكل ({cars.length})</button>
+          {Object.entries(CAR_STATUS).map(([k, v]) => (
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{v.label} ({n(k)})</button>
+          ))}
+        </div>
 
       <div className="aj-fleet">
         {list.map((c) => {
@@ -89,8 +107,15 @@ export default function Fleet() {
             <article key={c.id} className="aj-fcar">
               <div className="aj-fcar-img"><img src={img(c.photo, 600)} alt="" loading="lazy" /><Pill tone={CAR_STATUS[c.status].tone}>{CAR_STATUS[c.status].label}</Pill></div>
               <div className="aj-fcar-b">
-                <h2 className="aj-h4">{c.name} {c.year}</h2>
-                <p className="aj-muted aj-small">{c.plate}{c.km != null && ` · ${num(c.km)} كم`} · {c.seats} مقاعد</p>
+                <div className="aj-fcar-t">
+                  <h3 className="aj-h4">{c.name}</h3>
+                  <span className="aj-muted aj-small">{c.year}</span>
+                </div>
+                <p className="aj-fcar-spec aj-small">
+                  <span>{Icon.doc}{c.plate}</span>
+                  {c.km != null && <span>{Icon.gauge}{num(c.km)} كم</span>}
+                  <span>{Icon.seat}{c.seats} مقاعد</span>
+                </p>
                 <div className="aj-row2">
                   <Field label="السعر اليومي">
                     {setPrice
@@ -109,6 +134,8 @@ export default function Fleet() {
           )
         })}
       </div>
+      {!list.length && <p className="aj-muted aj-none">ما فيه سيارات بهالحالة</p>}
+      </section>
       {adding && <AddCar office={office.id} onAdd={addCar} onClose={() => setAdding(false)} />}
     </>
   )
