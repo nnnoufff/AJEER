@@ -12,7 +12,7 @@ that operate in Saudi Arabia. Re-check before the office visits; ask each office
 
 | Topic | What the regulation says | Used in |
 |---|---|---|
-| Late return (Art. 26) | Up to **4 hours** late: `((daily rate × late hours) / 24) × 2`. Any part of an hour counts as a full hour. Over 4 hours without an agreed extension: **100% of the daily rate** on top of the agreed rent. The contract also states the allowed late hours (grace). | `fees.late_return_fee` |
+| Late return (Art. 35 of 4801; Art. 26 of the replaced 1540) | Up to **4 hours** late: `((daily rate × late hours) / 24) × 2`. Any part of an hour counts as a full hour. Over 4 hours without an agreed extension: **100% of the daily rate** on top of the agreed rent. The contract also states the allowed late hours (grace). | `fees.late_return_fee` |
 | Minimum rental | One day (24 hours). | `search.rental_days` (rounds up, minimum 1) |
 | Contract contents (Art. 31) | Insurance policy number and expiry, **coverage type (comprehensive or third party)** and the **deductible (نسبة التحمل)**, allowed area, allowed late hours, early-return policy. | `PolicyTerms` fields; R4/R5 |
 | Renter's costs (Art. 46) | Rent for the period and any extension; the **deductible**; fuel; damage from misuse; **accident damage the insurance does not cover**; fines; lost or replaced parts; oil change if the contract distance is exceeded; late delivery. | R3, R4, R5, fees |
@@ -33,7 +33,7 @@ that operate in Saudi Arabia. Re-check before the office visits; ask each office
 
 ## 3. What changed in the code
 
-- **Late fee** now follows Art. 26 (was: per-hour price capped at one day). `late_fee_per_hour_sar` is no longer used.
+- **Late fee** now follows Art. 35 (4801) (was: per-hour price capped at one day). `late_fee_per_hour_sar` is no longer used.
   Delays over 24 hours: each full 24 hours = one day, the rest follows the same two steps (our reading; confirm).
 - **Normal wear (R2)**: the set is **empty**. A new minor scratch is chargeable unless the office rejects it at review.
   Add pairs to `NORMAL_WEAR` in `rules.py` only if an office's contract defines wear.
@@ -42,7 +42,7 @@ that operate in Saudi Arabia. Re-check before the office visits; ask each office
 ## 4. For the team
 
 - **Raghad** — sample clauses in `contracts/fixtures/policy/terms/` say "30 SAR per hour, max one day" for late return.
-  That conflicts with Art. 26. Suggest replacing them with the regulation's wording. Also consider a `late_grace_hours`
+  That conflicts with Art. 35. Suggest replacing them with the regulation's wording. Also consider a `late_grace_hours`
   field (the contract states allowed late hours) and a per-category deductible.
 - **Nouf** — `frontend/src/demo/logic.js` `fees()` still uses `hours × lateFeeHour` (capped at the car's price).
   To match decision, replace the late line with:

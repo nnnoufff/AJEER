@@ -177,6 +177,16 @@ export function think(message, ctx, state) {
     const fee = Math.min(hours * office.terms.lateFeeHour, price ?? Infinity)
     return { text: `${hourWord(Number(hours))} تأخير = ${num(fee)} ريال (${office.terms.lateFeeHour} ريال للساعة، وبحد أقصى سعر يوم).`, clauses: [office.terms.clauses.late], tools: ['get_policy', 'compute_fees'] }
   }
+  // Returning the car is not a car search ("ابي ارجع السياره" has "ابي" and "سياره"): seen in testing.
+  if (has(t, 'ارجع', 'ارجاع', 'ارجعها', 'اسلم', 'اسلمها', 'تسليم', 'ارد السياره', 'رجعت السياره')) {
+    if (!rental) {
+      return { text: 'الإرجاع يكون من حجزك: افتح «حجوزاتي» واختر الحجز النشط، وتصوّر السيارة من 8 زوايا والمكتب يستلمها ويفحصها.', tools: [], link: { to: '/my/bookings', label: 'افتح حجوزاتي' } }
+    }
+    return {
+      text: `تقدر ترجعها الحين: صوّر السيارة من 8 زوايا في صفحة الإرجاع، و${office.name} يستلمها ويفحصها. هل ترجع لك قيمة الأيام الباقية؟ شروط المكتب ما تذكر الإرجاع المبكر، فحوّلت سؤالك لموظف المكتب.`,
+      needsStaff: true, tools: ['get_rental', 'get_policy'], link: { to: `/return/${rental.id}`, label: 'ابدأ الإرجاع' },
+    }
+  }
   const wantsCar = has(t, 'ابي', 'ابغي', 'ابغى', 'دور', 'ابحث', 'سياره', 'سيارات', 'باليوم', 'ميزانيه', 'متاح') || parseBudget(t) || parseCat(t)
   if (wantsCar && !(topic && office)) return findCars(t, state)
   if (topic) return office ? answerTopic(topic, office) : compareTopic(topic)

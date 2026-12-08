@@ -2,9 +2,10 @@
 
 Flow: office presses "received" -> rental returned, car awaiting_review
 -> vision /compare on the 8 pickup and 8 return photos -> one ReportDamage per damage (lifecycle.damage_status)
--> photo hashes verified (tampered -> excluded) -> fees from decision /fees (late return, fuel, extra km)
+-> photo hashes verified (tampered -> excluded) -> fees from decision /fees (late or early return, fuel, extra km)
 -> office reviews each new / needs_confirmation damage and enters the repair cost -> decision /decide
--> office approves -> renter pays (closed) or disputes.
+-> office approves -> renter pays (closed) or disputes. A total below 0 (early-return refund larger than the charges)
+   is refunded to the renter and the report closes.
 AJEER never estimates a repair cost: the office enters it, and decision caps the renter's share by the contract.
 
 A value the office's policy does not give is never guessed: the fee line says it is not in the contract
@@ -21,6 +22,8 @@ from ajeer_contracts.common import CarStatus, View
 from ajeer_contracts.decision import DecideRequest, DecideResponse, FeeKind, FeeRequest, FeeResponse
 from ajeer_contracts.gateway import (
     DamageStatus,
+    PaymentPurpose,
+    PaymentStatus,
     PhotoStage,
     PhotoStatus,
     RentalStatus,
@@ -31,11 +34,15 @@ from ajeer_contracts.gateway import (
 from ajeer_contracts.policy import PolicyTerms
 from ajeer_contracts.vision import CompareRequest, Damage
 from app import db, lifecycle, storage
-from app.clients import ServiceError, decision_decide, decision_fees, policy_terms, vision_compare
+from app.clients import ServiceError, decision_decide, decision_fees, vision_compare
+from app.config import settings
+from app.integrations import payment as provider
+from app.terms import for_car
+from app.terms import office_terms as policy_terms
 from app.integrations import tajeer
-from app.models import CarRow, RentalRow, ReportDamageRow, ReturnReportRow
+from app.models import CarRow, PaymentRow, RentalRow, ReportDamageRow, ReturnReportRow
 
-FULL_TANK = 8  # eighths. No fuel reading at pickup in the MVP: the car is handed over full (see the fuel fee).
+FULL_TANK = 8  # eighths. A rental acknowledged before pickup readings existed is taken as handed over full.
 NOT_IN_CONTRACT = "هالمعلومة مو موجودة في عقد المكتب، والمكتب يحددها معك."
 
 
@@ -69,7 +76,7 @@ def _get_report(s, report_id: str) -> ReturnReportRow:
 
 def _terms(rental) -> PolicyTerms:
     """The office's current terms with the insurance type the rental was booked under (contract snapshot)."""
-    return policy_terms(rental.company_id).model_copy(update={"insurance_type": rental.insurance_type})
+    return for_car(policy_terms(rental.company_id), rental.car_id).model_copy(update={"insurance_type": rental.insurance_type})
 
 
 def _decide(rental_id: str, damage: Damage, terms: PolicyTerms, cost: float | None) -> DecideResponse:
@@ -85,17 +92,66 @@ def _fee(rental_id: str, terms: PolicyTerms, kind: FeeKind, **kw) -> FeeResponse
         raise
 
 
+def _fuel_fee(rental, terms: PolicyTerms, missing: int) -> FeeResponse:
+    """Missing fuel. The office's price per eighth when its policy gives one; otherwise the fuel itself at today's
+    petrol price: (tank liters / 8) x price per litre (TGA 4801 Art. 46: the renter bears the fuel he used)."""
+    if terms.fuel_fee_per_eighth_sar is not None:
+        return _fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing)
+    liters, estimated = db.tank_liters(db.get_car(rental.car_id))
+    price = settings.fuel_price_sar_per_litre
+    per_eighth = round(liters / 8 * price, 2)
+    fee = _fee(rental.rental_id, terms.model_copy(update={"fuel_fee_per_eighth_sar": per_eighth}), FeeKind.fuel,
+               fuel_eighths_missing=missing)
+    tank = f"خزان {liters} لتر{' (تقديري لفئة السيارة)' if estimated else ''}"
+    fee.breakdown.insert(0, f"المكتب ما حدد سعر للوقود، فنحسب الوقود الناقص بسعر اليوم: {settings.fuel_price_label} "
+                            f"{price:g} ريال للتر × {tank} ÷ 8 = {per_eighth:g} ريال لكل ثُمن")
+    fee.clause = None
+    return fee
+
+
 def _fees(rental, received_at: datetime, terms: PolicyTerms) -> list[FeeResponse]:
-    """Late return (from end_at to received_at, any part of an hour is an hour) and missing fuel.
-    Extra km needs the pickup odometer, which the MVP does not record yet: not charged."""
+    """Late return (from end_at to received_at, any part of an hour is an hour), early return (whole unused days:
+    a refund only if the office's policy allows one, otherwise a 0 line that says so), missing fuel against the pickup
+    reading, and km over the office's daily limit (return odometer - pickup odometer). Without a pickup odometer
+    extra km is not charged."""
     fees = []
     late_hours = math.ceil((received_at - rental.end_at).total_seconds() / 3600)
     if late_hours > 0:
         fees.append(_fee(rental.rental_id, terms, FeeKind.late_return, hours=late_hours))
-    missing = FULL_TANK - (rental.fuel_eighths if rental.fuel_eighths is not None else FULL_TANK)
+    unused_days = unused_days_of(rental, received_at)
+    if unused_days > 0:
+        fees.append(_fee(rental.rental_id, terms, FeeKind.early_return, days=unused_days))
+    at_pickup = rental.pickup_fuel_eighths if rental.pickup_fuel_eighths is not None else FULL_TANK
+    missing = at_pickup - (rental.fuel_eighths if rental.fuel_eighths is not None else at_pickup)
     if missing > 0:
-        fees.append(_fee(rental.rental_id, terms, FeeKind.fuel, fuel_eighths_missing=missing))
+        fees.append(_fuel_fee(rental, terms, missing))
+    if rental.pickup_odometer_km is not None and rental.odometer_km is not None and terms.km_limit_per_day:
+        driven = max(0, rental.odometer_km - rental.pickup_odometer_km)
+        days = db.rental_days(rental.start_at, rental.end_at)
+        extra = driven - terms.km_limit_per_day * days
+        if extra > 0:
+            fees.append(_fee(rental.rental_id, terms, FeeKind.extra_km, extra_km=extra, days=days))
     return fees
+
+
+def unused_days_of(rental, at: datetime) -> int:
+    """Whole days left between `at` and the booked return time (a part of a day is not refunded)."""
+    return max(0, math.floor((rental.end_at - at).total_seconds() / 86400))
+
+
+def _refund_balance(s, rental_id: str, amount_sar: float, actor_id: str | None) -> None:
+    """The report total is below 0: give the difference back on the booking payment (test provider)."""
+    booking = s.scalar(select(PaymentRow).where(PaymentRow.rental_id == rental_id,
+                                                PaymentRow.purpose == PaymentPurpose.booking.value,
+                                                PaymentRow.status == PaymentStatus.paid.value))
+    amount = round(min(amount_sar, float(booking.amount_sar)) if booking else 0, 2)
+    if amount <= 0:
+        return
+    ref = provider.refund(booking.provider_ref, amount).provider_ref
+    s.add(PaymentRow(payment_id=db._next_id(s, PaymentRow, "payment", "PAY-{:06d}"), rental_id=rental_id,
+                     purpose=PaymentPurpose.return_report.value, amount_sar=Decimal(str(amount)),
+                     status=PaymentStatus.refunded.value, provider_ref=ref, created_at=datetime.now(timezone.utc)))
+    db._audit(s, "early_return_refunded", actor_id, {"rental_id": rental_id, "amount_sar": amount})
 
 
 def _total(s, row: ReturnReportRow) -> None:
@@ -133,8 +189,8 @@ def create_on_receive(rental_id: str, office_user_id: str | None) -> ReturnRepor
     good_pickup = {v: p for v, p in pickup.items() if status[p.photo_id] is PhotoStatus.verified}
     result = vision_compare(CompareRequest(
         rental_id=rental_id,
-        pickup_photos={v: str(storage.file_path(p.url)) for v, p in good_pickup.items()},
-        return_photos={v: str(storage.file_path(p.url)) for v, p in returned.items()},
+        pickup_photos={v: str(storage.local_file(p.url)) for v, p in good_pickup.items()},
+        return_photos={v: str(storage.local_file(p.url)) for v, p in returned.items()},
     ))
 
     received_at = datetime.now(timezone.utc)
@@ -219,6 +275,8 @@ def approve(report_id: str, office_user_id: str | None) -> ReturnReport:
         db._audit(s, "report_approved", office_user_id, {"report_id": report_id, "status": status.value,
                                                          "total_sar": rep.renter_total_sar})
         if status is ReportStatus.closed:
+            if rep.renter_total_sar < 0:
+                _refund_balance(s, row.rental_id, -rep.renter_total_sar, office_user_id)
             _close_rental(s, row.rental_id, office_user_id)
         return _report(s, row)
 
@@ -232,6 +290,27 @@ def dispute(report_id: str, renter_id: str | None, reason: str) -> ReturnReport:
         lifecycle.move_report(ReportStatus(row.status), ReportStatus.disputed)
         row.status, row.dispute_reason = ReportStatus.disputed.value, reason.strip()
         db._audit(s, "report_disputed", renter_id, {"report_id": report_id})
+        return _report(s, row)
+
+
+def resolve_dispute(report_id: str, office_user_id: str | None, amount_sar: float) -> ReturnReport:
+    """The office answers the renter's dispute with the amount they agreed on, at most the amount disputed.
+    0 drops the claim: report closed, rental closed, car available. More than 0: back to the renter to pay."""
+    with db.session() as s:
+        row = _get_report(s, report_id)
+        if row.status != ReportStatus.disputed.value:
+            raise db.Conflict("not_disputed", f"the report is {row.status}, not disputed")
+        amount = Decimal(str(round(float(amount_sar), 2)))
+        if amount < 0 or amount > row.renter_total_sar:
+            raise db.Conflict("bad_amount", f"the agreed amount must be between 0 and {row.renter_total_sar} SAR")
+        before = row.renter_total_sar
+        status = ReportStatus.closed if amount == 0 else ReportStatus.awaiting_renter
+        lifecycle.move_report(ReportStatus.disputed, status)
+        row.status, row.renter_total_sar = status.value, amount
+        db._audit(s, "dispute_resolved", office_user_id, {"report_id": report_id, "from_sar": float(before),
+                                                          "to_sar": float(amount)})
+        if status is ReportStatus.closed:
+            _close_rental(s, row.rental_id, office_user_id)
         return _report(s, row)
 
 

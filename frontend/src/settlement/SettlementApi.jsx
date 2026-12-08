@@ -5,23 +5,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, Field, Icon, Modal, Pill } from '../ui/index.js'
 import { disputeReport, getRental, getReport, pay } from '../api/gateway.js'
-import { DAMAGE_STATE, fRange, num, REPORT_STATUS } from '../demo/logic.js'
+import { DAMAGE_STATE, num, REPORT_STATUS } from '../demo/logic.js'
+import { partLabel } from '../inspection/labels.js'
+import FlowHead from '../app/FlowHead.jsx'
 import { Line } from './Settlement.jsx'
 import './report.css'
 
 const TYPE = { scratch: 'خدش', dent: 'صدمة', crack: 'شرخ', broken_glass: 'زجاج مكسور', broken_lamp: 'إضاءة مكسورة', paint_damage: 'ضرر في الطلاء' }
-const SIDE = { left: 'الأيسر', right: 'الأيمن' }
-const PART = {
-  front_bumper: 'الصدام الأمامي', rear_bumper: 'الصدام الخلفي', hood: 'الكبوت', trunk: 'الشنطة', roof: 'السقف',
-  front_door: 'الباب الأمامي', rear_door: 'الباب الخلفي', fender: 'الرفرف', mirror: 'المراية', windshield: 'الزجاج الأمامي',
-  headlight: 'الشمعة الأمامية', taillight: 'الشمعة الخلفية', wheel: 'الجنط',
-}
-// "rear_door_left" -> "الباب الخلفي الأيسر"; unknown parts fall back to the raw name.
-export function partLabel(part = '') {
-  const m = part.match(/^(.*)_(left|right)$/)
-  const base = m ? m[1] : part
-  return PART[base] ? `${PART[base]}${m ? ` ${SIDE[m[2]]}` : ''}` : part.replaceAll('_', ' ')
-}
 const FEE = { late_return: 'تأخير في الإرجاع', fuel: 'وقود ناقص', extra_km: 'كيلومترات زيادة', extend: 'تمديد', early_return: 'إرجاع مبكر' }
 const CHARGEABLE = ['new', 'confirmed']
 
@@ -95,12 +85,11 @@ export default function SettlementApi() {
   }
 
   return (
-    <div className="aj-wrap aj-section aj-report">
-      <Link to="/my/bookings" className="aj-back">{Icon.back} حجوزاتي</Link>
+    <>
+    <FlowHead rental={rental} title="تقرير الإرجاع" />
+    <div className="aj-wrap aj-report">
       <div className="aj-report-grid">
         <div>
-          <p className="aj-eyebrow">{rental.car_make} {rental.car_model} {rental.car_year} · {rental.company_name} · {fRange(rental.start_at, rental.end_at)}</p>
-          <h1 className="aj-h2">تقرير الإرجاع</h1>
           <p className="aj-muted aj-report-l">المبلغ عليك</p>
           <p className="aj-amount">{num(total)} <small>ريال</small></p>
           <Pill tone={st.tone}>{st.label}</Pill>
@@ -113,11 +102,10 @@ export default function SettlementApi() {
           )}
           {status === 'closed' && <p className="aj-ok-note">{Icon.check} تم الدفع وتقفل العقد في تأجير.</p>}
           {status === 'disputed' && <p className="aj-muted">اعتراضك: “{rep.dispute_reason}”. المكتب بيتواصل معك.</p>}
-          {status === 'awaiting_office_review' && <p className="aj-muted">المكتب يراجع السيارة. يوصلك إشعار إذا خلص.</p>}
         </div>
 
         <ul className="aj-lines">
-          {lines.map((l, n) => <Line key={l.key} {...l} open={open === n} onToggle={() => setOpen(open === n ? -1 : n)} />)}
+          {lines.map(({ key, ...l }, n) => <Line key={key} {...l} open={open === n} onToggle={() => setOpen(open === n ? -1 : n)} />)}
           <li className="aj-lines-total"><span>الإجمالي</span><span>{num(total)} ريال</span></li>
         </ul>
       </div>
@@ -131,10 +119,12 @@ export default function SettlementApi() {
       )}
       {modal === 'dispute' && (
         <Modal title="اعتراض على التقرير" onClose={() => setModal(null)}>
+          <p className="aj-muted aj-small">ما اتفقتوا؟ يقدّره مقيّم معتمد (المادة 56).</p>
           <Field label="وش السبب؟"><textarea className="aj-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!reason.trim() || busy} onClick={doDispute}>أرسل الاعتراض</button>
         </Modal>
       )}
     </div>
+    </>
   )
 }

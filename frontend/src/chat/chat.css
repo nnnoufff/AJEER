@@ -20,9 +20,16 @@
 .aj-msg-link { background: #fff; }
 .aj-clause { display: inline-block; font-size: 13px; color: var(--accent); padding: 3px 12px; border-radius: 999px; background: #fff; }
 .aj-cl { font-size: 14px; width: 100%; }
-.aj-cl summary { cursor: pointer; color: var(--accent); min-height: 32px; display: flex; align-items: center; list-style: none; }
-.aj-cl summary::before { content: '§'; margin-inline-end: 6px; }
-.aj-cl p { color: var(--muted); padding: 8px 12px; background: #fff; border-radius: 12px; margin-top: 6px; }
+/* Citations: a marker in the text (inline target) and the numbered sources under the answer (44px targets) */
+.aj-cite { font: inherit; color: var(--accent); background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 6px; }
+.aj-cite sup { font-size: 11px; font-weight: 700; margin-inline-start: 2px; }
+.aj-cite.on { background: #fff; text-decoration: none; }
+.aj-cite:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.aj-cl-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.aj-cl-list .aj-cite { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; text-decoration: none; font-size: 13px; }
+.aj-cl-list .aj-cite.on { border-color: var(--accent); }
+.aj-cl-quote { margin: 8px 0 0; padding: 10px 12px; background: #fff; border-radius: 12px; border-inline-start: 3px solid var(--accent); color: var(--muted); display: grid; gap: 4px; }
+.aj-cl-quote b { color: var(--ink); font-size: 13px; }
 
 .aj-coffers { display: grid; gap: 8px; width: 100%; }
 .aj-coffer { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px; }
@@ -72,3 +79,9 @@
   .aj-dock { inset: 0; width: auto; height: auto; border-radius: 0; border: 0; z-index: 70; }
   .aj-ask { padding-top: 32px; }
 }
+
+/* Scratch photo: where on the car (the 8 guided views), before it is uploaded and inspected */
+.aj-views { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.aj-views button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 0 12px; min-height: var(--tap); cursor: pointer; font-size: 14px; }
+.aj-views button:hover { border-color: var(--ink); }
+.aj-views .aj-views-x { color: var(--muted, #555); }

@@ -3,8 +3,7 @@
 // Both modes give the pages the same offer shape:
 //   { car: { id, name, year, seats, price, photo, cat }, office: { id, name, area, rating, trips, terms }, days, total, inBudget }
 import { useEffect, useState } from 'react'
-import { getTerms } from '../api/policy.js'
-import { listCompanies, searchCars } from '../api/gateway.js'
+import { companyTerms, listCompanies, searchCars } from '../api/gateway.js'
 
 export const DEMO = (import.meta.env.VITE_DEMO ?? 'true') === 'true'
 
@@ -32,7 +31,7 @@ export function offerFromApi(o, companies = {}) {
   const c = o.car
   const co = companies[c.company_id]
   return {
-    car: { id: c.car_id, name: `${c.make} ${c.model}`, year: c.year, seats: c.seats, price: c.daily_rate_sar, photo: null, cat: c.category, plate: c.plate },
+    car: { id: c.car_id, name: `${c.make} ${c.model}`, year: c.year, seats: c.seats, price: c.daily_rate_sar, photo: c.photo_urls?.[0] ?? null, photos: c.photo_urls ?? [], cat: c.category, plate: c.plate },
     office: {
       id: c.company_id,
       name: co?.name ?? o.company_name,
@@ -78,13 +77,13 @@ export function useApiSearch({ startAt, endAt, category, maxDailyRate, enabled =
   return { offers, alternatives: !!state.raw?.alternatives, loading: state.loading, error: state.error }
 }
 
-// GET /terms/{company_id} (policy service) -> page terms.
+// GET /companies/{company_id}/terms (gateway, from the policy service) -> page terms.
 export function useApiTerms(companyId) {
   const [terms, setTerms] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => {
     if (!companyId) return
-    getTerms(companyId).then((t) => setTerms(termsFromPolicy(t))).catch(setError)
+    companyTerms(companyId).then((t) => setTerms(termsFromPolicy(t))).catch(setError)
   }, [companyId])
   return { terms, error }
 }

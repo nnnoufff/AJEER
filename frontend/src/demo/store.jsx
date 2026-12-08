@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { CARS, DMG, OFFICE_USER, RENTER, seedBookings } from './data.js'
 import { setCarIndex } from './logic.js'
-import { setToken } from '../api/config.js'
+import { config, getToken, setToken } from '../api/config.js'
 
 const KEY = 'ajeer-demo-v2'
 const Ctx = createContext(null)
@@ -13,7 +13,12 @@ const fresh = () => ({ session: null, cars: CARS, bookings: seedBookings(), seq:
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s?.bookings && s?.cars) return s
+    if (s?.bookings && s?.cars) {
+      // Real site: a saved session without a login token is left over (e.g. from the example data); sign it out.
+      if (!config.demo && s.session && !getToken()) s.session = null
+      if (s.session?.name) s.session.name = s.session.name.replace(/\[مثال\]\s*/g, '')
+      return s
+    }
   } catch { /* ignore */ }
   return fresh()
 }
@@ -61,6 +66,8 @@ export function DemoProvider({ children }) {
       // Office: accept (Tajeer contract, mocked) or reject (refund)
       accept: (id) => { patch(id, (b) => ({ ...b, status: 'contracted', tajeer: `TJ-MOCK-${id.replace(/\D/g, '').padStart(6, '0')}` })); toast('تم القبول، وتصدّر عقد تأجير') },
       reject: (id) => { patch(id, (b) => ({ ...b, status: 'rejected' })); toast('تم الرفض، ورجع المبلغ للعميل') },
+      // Renter: cancel before the office accepts -> cancelled, full refund
+      cancel: (id) => { patch(id, (b) => (b.status === 'requested' ? { ...b, status: 'cancelled' } : b)); toast('ألغيت الطلب، ويرجع لك المبلغ كامل') },
 
       // Renter: pickup photos done + acknowledged -> active
       acknowledgePickup: (id) => {

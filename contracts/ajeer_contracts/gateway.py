@@ -6,13 +6,13 @@ cars, bookings, photos, return reports, payments and chat.
 External integrations (Tajeer contracts, payment provider) live in the gateway and are MOCKED.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
 
 from .common import Car, CarCategory, CarStatus, Clause, Company, InsuranceType, View
-from .decision import CarOffer, DecideResponse, FeeResponse
+from .decision import CarOffer, DecideResponse, FeeResponse, SearchFilters
 from .vision import Damage
 
 # Car, CarStatus, CarCategory and Company live in common.py (shared with decision).
@@ -76,6 +76,7 @@ class CarStatusRequest(BaseModel):
 class RentalStatus(str, Enum):
     requested = "requested"  # renter booked and paid; waiting for the office
     rejected = "rejected"  # office rejected; the booking payment is refunded
+    cancelled = "cancelled"  # renter cancelled before acceptance, or the office cancelled before pickup; refunded
     contracted = "contracted"  # office accepted; Tajeer contract created (mocked)
     active = "active"  # renter acknowledged the pickup report
     returned = "returned"  # office received the car; return report is being reviewed
@@ -87,6 +88,9 @@ class BookingRequest(BaseModel):
     car_id: str
     start_at: datetime
     end_at: datetime
+    # TGA regulation 4801, Art. 47 and 39: the renter's licence is checked before booking. Needed once per renter
+    # (stored); refused when it expires before the return date.
+    licence_expiry: date | None = None
 
 
 # GET /rentals/{rental_id}
@@ -94,7 +98,8 @@ class BookingRequest(BaseModel):
 # GET /companies/{company_id}/rentals?status=     (office)  -> RentalsResponse
 # POST /rentals/{rental_id}/accept                (office)  -> Rental (requested -> contracted, Tajeer contract)
 # POST /rentals/{rental_id}/reject                (office)  -> Rental (requested -> rejected, refund)
-# POST /rentals/{rental_id}/pickup/acknowledge    (renter)  -> Rental (contracted -> active)
+# POST /rentals/{rental_id}/cancel               (renter)  -> Rental (requested -> cancelled, refund)
+# POST /rentals/{rental_id}/pickup/acknowledge    (renter, PickupRequest) -> Rental (contracted -> active)
 class Rental(BaseModel):
     rental_id: str
     company_id: str
@@ -112,6 +117,8 @@ class Rental(BaseModel):
     total_sar: float  # days x daily rate, paid at booking
     tajeer_contract_no: str | None = None  # set when the office accepts
     status: RentalStatus = RentalStatus.requested
+    pickup_odometer_km: int | None = None  # at pickup (TGA contract item): extra km = return - pickup
+    pickup_fuel_eighths: int | None = Field(default=None, ge=0, le=8)  # at pickup: missing fuel = pickup - return
     odometer_km: int | None = None  # at return, entered by the renter, checked by the office
     fuel_eighths: int | None = Field(default=None, ge=0, le=8)  # at return
     received_at: datetime | None = None  # when the office received the car (late fees count from end_at)
@@ -119,6 +126,12 @@ class Rental(BaseModel):
 
 class RentalsResponse(BaseModel):
     rentals: list[Rental]
+
+
+# POST /rentals/{rental_id}/pickup/acknowledge: the renter acknowledges the pickup report with the car's readings.
+class PickupRequest(BaseModel):
+    odometer_km: int = Field(ge=0)
+    fuel_eighths: int = Field(ge=0, le=8)
 
 
 # POST /rentals/{rental_id}/return   (renter, after the 8 return photos) -> Rental (still active)
@@ -249,8 +262,10 @@ class PhotoRecord(BaseModel):
     url: str  # path under the shared /data volume
     sha256: str
     taken_at: datetime
-    lat: float
-    lng: float
+    # Where the photo was taken, when the browser gives it. Optional: a renter who does not share the location can
+    # still photograph the car (the time, device and sha256 still document the photo).
+    lat: float | None = None
+    lng: float | None = None
     device_id: str
     locked: bool = True
     status: PhotoStatus = PhotoStatus.verified
@@ -311,6 +326,47 @@ class DisputeRequest(BaseModel):
 class PaymentPurpose(str, Enum):
     booking = "booking"  # rental total, at booking
     return_report = "return_report"  # the return report total
+    extension = "extension"  # extra days, paid with the extension request; refunded if the office rejects it
+
+
+# ---------- Extensions (TGA 4801, Art. 34: extended at the renter's request, after the office approves) ----------
+
+class ExtensionStatus(str, Enum):
+    pending = "pending"  # paid, waiting for the office
+    approved = "approved"  # the rental's end date moved
+    rejected = "rejected"  # refunded
+    cancelled = "cancelled"  # renter withdrew it before the office answered; refunded
+
+
+# POST /rentals/{rental_id}/extensions          (renter, ExtensionRequest) -> Extension (pending, paid)
+# GET  /rentals/{rental_id}/extensions          (renter or office) -> ExtensionsResponse
+# POST /extensions/{extension_id}/approve       (office) -> Extension
+# POST /extensions/{extension_id}/reject        (office) -> Extension, refunded
+# POST /extensions/{extension_id}/cancel        (renter) -> Extension, refunded
+class ExtensionRequest(BaseModel):
+    days: int = Field(ge=1, le=30)
+
+
+class Extension(BaseModel):
+    extension_id: str
+    rental_id: str
+    days: int
+    current_end_at: datetime
+    new_end_at: datetime
+    amount_sar: float  # decision /fees (extend), never the request
+    breakdown: list[str] = []
+    status: ExtensionStatus
+    created_at: datetime
+
+
+class ExtensionsResponse(BaseModel):
+    extensions: list[Extension]
+
+
+# POST /rentals/{rental_id}/office-cancel  (office, OfficeCancelRequest) -> Rental (cancelled, refunded)
+# Only before pickup (contracted): TGA 4801 Art. 47, a booking not carried out is refunded.
+class OfficeCancelRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
 
 
 class PaymentStatus(str, Enum):
@@ -353,6 +409,7 @@ class OfficeDashboard(BaseModel):
     returns_today: list[Rental]  # active, end today: cars coming back
     requests: list[Rental]  # requested: accept or reject
     awaiting_review: list[Rental]  # returned: return report waiting for the office
+    extensions: list[Extension] = []  # pending extension requests waiting for the office
     fleet: FleetCounts
 
 
@@ -386,3 +443,5 @@ class ChatResponse(BaseModel):
     offers: list[CarOffer] = []  # cars found by search_cars
     booking_draft: BookingDraft | None = None  # shown with a confirm button; never booked by the agent
     needs_staff: bool = False
+    # The filters search_cars ran with (dates, category, daily budget), so "see all results" opens the same search.
+    search: SearchFilters | None = None

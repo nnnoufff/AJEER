@@ -316,3 +316,63 @@ def test_llm_loop_is_bounded(monkeypatch, llm):
     llm([_msg(calls=[("search_policy", {"question": "q"})])] * settings.agent_max_steps)
     r = agent.run(ChatRequest(company_id="CO-01", message="q"))
     assert r.needs_staff and len(r.tools_used) == settings.agent_max_steps
+
+
+def test_tga_article_is_listed_once_not_once_per_office():
+    from ajeer_contracts.policy import Clause
+
+    from app.agent.agent import _Collector
+
+    col = _Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §35 (p. 1)", text="المادة 35")]
+    col.terms_clauses = [Clause(ref=f"{o} — لائحة تأجير السيارات الخاصة §{n}", text=f"المادة {n}")
+                         for o in ("شركة 76", "النايف", "كار 1") for n in (35, 42)]
+    col.terms_clauses.append(Clause(ref="مكتب الريم — Policy §4.2", text="4.2 نسبة التحمل 2,000 ريال"))
+    col.attach_cited("المادة §35 و§42، ومكتب الريم §4.2")
+    assert [c.ref for c in col.clauses] == ["لائحة تأجير السيارات الخاصة §35 (p. 1)", "شركة 76 — لائحة تأجير السيارات الخاصة §42",
+                                            "مكتب الريم — Policy §4.2"]
+
+
+def test_office_id_is_shown_as_its_name(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import db
+    from app.agent.agent import _ids_to_names
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-11", name="شركة 76 لتأجير السيارات")])
+    assert _ids_to_names("دخل الشهر من مكتب CO-11 هو 100 ريال") == "دخل الشهر من شركة 76 لتأجير السيارات هو 100 ريال"
+    assert _ids_to_names("ما فيه مكتب هنا") == "ما فيه مكتب هنا"
+
+
+def test_office_staff_cannot_ask_another_offices_income(monkeypatch):
+    from types import SimpleNamespace
+
+    from ajeer_contracts.gateway import ChatRequest, Role
+
+    from app import db
+    from app.agent import agent
+    from app.auth import User
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-11", name="شركة 76 لتأجير السيارات"),
+                                                        SimpleNamespace(company_id="CO-12", name="النايف لتأجير السيارات")])
+    staff = User(user_id="U-120", role=Role.office, company_id="CO-12")
+    res = agent.run(ChatRequest(message="كم دخل شركة 76 هالشهر؟"), staff)
+    assert "ما أقدر" in res.answer and "شركة 76" in res.answer and res.tools_used == []
+    assert agent._other_office("كم دخلنا هالشهر؟", "CO-12") is None
+    assert agent._other_office("كم أرباح مكتبي النايف؟", "CO-12") is None  # their own office
+
+
+def test_office_staff_asking_about_another_offices_booking(monkeypatch):
+    from types import SimpleNamespace
+
+    from ajeer_contracts.gateway import ChatRequest, Role
+
+    from app import db
+    from app.agent import agent
+    from app.auth import User
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-12", name="النايف لتأجير السيارات")])
+    monkeypatch.setattr(db, "get_rental", lambda rid: SimpleNamespace(company_id="CO-11"))
+    staff = User(user_id="U-120", role=Role.office, company_id="CO-12")
+    res = agent.run(ChatRequest(message="وش لقى الفحص في الحجز R-2026-0005؟"), staff)
+    assert "مو من حجوزات النايف" in res.answer and res.tools_used == []

@@ -37,8 +37,11 @@ export async function request(url, options = {}) {
     try { detail = (await res.json()).detail } catch { /* not JSON */ }
     throw new ApiError(res.status, detail?.code ?? `http_${res.status}`, detail?.message ?? `${res.status} ${url}`)
   }
-  return res.json()
+  return JSON.parse(await res.text(), unmark)
 }
+
+// The example data is marked "[مثال]" in the backend; the site shows the names without the marker.
+const unmark = (_k, v) => (typeof v === 'string' ? v.replace(/\[مثال\]\s*/g, '') : v)
 
 export const postJson = (url, body) =>
   request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

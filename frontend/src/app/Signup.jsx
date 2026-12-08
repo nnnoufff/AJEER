@@ -6,7 +6,7 @@ import { Field } from '../ui/index.js'
 import { useDemo } from '../demo/store.jsx'
 import { config, setToken } from '../api/config.js'
 import { signup as apiSignup } from '../api/gateway.js'
-import { digits, errorText, PasswordField, RoleSwitch } from './Login.jsx'
+import { digits, errorText, PasswordField, RoleSwitch, safeNext } from './Login.jsx'
 import './pages.css'
 
 export default function Signup() {
@@ -40,7 +40,7 @@ export default function Signup() {
         setBusy(false)
       }
     }
-    go(role === 'office' ? '/office' : '/search')
+    go(safeNext(p.get('next'), role) ?? (role === 'office' ? '/office' : '/search'))
   }
 
   return (

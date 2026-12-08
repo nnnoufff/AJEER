@@ -152,7 +152,8 @@ def test_tool_results_are_json():
     json.dumps(tools.prepare_booking("CAR-0007", day(1), day(2)))
 
 
-def test_office_without_extracted_terms_is_left_out(monkeypatch):
+def test_office_without_terms_is_offered_under_the_tga_minimum(monkeypatch):
+    """No policy and no form: the office's cars are still offered, with third-party insurance (TGA 4801 Art. 42)."""
     def terms(cid):
         if cid == "CO-01":
             raise clients.ServiceError("policy", 404, "terms_not_found", "no terms")
@@ -160,7 +161,11 @@ def test_office_without_extracted_terms_is_left_out(monkeypatch):
 
     monkeypatch.setattr(clients, "policy_terms", terms)
     res = tools.search_cars(day(1), day(3))
-    assert res["found"] and "CO-01" not in {o["car"]["company_id"] for o in res["offers"]}
+    assert res["found"] and "CO-01" in {o["car"]["company_id"] for o in res["offers"]}
+    from app import terms as office  # this file stubs tools.get_policy_terms: read the merged terms directly
+    t, source = office.terms_with_source("CO-01")
+    assert source == "tga" and t.insurance_type is InsuranceType.third_party and t.deductible_sar is None
+    assert office.terms_with_source("CO-04")[1] == "office"
 
 
 def test_a_failing_tool_does_not_break_the_chat(monkeypatch, llm):
@@ -184,6 +189,8 @@ def test_no_draft_when_the_cheapest_is_over_budget(llm):
     llm([_msg(calls=[("search_cars", args)]), _msg("ما فيه شي بهالميزانية، هذي أقرب الخيارات.")])
     r = agent.run(ChatRequest(message="أبي سيارة بحدود 50 باليوم من بكرة يومين"))
     assert r.offers and r.booking_draft is None
+    # The response carries the filters, so "see all results" opens the same search with the budget.
+    assert r.search is not None and r.search.max_daily_rate_sar == 50
 
 
 def test_a_car_request_with_a_day_starts_with_a_search(llm):
@@ -301,13 +308,53 @@ def test_fee_missing_from_the_contract_is_not_guessed(monkeypatch):
 def test_late_fee_answer_is_the_tool_steps(monkeypatch, llm):
     from ajeer_contracts.decision import FeeResponse
     monkeypatch.setattr(clients, "decision_fees", lambda req: FeeResponse(
-        kind=req.kind, amount_sar=45, breakdown=["(180 ريال × 3 ساعات ÷ 24) × 2 = 45 ريال", "حسب المادة ٢٦ من لائحة تأجير السيارات (هيئة النقل)"],
+        kind=req.kind, amount_sar=45, breakdown=["(180 ريال × 3 ساعات ÷ 24) × 2 = 45 ريال", "حسب لائحة تأجير السيارات الخاصة (هيئة النقل)، المادة 35"],
         clause={"ref": "Policy §6.2 (p. 2)", "text": "6.2 30 ريال عن كل ساعة تأخير."}))
     llm([_msg(calls=[("calc_fees", {"kind": "late_return", "hours": 3})]), _msg("بتدفع 45 ريال، 30 ريال عن كل ساعة حسب «Policy §6.2».")])
     r = agent.run(ChatRequest(rental_id=_rental().rental_id, message="لو تأخرت 3 ساعات كم ادفع؟"))
-    assert "45" in r.answer and "المادة ٢٦" in r.answer and "30 ريال عن كل ساعة" not in r.answer and r.clauses == []
+    assert "45" in r.answer and "المادة 35" in r.answer and "30 ريال عن كل ساعة" not in r.answer and r.clauses == []
 
 
 def test_clause_refs_read_as_arabic_in_the_answer():
     assert agent.readable_refs("من «[مثال] مكتب الريم — Policy §4.2 (p. 2)».") == "من مكتب الريم (البند 4.2)."
     assert agent.readable_refs("حسب Policy §4.1 و §4.2") == "حسب البند 4.1 و البند 4.2"
+
+
+def test_cars_awaiting_review_are_not_offered():
+    db.set_car_status("CAR-0011", CarStatus.awaiting_review)
+    ids = {o["car"]["car_id"] for o in tools.search_cars(day(1), day(3))["offers"]}
+    assert "CAR-0011" not in ids
+    assert tools.prepare_booking("CAR-0011", day(1), day(3))["error"] == "car_unavailable"
+
+
+def test_double_brackets_around_a_ref_are_removed():
+    assert agent.readable_refs("مبلغ التحمل ((«Policy §4.2»)).") == "مبلغ التحمل (البند 4.2)."
+
+
+def test_a_bare_tga_article_reads_as_an_article():
+    from ajeer_contracts.common import Clause
+    col = agent._Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §40 (p. 1)", text="..."), Clause(ref="Policy §4.2 (p. 2)", text="...")]
+    out = col.response("ربع خزان على الأقل (§40)، والتحمل «Policy §4.2».")
+    assert "(المادة 40)" in out.answer and "(البند 4.2)" in out.answer
+
+
+def test_tga_search_falls_back_to_the_users_words(monkeypatch):
+    asked = []
+
+    def search(q):
+        asked.append(q)
+        return {"found": q == "الوقود عند التسليم", "clauses": []}
+
+    monkeypatch.setattr(tools, "search_tga_rules", search)
+    out = agent._call_tool("search_tga_rules", {"question": "fuel rule"}, {"question": "الوقود عند التسليم"})
+    assert out["found"] and asked == ["fuel rule", "الوقود عند التسليم"]
+
+
+def test_a_regulation_name_far_before_the_ref_is_not_its_label():
+    from ajeer_contracts.common import Clause
+    col = agent._Collector()
+    col.clauses = [Clause(ref="لائحة تأجير السيارات الخاصة §40 (p. 1)", text="...")]
+    out = col.response("حسب لائحة تأجير السيارات الخاصة، لازم ربع الخزان كحد أدنى (§40).").answer
+    assert "(المادة 40)" in out and "(،" not in out
+    assert agent.readable_refs("(لائحة تأجير السيارات الخاصة §35)") == "(لائحة تأجير السيارات الخاصة، المادة 35)"

@@ -24,6 +24,7 @@ CASES = [
     ("gateway/rentals.json", gateway.RentalsResponse),
     ("gateway/dashboard.json", gateway.OfficeDashboard),
     ("gateway/payment.json", gateway.Payment),
+    ("gateway/extension.json", gateway.Extension),
     ("gateway/photo.json", gateway.PhotoRecord),
     ("gateway/return_report.json", gateway.ReturnReport),
     ("gateway/reputation.json", gateway.RenterReputation),
@@ -53,3 +54,39 @@ def test_return_report_total_adds_up():
 def test_offers_cheapest_first():
     prices = [o.car.daily_rate_sar for o in decision.CarSearchResponse.model_validate(load_fixture("decision/search.json")).offers]
     assert prices == sorted(prices)
+
+
+def test_chat_search_carries_the_filters():
+    """The chat's "see all results" link opens the same search: dates and the renter's budget."""
+    r = gateway.ChatResponse.model_validate(load_fixture("gateway/chat_search.json"))
+    assert r.search is not None and r.search.max_daily_rate_sar == 200
+    assert all(o.within_budget == (o.car.daily_rate_sar <= 200) for o in r.offers)
+
+
+def test_pickup_readings_and_cancel():
+    """Pickup odometer and fuel are kept on the rental (extra km and missing fuel are measured from them);
+    a renter may cancel before the office accepts."""
+    r = gateway.Rental.model_validate({**load_fixture("gateway/rental.json"), "pickup_odometer_km": 41200, "pickup_fuel_eighths": 8})
+    assert r.pickup_odometer_km == 41200
+    assert gateway.RentalStatus("cancelled") is gateway.RentalStatus.cancelled
+    gateway.PickupRequest(odometer_km=41200, fuel_eighths=6)
+    with pytest.raises(ValueError):
+        gateway.PickupRequest(odometer_km=41200, fuel_eighths=9)
+
+
+def test_extension_licence_tank_and_car_photos():
+    from datetime import date
+
+    from ajeer_contracts.common import Car
+
+    assert gateway.PaymentPurpose("extension") and gateway.ExtensionStatus("pending")
+    with pytest.raises(ValueError):
+        gateway.ExtensionRequest(days=0)
+    req = gateway.BookingRequest(car_id="CAR-0011", start_at="2026-11-17T10:00:00+03:00",
+                                 end_at="2026-11-18T10:00:00+03:00", licence_expiry="2027-01-31")
+    assert req.licence_expiry == date(2027, 1, 31)
+    car = Car.model_validate({**load_fixture("gateway/cars.json")["cars"][0], "tank_liters": 60})
+    assert car.tank_liters == 60 and car.photo_urls == []
+    assert gateway.OfficeDashboard.model_validate(load_fixture("gateway/dashboard.json")).extensions == []
+    with pytest.raises(ValueError):
+        gateway.OfficeCancelRequest(reason="")

@@ -73,5 +73,12 @@
     "end_at": "2026-12-15T10:00:00+03:00",
     "total_sar": 480
   },
-  "needs_staff": false
+  "needs_staff": false,
+  "search": {
+    "start_at": "2026-12-12T10:00:00+03:00",
+    "end_at": "2026-12-15T10:00:00+03:00",
+    "city": null,
+    "category": null,
+    "max_daily_rate_sar": 200
+  }
 }

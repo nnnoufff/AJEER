@@ -44,7 +44,7 @@ export default function ReturnCompare() {
 
   if (report) return <ReportView rental={rental} rentalId={rentalId} report={report} />
 
-  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="صوّر السيارة من نفس الزوايا الثمان، ونقارنها بصور الاستلام لما يستلم المكتب السيارة." />
+  const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="نفس الـ 8 زوايا اللي صورتها عند الاستلام." />
   const note = (text, link) => (
     <>
       {head}
@@ -99,9 +99,9 @@ function Capture({ head, rentalId, onSent }) {
       {head}
       <CaptureFlow rentalId={rentalId} stage="return" shots={shots} setShot={setShot} geo={geo} onRetryGeo={retryGeo} />
 
-      <section className="aj-wrap ins-finish" aria-label="قراءات التسليم">
+      <section className="aj-wrap" aria-label="قراءات التسليم">
+        <div className="ins-finish">
         <h2 className="aj-h4">قراءات السيارة</h2>
-        <p className="aj-muted aj-small">المكتب يطابقها لما يستلم السيارة. الوقود والكيلومترات الزايدة تنحسب حسب سياسة المكتب.</p>
         <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
           <input className="aj-input" inputMode="numeric" dir="ltr" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)))} placeholder="مثال: 45210" />
         </Field>
@@ -115,6 +115,7 @@ function Capture({ head, rentalId, onSent }) {
         {!allDone && <p className="aj-muted aj-small">صوّر الزوايا الثمان أولاً.</p>}
         {allDone && !kmOk && <p className="aj-muted aj-small">اكتب قراءة العداد.</p>}
         {error && <p className="ins-err" role="alert">{error}</p>}
+        </div>
       </section>
     </>
   )
@@ -127,7 +128,7 @@ function Sent({ head, rental }) {
       <div className="aj-wrap ins-foot">
         <div className="aj-note">
           <p><strong>{Icon.check} وصلنا التسليم.</strong> العداد {rental.odometer_km.toLocaleString('en-US')} كم، والوقود {rental.fuel_eighths}/8.</p>
-          <p>سلّم المفتاح للمكتب. لما يستلم السيارة نقارن صور التسليم بصور الاستلام ويطلع لك تقرير الإرجاع هنا.</p>
+          <p>سلّم المفتاح للمكتب، وتقرير الإرجاع يطلع لك هنا.</p>
         </div>
         <Link className="aj-btn aj-btn-ghost" to={ROUTES.myBookings}>حجوزاتي {Icon.arrow}</Link>
       </div>
@@ -151,7 +152,7 @@ function ReportView({ rental, rentalId, report }) {
 
   return (
     <>
-      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="كل ضرر في صور التسليم، مقارنة بصور الاستلام. الضرر اللي يحتاج تأكيد ما ينحسب عليك إلا إذا أكده المكتب.">
+      <RentalHead rental={rental} rentalId={rentalId} title="نتيجة المقارنة" lead="صور التسليم مقارنة بصور الاستلام.">
         <p className="ins-chip-status">تقرير الإرجاع {report.report_id}: <strong>{REPORT_STATUS[report.status] ?? report.status}</strong></p>
       </RentalHead>
 
@@ -255,10 +256,10 @@ function Detail({ item, items, onSelect }) {
       {tampered && <p className="ins-err">بصمة هذي الصورة ما تطابق المحفوظة، فتم تسجيلها في سجل التدقيق واستبعادها من الاحتساب.</p>}
       {item.status === 'pre_existing' && <p className="aj-muted">موجود في صور الاستلام، فما ينحسب عليك.</p>}
       {item.status === 'rejected' && <p className="aj-muted">رفضه المكتب، فما ينحسب عليك.</p>}
-      {item.status === 'needs_confirmation' && <p className="aj-muted">النموذج غير متأكد منه، فالمكتب يراجعه. ما ينحسب عليك إلا إذا أكده.</p>}
+      {item.status === 'needs_confirmation' && <p className="aj-muted">يحتاج تأكيد المكتب.</p>}
       {charged && (share != null
         ? <p>حصتك من الإصلاح: <strong>{sar(share)}</strong>{item.decision.clause ? ` (${item.decision.clause.ref})` : ''}</p>
-        : <p className="aj-muted">ضرر جديد. المكتب يدخل تكلفة الإصلاح من فاتورة الورشة، وحصتك محدودة بسقف عقدك.</p>)}
+        : <p className="aj-muted">ضرر جديد. حصتك محدودة بسقف عقدك.</p>)}
     </aside>
   )
 }

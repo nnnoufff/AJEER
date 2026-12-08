@@ -16,11 +16,12 @@ from ajeer_contracts.gateway import (
     PaymentStatus,
     PhotoStage,
     PhotoStatus,
+    PickupRequest,
     RentalStatus,
     ReturnRequest,
 )
 from ajeer_contracts.policy import PolicyTerms
-from ajeer_contracts.vision import CompareResponse, Damage
+from ajeer_contracts.vision import CompareResponse, Damage, InspectResponse
 from app import db, main, payments, reports, storage
 from app.clients import ServiceError
 from app.config import settings
@@ -60,8 +61,14 @@ def fake_decide(req):
 
 def fake_fees(req):
     calls.append(("fees", req.kind.value, req.hours, req.fuel_eighths_missing))
-    if req.kind is FeeKind.fuel:  # the office's policy gives no fuel price
-        raise ServiceError("decision", 422, "http_422", "policy has no fuel_fee_per_eighth_sar")
+    if req.kind is FeeKind.fuel:
+        per = req.terms.fuel_fee_per_eighth_sar
+        if per is None:  # like decision /fees: no price, no fee
+            raise ServiceError("decision", 422, "http_422", "policy has no fuel_fee_per_eighth_sar")
+        return FeeResponse(kind=req.kind, amount_sar=req.fuel_eighths_missing * per, breakdown=[f"{req.fuel_eighths_missing}/8"])
+    if req.kind is FeeKind.early_return:  # like decision /fees: refund only when the policy allows it
+        amount = -req.days * req.terms.daily_rate_sar if req.terms.early_return_refund else 0
+        return FeeResponse(kind=req.kind, amount_sar=amount, breakdown=[f"{req.days} أيام"])
     return FeeResponse(kind=req.kind, amount_sar=req.hours * 15, breakdown=[f"{req.hours} ساعات"])
 
 
@@ -151,11 +158,13 @@ def test_receive_builds_the_report():
     assert by_id["d-002"].decision is None and by_id["d-003"].decision is None
     assert by_id["d-001"].damage.photo_after.startswith(f"/data/photos/{rid}/return/rear_right-")
     assert by_id["d-001"].damage.photo_before.startswith(f"/data/photos/{rid}/pickup/rear_right-")
-    # late 3h10m -> 4 hours; fuel 6/8 -> 2 eighths, but the policy has no fuel price: not guessed
+    # late 3h10m -> 4 hours; fuel 6/8 -> 2 eighths. The policy has no fuel price: today's petrol price x the tank
     late, fuel = rep.fees
     assert (late.kind, late.amount_sar) == (FeeKind.late_return, 60)
-    assert (fuel.kind, fuel.amount_sar, fuel.clause) == (FeeKind.fuel, 0, None) and "مو موجودة" in fuel.breakdown[0]
-    assert rep.renter_total_sar == 60
+    # sedan, no tank given -> 60 L (estimate): 60 / 8 x 2.18 = 16.35 per eighth
+    assert (fuel.kind, fuel.amount_sar, fuel.clause) == (FeeKind.fuel, 32.7, None)
+    assert "بنزين 91" in fuel.breakdown[0] and "تقديري" in fuel.breakdown[0]
+    assert rep.renter_total_sar == 92.7
     r = db.get_rental(rid)
     assert r.status is RentalStatus.returned and r.received_at is not None
     assert db.get_car(CAMRY).status is CarStatus.awaiting_review
@@ -187,7 +196,7 @@ def test_receive_needs_the_return_and_nothing_changes_when_vision_fails(monkeypa
 
 
 def test_review_approve_and_pay_closes_everything():
-    rid = returned_rental()
+    rid = returned_rental(fuel=8)  # full tank back: only the damage is charged
     rep = reports.create_on_receive(rid, None)
     with pytest.raises(db.Conflict) as e:
         reports.review_damage(rep.report_id, "d-001", True, None, None)
@@ -310,3 +319,172 @@ def test_api_photo_upload_serving_and_report(monkeypatch):
     assert api.get(f"/rentals/{r.rental_id}/report", headers=me).json()["detail"]["code"] == "report_not_found"
     bad = api.post(f"/rentals/{r.rental_id}/photos", data=form, files={"photo": ("x.jpg", b"text", "image/jpeg")}, headers=me)
     assert bad.status_code == 409 and bad.json()["detail"]["code"] == "bad_image"
+    # Inspection goes through the gateway: only the stored, hash-checked photo is sent to vision.
+    sent = []
+    monkeypatch.setattr(main.clients, "vision_inspect", lambda rid, view, data: sent.append(data) or InspectResponse(
+        rental_id=rid, view=view, damages=[dmg(1, View.front, False)]))
+    ok = api.post(f"/rentals/{r.rental_id}/photos/pickup/front/inspect", headers=me)
+    assert ok.status_code == 200 and ok.json()["damages"][0]["damage_id"] == "d-001" and sent == [JPEG]
+    missing = api.post(f"/rentals/{r.rental_id}/photos/pickup/rear/inspect", headers=me)
+    assert missing.status_code == 404 and missing.json()["detail"]["code"] == "photo_not_found"
+    assert api.post(f"/rentals/{r.rental_id}/photos/pickup/front/inspect").status_code == 401
+
+
+# ---------- pickup readings and cancellation ----------
+
+def test_fuel_and_extra_km_are_measured_from_the_pickup_readings(monkeypatch):
+    """Fuel is missing against the pickup reading (not a full tank); km over the daily limit are charged."""
+    monkeypatch.setattr(reports, "policy_terms", lambda cid: PolicyTerms(
+        company_id=cid, insurance_type="comprehensive", deductible_sar=2000, daily_rate_sar=180,
+        km_limit_per_day=300, extra_km_fee_sar=0.5))
+    end = NOW + timedelta(hours=1)
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=end - timedelta(days=2), end_at=end), InsuranceType.comprehensive)
+    db.accept_rental(r.rental_id)
+    for v in View:
+        upload(r.rental_id, PhotoStage.pickup, v)
+    active = db.acknowledge_pickup(r.rental_id, PickupRequest(odometer_km=11000, fuel_eighths=5))
+    assert active.status is RentalStatus.active and active.pickup_odometer_km == 11000 and active.pickup_fuel_eighths == 5
+    for v in View:
+        upload(r.rental_id, PhotoStage.return_, v)
+    db.save_return_readings(r.rental_id, ReturnRequest(odometer_km=11700, fuel_eighths=4))  # 700 km, limit 600
+    calls.clear()
+    reports.create_on_receive(r.rental_id, office_user_id=None)
+    fees = [c for c in calls if c[0] == "fees"]
+    assert ("fees", "fuel", 0, 1) in fees  # 5/8 at pickup, 4/8 at return: one eighth, not four
+    assert any(c[1] == "extra_km" for c in fees)
+
+
+def test_renter_cancels_before_acceptance_and_is_refunded():
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=NOW + timedelta(days=3), end_at=NOW + timedelta(days=5)), InsuranceType.comprehensive)
+    p = payments.pay(PaymentRequest(rental_id=r.rental_id, purpose=PaymentPurpose.booking), "U-002")
+    assert p.status is PaymentStatus.paid
+    assert db.cancel_rental(r.rental_id).status is RentalStatus.cancelled
+    assert db.car_available(CAMRY, r.start_at, r.end_at)  # the dates are free again
+    with pytest.raises(InvalidTransition):
+        db.cancel_rental(r.rental_id)
+    r2 = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=r.start_at, end_at=r.end_at), InsuranceType.comprehensive)
+    db.accept_rental(r2.rental_id)
+    with pytest.raises(InvalidTransition):  # after the office accepted, cancelling goes through the office
+        db.cancel_rental(r2.rental_id)
+    from app.models import PaymentRow
+    with db.session() as s:
+        assert s.get(PaymentRow, p.payment_id).status == PaymentStatus.refunded.value
+
+
+def test_office_terms_are_read_through_the_gateway(monkeypatch):
+    monkeypatch.setattr(main.settings, "mock", False)
+    monkeypatch.setattr(main, "policy_terms", lambda cid: PolicyTerms(company_id=cid, insurance_type="comprehensive", deductible_sar=2000))
+    r = TestClient(main.app).get("/companies/CO-01/terms")
+    assert r.status_code == 200 and r.json()["deductible_sar"] == 2000
+
+
+def test_photo_db_copy_restores_a_file_the_disk_lost(monkeypatch):
+    """PHOTO_DB_COPY (Hugging Face Space: the disk is wiped on restart, the database is not)."""
+    monkeypatch.setattr(settings, "photo_db_copy", True)
+    rid = returned_rental()
+    p = storage.latest_photos(rid, PhotoStage.return_)[View.rear_right]
+    path = storage.file_path(p.url)
+    os.chmod(path, 0o644)
+    path.unlink()
+    assert storage.verify_photo(p.photo_id) is PhotoStatus.verified and path.read_bytes() == JPEG
+    cover = storage.save_car_photo(CAMRY, JPEG)[0]
+    os.chmod(storage.file_path(cover), 0o644)
+    storage.file_path(cover).unlink()
+    assert storage.local_file(cover).read_bytes() == JPEG
+
+
+def test_without_db_copy_a_lost_photo_is_tampered():
+    rid = returned_rental()
+    p = storage.latest_photos(rid, PhotoStage.return_)[View.rear_right]
+    os.chmod(storage.file_path(p.url), 0o644)
+    storage.file_path(p.url).unlink()
+    assert storage.verify_photo(p.photo_id) is PhotoStatus.tampered
+
+
+# ---------- early return ----------
+
+def early_rental(days_early: int, refund: bool, monkeypatch, damages=()):
+    """A 4-day rental, paid, sent back `days_early` days (and a few hours) before its end."""
+    monkeypatch.setattr(reports, "policy_terms", lambda cid: PolicyTerms(
+        company_id=cid, insurance_type="comprehensive", deductible_sar=2000, daily_rate_sar=180,
+        early_return_refund=refund))
+    monkeypatch.setattr(reports, "vision_compare", lambda req: CompareResponse(rental_id=req.rental_id, damages=list(damages)))
+    end = NOW + timedelta(days=days_early, hours=3)
+    r = db.create_rental("U-002", BookingRequest(car_id=CAMRY, start_at=end - timedelta(days=4), end_at=end), InsuranceType.comprehensive)
+    payments.pay(PaymentRequest(rental_id=r.rental_id, purpose=PaymentPurpose.booking), "U-002")
+    db.accept_rental(r.rental_id)
+    for v in View:
+        upload(r.rental_id, PhotoStage.pickup, v)
+    db.set_rental_status(r.rental_id, RentalStatus.active)
+    for v in View:
+        upload(r.rental_id, PhotoStage.return_, v)
+    db.save_return_readings(r.rental_id, ReturnRequest(odometer_km=12000, fuel_eighths=8))
+    return r.rental_id
+
+
+def test_early_return_shows_on_the_office_dashboard(monkeypatch):
+    rid = early_rental(2, False, monkeypatch)
+    day = db.dashboard(db.get_rental(rid).company_id, NOW)
+    assert rid in [r.rental_id for r in day.returns_today]
+
+
+def test_early_return_without_refund_closes_with_a_zero_line(monkeypatch):
+    rid = early_rental(2, False, monkeypatch)
+    rep = reports.create_on_receive(rid, None)
+    early = [f for f in rep.fees if f.kind is FeeKind.early_return]
+    assert len(early) == 1 and early[0].amount_sar == 0 and ("fees", "early_return", 0, 0) in calls
+    rep = reports.approve(rep.report_id, "U-101")
+    assert rep.status.value == "closed" and db.get_rental(rid).status is RentalStatus.closed
+
+
+def test_early_return_refund_is_paid_back_at_approval(monkeypatch):
+    rid = early_rental(2, True, monkeypatch)  # 2 whole unused days x 180
+    rep = reports.create_on_receive(rid, None)
+    assert rep.renter_total_sar == -360
+    rep = reports.approve(rep.report_id, "U-101")
+    assert rep.status.value == "closed" and db.get_car(CAMRY).status is CarStatus.available
+    income = db.company_income(db.get_rental(rid).company_id, NOW - timedelta(days=1))
+    assert income["refunded_sar"] == 360 and income["bookings_paid_sar"] == 720
+
+
+def test_early_return_refund_is_netted_against_a_damage(monkeypatch):
+    rid = early_rental(2, True, monkeypatch, damages=[dmg(1, View.rear_right, True)])
+    rep = reports.create_on_receive(rid, None)
+    rep = reports.review_damage(rep.report_id, "d-001", True, 500, None)
+    assert rep.renter_total_sar == 140  # 500 damage - 360 refund
+    assert reports.approve(rep.report_id, "U-101").status.value == "awaiting_renter"
+
+
+def test_less_than_a_day_early_is_not_an_early_return(monkeypatch):
+    rid = early_rental(0, True, monkeypatch)
+    rep = reports.create_on_receive(rid, None)
+    assert not [f for f in rep.fees if f.kind is FeeKind.early_return]
+
+
+# ---------- office terms: form > policy > TGA minimum ----------
+
+def test_office_terms_form_wins_and_only_its_office_can_save_it(monkeypatch):
+    from app import clients, terms
+    monkeypatch.setattr(main.settings, "mock", False)
+    monkeypatch.setattr(clients, "policy_terms", lambda cid: (_ for _ in ()).throw(
+        ServiceError("policy", 404, "terms_not_found", "no terms")))
+    t, source = terms.terms_with_source("CO-01")
+    assert source == "tga" and t.insurance_type.value == "third_party" and t.deductible_sar is None
+    assert t.clauses[0].ref.endswith("§35")
+
+    api = TestClient(main.app)
+    office = {"Authorization": "Bearer " + api.post("/auth/login", json={"phone": "0500000101", "password": "ajeer123", "role": "office"}).json()["token"]}
+    body = {"insurance_type": "comprehensive", "deductible_sar": 1500, "min_driver_age": 23}
+    assert api.put("/companies/CO-01/terms/form", json=body).status_code == 401
+    assert api.put("/companies/CO-02/terms/form", json=body, headers=office).status_code == 403  # not its office
+    assert api.put("/companies/CO-01/terms/form", json={"insurance_type": "comprehensive"}, headers=office).status_code == 409
+    res = api.put("/companies/CO-01/terms/form", json=body, headers=office)
+    assert res.status_code == 200, res.text
+    got = res.json()
+    assert got["insurance_type"] == "comprehensive" and got["deductible_sar"] == 1500 and got["min_driver_age"] == 23
+    assert got["clauses"][0]["ref"] == terms.FORM_REF and "1,500" in got["clauses"][0]["text"]
+    assert api.get("/companies/CO-01/terms/form", headers=office).json()["source"] == "office"
+
+    # the report and its fees use the car's own daily rate, not an office-wide one
+    car = db.get_car(CAMRY)
+    assert terms.for_car(terms.office_terms("CO-01"), CAMRY).daily_rate_sar == float(car.daily_rate_sar)

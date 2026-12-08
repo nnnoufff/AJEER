@@ -25,6 +25,8 @@ export const insuranceLine = (t) => (t.insurance === 'comprehensive' ? `شامل
 
 // ---------- Search (decision /search) ----------
 const BLOCKING = ['requested', 'contracted', 'active']
+// Never offered to renters: in maintenance, or back from a rental and not yet cleared by the office (same as the gateway).
+export const HIDDEN_FROM_RENTERS = ['maintenance', 'awaiting_review']
 
 export function isAvailable(carId, start, end, bookings) {
   const a = new Date(start)
@@ -34,7 +36,7 @@ export function isAvailable(carId, start, end, bookings) {
 
 export function search({ cars, bookings, start, end, cat, budget }) {
   const n = days(start, end)
-  const open = cars.filter((c) => c.status !== 'maintenance' && isAvailable(c.id, start, end, bookings))
+  const open = cars.filter((c) => !HIDDEN_FROM_RENTERS.includes(c.status) && isAvailable(c.id, start, end, bookings))
   const offer = (c) => ({ car: c, office: officeOf(c.office), days: n, total: c.price * n, inBudget: !budget || c.price <= budget })
   const match = open.filter((c) => (!cat || c.cat === cat) && (!budget || c.price <= budget)).map(offer).sort((x, y) => x.car.price - y.car.price)
   if (match.length) return { offers: match, alternatives: false }
@@ -90,6 +92,7 @@ export const CARS_BY_ID = (id) => (carIndex ?? Object.fromEntries(CARS.map((c) =
 export const STATUS = {
   requested: { label: 'بانتظار المكتب', tone: 'warn' },
   rejected: { label: 'مرفوض', tone: 'bad' },
+  cancelled: { label: 'ملغي', tone: '' },
   contracted: { label: 'مؤكد', tone: 'ok' },
   active: { label: 'نشط', tone: 'info' },
   returned: { label: 'تم الإرجاع', tone: 'warn' },
@@ -119,5 +122,5 @@ export const DAMAGE_STATE = {
 // Renter-facing progress: 5 steps.
 export const JOURNEY = ['الطلب', 'التأكيد', 'الاستلام', 'الإرجاع', 'الإقفال']
 export function journeyStep(b) {
-  return { requested: 0, rejected: 0, contracted: 1, active: 2, returned: 3, closed: 4 }[b.status]
+  return { requested: 0, rejected: 0, cancelled: 0, contracted: 1, active: 2, returned: 3, closed: 4 }[b.status]
 }

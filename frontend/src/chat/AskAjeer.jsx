@@ -9,7 +9,6 @@ export default function AskAjeer() {
     <section className="aj-wrap aj-ask">
       <p className="aj-eyebrow">{rentalId ? `عقد ${rentalId}` : 'كل المكاتب'}</p>
       <h1 className="aj-h2">اسأل أجير</h1>
-      <p className="aj-muted">اكتب أو تكلّم. الأرقام محسوبة من شروط كل مكتب، ومع كل جواب رقم البند.</p>
       <ChatPanel key={rentalId ?? 'market'} ctx={ctx} full />
     </section>
   )

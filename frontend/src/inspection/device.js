@@ -20,7 +20,7 @@ export function getDeviceId() {
   }
 }
 
-// state: 'asking' | 'ok' | 'denied' | 'mock'. Photos need a real location outside mock mode.
+// state: 'asking' | 'ok' | 'denied' | 'mock'. The location is optional: photos are taken without it too.
 export function useGeo() {
   const [geo, setGeo] = useState({ state: 'asking', lat: null, lng: null })
   const ask = useCallback(() => {

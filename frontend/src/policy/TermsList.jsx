@@ -5,7 +5,6 @@ import { EXCLUSIONS, TERM_ROWS } from './terms.js'
 
 export default function TermsList({ terms }) {
   const [open, setOpen] = useState(-1)
-  const missing = TERM_ROWS.filter((r) => terms[r.key] == null).length
 
   return (
     <div className="aj-pol-terms">
@@ -13,13 +12,10 @@ export default function TermsList({ terms }) {
         {TERM_ROWS.map((r) => (
           <div key={r.key} className={terms[r.key] == null ? 'unknown' : ''}>
             <dt className="aj-muted">{r.label}</dt>
-            <dd>{terms[r.key] == null ? 'غير مذكور في الوثيقة' : r.fmt(terms[r.key])}</dd>
+            <dd>{terms[r.key] == null ? 'غير محدد' : r.fmt(terms[r.key])}</dd>
           </div>
         ))}
       </dl>
-      {missing > 0 && (
-        <p className="aj-muted aj-small">«غير مذكور» يعني إن الوثيقة ما تذكر القيمة صراحة، فما نخمّنها.</p>
-      )}
 
       <h2 className="aj-h4 aj-pol-sub">استثناءات التأمين</h2>
       {terms.exclusions?.length ? (

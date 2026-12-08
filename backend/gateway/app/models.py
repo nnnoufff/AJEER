@@ -4,10 +4,10 @@ Status columns store the contract enum values (ajeer_contracts). Money is NUMERI
 Car availability for dates is not stored: it is computed from rentals (bookings).
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, TypeDecorator
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -53,6 +53,7 @@ class UserRow(Base):
     phone: Mapped[str] = mapped_column(String(32))
     company_id: Mapped[str | None] = mapped_column(ForeignKey("companies.company_id"))  # office users only
     password_hash: Mapped[str | None] = mapped_column(String(200))  # auth.hash_password (PBKDF2), never the password
+    licence_expiry: Mapped[date | None] = mapped_column(Date)  # renters: checked before every booking (TGA 4801 Art. 47)
     __table_args__ = (Index("ux_users_phone_role", "phone", "role", unique=True),)
 
 
@@ -68,6 +69,8 @@ class CarRow(Base):
     seats: Mapped[int] = mapped_column(Integer)
     daily_rate_sar: Mapped[Decimal] = mapped_column(Money)
     status: Mapped[str] = mapped_column(String(16), default="available")  # CarStatus
+    tank_liters: Mapped[int | None] = mapped_column(Integer)  # missing fuel is charged per eighth of the tank
+    photo_urls: Mapped[list | None] = mapped_column(JSON)  # office-uploaded photos (storage.save_car_photo)
 
 
 class RentalRow(Base):
@@ -84,6 +87,8 @@ class RentalRow(Base):
     total_sar: Mapped[Decimal] = mapped_column(Money)
     tajeer_contract_no: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="requested")  # RentalStatus
+    pickup_odometer_km: Mapped[int | None] = mapped_column(Integer)
+    pickup_fuel_eighths: Mapped[int | None] = mapped_column(Integer)
     odometer_km: Mapped[int | None] = mapped_column(Integer)
     fuel_eighths: Mapped[int | None] = mapped_column(Integer)
     received_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
@@ -101,8 +106,8 @@ class PhotoRow(Base):
     url: Mapped[str] = mapped_column(String(300))
     sha256: Mapped[str] = mapped_column(String(64))
     taken_at: Mapped[datetime] = mapped_column(UTCDateTime)
-    lat: Mapped[float]
-    lng: Mapped[float]
+    lat: Mapped[float | None]  # None: the renter did not share the location
+    lng: Mapped[float | None]
     device_id: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="verified")  # PhotoStatus
 
@@ -138,6 +143,22 @@ class PaymentRow(Base):
     status: Mapped[str] = mapped_column(String(16))  # PaymentStatus
     provider_ref: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    extension_id: Mapped[str | None] = mapped_column(String(24))  # purpose extension: the request it paid for
+
+
+class ExtensionRow(Base):
+    """An extension request (TGA 4801 Art. 34): paid when sent, applied when the office approves."""
+
+    __tablename__ = "extensions"
+    extension_id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    rental_id: Mapped[str] = mapped_column(ForeignKey("rentals.rental_id"), index=True)
+    days: Mapped[int] = mapped_column(Integer)
+    current_end_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    new_end_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    amount_sar: Mapped[Decimal] = mapped_column(Money)
+    breakdown: Mapped[list] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16))  # ExtensionStatus
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class AuditRow(Base):
@@ -149,6 +170,28 @@ class AuditRow(Base):
     event: Mapped[str] = mapped_column(String(64))
     actor_id: Mapped[str | None] = mapped_column(String(16))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class PhotoBlobRow(Base):
+    """A copy of each stored photo's bytes, kept only when PHOTO_DB_COPY=true (hosts whose disk is wiped on restart,
+    such as a Hugging Face Space). The file on disk stays the working copy; a missing file is restored from here."""
+
+    __tablename__ = "photo_blobs"
+    url: Mapped[str] = mapped_column(String(200), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class OfficeTermsRow(Base):
+    """What the office entered itself in its terms form (no policy document needed). Overrides the uploaded policy for
+    these fields; an office with neither gets the TGA regulation's minimum (app/terms.py)."""
+
+    __tablename__ = "office_terms"
+    company_id: Mapped[str] = mapped_column(ForeignKey("companies.company_id"), primary_key=True)
+    insurance_type: Mapped[str | None] = mapped_column(String(16))  # InsuranceType
+    deductible_sar: Mapped[Decimal | None] = mapped_column(Money)
+    min_driver_age: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    updated_by: Mapped[str | None] = mapped_column(String(16))
 
 
 class CounterRow(Base):
