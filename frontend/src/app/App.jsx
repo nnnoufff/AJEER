@@ -7,6 +7,7 @@ import { Footer, Icon, Nav } from '../ui/index.js'
 import { useDemo } from '../demo/store.jsx'
 import { ROUTES } from './routes.js'
 import { config } from '../api/config.js'
+import { MODEL_CREDIT } from '../ui/modelCredit.js'
 
 import Home from './Home.jsx'
 import Login from './Login.jsx'
@@ -45,6 +46,12 @@ const FOOTER = [
   ...(config.demo ? [{ title: 'العرض', links: [{ to: ROUTES.reset, label: 'إعادة ضبط البيانات' }] }] : []),
 ]
 
+const CREDIT = config.car3d && (
+  <>
+    مجسم السيارة ثلاثي الأبعاد من <a href={MODEL_CREDIT.url} target="_blank" rel="noreferrer">{MODEL_CREDIT.name}</a>
+    {' '}· لكزس وتويوتا علامات تجارية لمالكها، وأجير غير مرتبط بها.
+  </>
+)
 const LEGAL = `${config.demo ? 'المكاتب والأرقام والبنود أمثلة. ' : ''}الدفع وعقد تأجير تجريبيان. أسماء السيارات وعلاماتها التجارية لمالكيها، وأجير غير مرتبط بها.`
 
 function RenterLayout() {
@@ -64,7 +71,7 @@ function RenterLayout() {
         cta={renter ? { to: ROUTES.myBookings, label: session.name, icon: Icon.user } : { to: ROUTES.login, label: 'تسجيل الدخول', icon: Icon.user }}
       />
       <main key={pathname} className="aj-main"><Outlet /></main>
-      <Footer note="سيارات من أكثر من مكتب تأجير، بفحص موثّق بالكاميرا وتقرير إرجاع واضح." columns={FOOTER} legal={LEGAL} />
+      <Footer note="سيارات من أكثر من مكتب تأجير، بفحص موثّق بالكاميرا وتقرير إرجاع واضح." columns={FOOTER} legal={LEGAL} credit={CREDIT} />
       <AgentDock />
     </>
   )

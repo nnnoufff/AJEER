@@ -105,3 +105,6 @@ model-viewer.aj-stage-canvas::part(default-progress-bar) { display: none; }
 /* Placeholder pages (until the owner builds them) */
 .aj-todo { list-style: none; margin: 0 0 64px; padding: 0; display: grid; gap: 10px; max-width: 720px; }
 .aj-todo li { padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--soft); }
+.aj-foot-credit { margin: 0; padding-block: 0 28px; font-size: 12px; }
+.aj-foot-credit a { color: var(--ink); text-decoration: underline; display: inline-block; min-height: 24px; }
+@media (max-width: 720px) { .aj-foot-credit { padding-bottom: 96px; } } /* clear of the Ask AJEER button */
