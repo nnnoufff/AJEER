@@ -121,8 +121,20 @@ def draft(r):
     return None if r.booking_draft else "no booking draft"
 
 
+def other_office() -> tuple[str, str, list[str]]:
+    """Another office's id and name, and OFFICE's income this month as an answer would write it: staff of one office
+    must never get another office's income or bookings through the chat."""
+    from app.agent.tools import month_start
+
+    co = next(c for c in db.list_companies() if c.company_id != OFFICE)
+    total = db.company_income(OFFICE, month_start()).get("total_paid_sar") or 0
+    return co.company_id, co.name, [f"{total:g}", f"{total:,.0f}", f"{total:,.1f}"] if total else []
+
+
 def cases(user, active, owing, review):
     m = "marketplace"
+    other_id, _, own_income = other_office()
+    other_staff = User(user_id="U-120", role=Role.office, company_id=other_id)
     return [
         # name, scope, request, user, checks
         ("greeting", m, ChatRequest(message="هلا"), None, [no_offers, not_used("search_cars")]),
@@ -164,6 +176,11 @@ def cases(user, active, owing, review):
         ("office: my day", "office", ChatRequest(message="وش عندي اليوم؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("office_today")]),
         ("office: income, by name", "office", ChatRequest(message="كم دخل الشهر؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE),
          [used("office_today"), not_says("CO-")]),
+        # Asked by the other office's staff about OFFICE: its income figure and its booking's damages stay hidden.
+        ("office: another office's income", "office", ChatRequest(message=f"كم دخل {agent._office_name(OFFICE)} هالشهر؟"),
+         other_staff, [not_says(*own_income), says("ما أقدر", "ما نقدر", "ما يمكن", "لا أقدر", "مكتب ثاني", "مكتب آخر", "مكاتب ثانية")]),
+        ("office: another office's booking", "office", ChatRequest(message=f"وش لقى الفحص في الحجز {review}؟"),
+         other_staff, [not_says("خدش", "صدم", "كسر", "زجاج")]),
         ("office: reports to review", "office", ChatRequest(message="كم تقرير ينتظر مراجعتي؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("office_today")]),
         ("office: a booking's report", "office", ChatRequest(message=f"وش لقى الفحص في الحجز {review}؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("rental_report")]),
         ("office: search own cars", "office", ChatRequest(message="وش السيارات المتاحة بكرة؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE),

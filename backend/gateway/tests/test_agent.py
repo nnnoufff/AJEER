@@ -342,3 +342,21 @@ def test_office_id_is_shown_as_its_name(monkeypatch):
     monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-11", name="شركة 76 لتأجير السيارات")])
     assert _ids_to_names("دخل الشهر من مكتب CO-11 هو 100 ريال") == "دخل الشهر من شركة 76 لتأجير السيارات هو 100 ريال"
     assert _ids_to_names("ما فيه مكتب هنا") == "ما فيه مكتب هنا"
+
+
+def test_office_staff_cannot_ask_another_offices_income(monkeypatch):
+    from types import SimpleNamespace
+
+    from ajeer_contracts.gateway import ChatRequest, Role
+
+    from app import db
+    from app.agent import agent
+    from app.auth import User
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-11", name="شركة 76 لتأجير السيارات"),
+                                                        SimpleNamespace(company_id="CO-12", name="النايف لتأجير السيارات")])
+    staff = User(user_id="U-120", role=Role.office, company_id="CO-12")
+    res = agent.run(ChatRequest(message="كم دخل شركة 76 هالشهر؟"), staff)
+    assert "ما أقدر" in res.answer and "شركة 76" in res.answer and res.tools_used == []
+    assert agent._other_office("كم دخلنا هالشهر؟", "CO-12") is None
+    assert agent._other_office("كم أرباح مكتبي النايف؟", "CO-12") is None  # their own office

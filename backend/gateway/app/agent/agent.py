@@ -125,7 +125,9 @@ Hard rules:
    charged now, and the office decides at return. If nothing was found, say so.
 16. Office staff questions about their own office (today's pickups and returns, requests, reports to review, fleet,
    this month's payments, extension requests): call office_today or office_rentals and give the counts and names
-   from the tool. Staff accept, reject or cancel from the office pages: you never do it.
+   from the tool. Staff accept, reject or cancel from the office pages: you never do it. Staff see only their own
+   office: asked about another office's income, bookings or customers, say first that you cannot share another
+   office's data. Never give their own office's figure as if it were the other office's.
 17. The TGA regulations (لائحة تأجير السيارات الخاصة) are issued by the Transport General Authority (هيئة النقل العامة).
    Cite an article as (لائحة تأجير السيارات الخاصة، المادة N). Never name another body as their author.
 """
@@ -931,9 +933,39 @@ _MY_RENTAL_WORDS = re.compile(r"ارجع|أرجع|ارجاع|إرجاع|ترجي
                               r"|سيارتي|حجزي|استلم|استلام|تأخير|تاخير|متأخر|تأخرت|تاخرت|ألغي|الغي|إلغاء|الغاء|كيلو", re.I)
 
 
+# Office data a staff member could ask about another office: answered with a fixed text (see _other_office).
+_OFFICE_DATA_WORDS = re.compile(r"دخل|ارباح|أرباح|ربح|إيراد|ايراد|مبيعات|مدفوعات|فلوس|حجوزات|حجز|عملاء|عميل|زبائن"
+                                r"|تقارير|تقرير|طلبات|أسطول|اسطول|سياراتهم", re.I)
+
+
+def _other_office(message: str, own: str) -> str | None:
+    """The name of another office the message names, for office staff (own = their company_id). In testing, "كم دخل
+    <another office>؟" got the staff's own income under the other office's name: the tools only read the staff's office,
+    so the data never leaked, but the figure was given as the other office's."""
+    try:
+        companies = db.list_companies()
+    except Exception:  # noqa: BLE001 — database not wired: nothing to compare
+        return None
+    for co in companies:
+        if co.company_id == own:
+            continue
+        short = re.sub(r"\s*لتأجير السيارات\s*$", "", co.name).strip()
+        keys = {co.company_id, co.name, short} | ({short.removeprefix("شركة ").strip()} - {""})
+        if any(k and not k.isdigit() and len(k) >= 3 and k in message for k in keys):
+            return co.name
+    return None
+
+
 def run(req: ChatRequest, user=None) -> ChatResponse:
     """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching).
     user: the logged-in user from the token (main.py), or None for an anonymous marketplace chat."""
+    own = user.company_id if user is not None and getattr(user.role, "value", user.role) == "office" else None
+    if own and not req.rental_id and _OFFICE_DATA_WORDS.search(req.message):
+        other = _other_office(req.message, own)
+        if other:
+            return ChatResponse(answer=f"ما أقدر أعطيك بيانات {other}: كل مكتب يشوف بيانات مكتبه بس. "
+                                       f"إذا تبي دخل {_office_name(own)} أو حجوزاته، اسألني عنها.",
+                                tools_used=[])
     if not req.rental_id and not req.company_id and _MY_RENTAL_WORDS.search(req.message) and not _is_car_search(req.message):
         current = _current_rental(user)
         if current:
