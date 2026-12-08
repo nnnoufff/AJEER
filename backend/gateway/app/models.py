@@ -157,3 +157,13 @@ class CounterRow(Base):
     __tablename__ = "counters"
     name: Mapped[str] = mapped_column(String(32), primary_key=True)
     value: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CarServiceRow(Base):
+    """The odometer reading when an item of a car (oil) was last serviced. One row per car and item."""
+
+    __tablename__ = "car_services"
+    car_id: Mapped[str] = mapped_column(ForeignKey("cars.car_id"), primary_key=True)
+    item: Mapped[str] = mapped_column(String(16), primary_key=True)  # MaintenanceItem
+    odometer_km: Mapped[int] = mapped_column(Integer)
+    at: Mapped[datetime] = mapped_column(UTCDateTime)

@@ -29,6 +29,13 @@ export const getRental = (rentalId) => request(`${g}/rentals/${rentalId}`)
 export const myRentals = () => request(`${g}/me/rentals`)
 export const companyRentals = (companyId, status) =>
   request(`${g}/companies/${companyId}/rentals${status ? `?status=${status}` : ''}`)
+// What an office sees about a renter who booked with it: level + counts over all their completed rentals.
+export const renterReputation = (companyId, renterId) => request(`${g}/companies/${companyId}/renters/${renterId}/reputation`)
+// Advice for the office: a suggested deposit for a booking request (class base moved by the renter's reputation).
+export const depositSuggestion = (companyId, rentalId) => request(`${g}/companies/${companyId}/rentals/${rentalId}/deposit`)
+// Predictive maintenance: when each car's oil change falls due, and the booking they would hit.
+export const companyMaintenance = (companyId) => request(`${g}/companies/${companyId}/maintenance`)
+export const recordService = (carId, item, odometerKm) => postJson(`${g}/cars/${carId}/service`, { item, odometer_km: odometerKm })
 export const officeDashboard = (companyId) => request(`${g}/companies/${companyId}/dashboard`)
 export const acceptRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/accept`, {})
 export const rejectRental = (rentalId) => postJson(`${g}/rentals/${rentalId}/reject`, {})

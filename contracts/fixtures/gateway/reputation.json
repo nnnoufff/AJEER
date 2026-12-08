@@ -1,0 +1,9 @@
+{
+  "renter_id": "U-002",
+  "level": "trusted",
+  "completed_rentals": 5,
+  "late_returns": 1,
+  "damaged_rentals": 0,
+  "fee_rentals": 1,
+  "cancellations": 0
+}

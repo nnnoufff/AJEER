@@ -1,0 +1,12 @@
+{
+  "rental_id": "R-2026-0007",
+  "renter_id": "U-002",
+  "category": "suv",
+  "level": "watch",
+  "base_sar": 3000,
+  "adjustment_pct": 50,
+  "adjustment_sar": 1500,
+  "suggested_sar": 4500,
+  "min_sar": 1500,
+  "max_sar": 6000
+}

@@ -1,0 +1,49 @@
+{
+  "cars": [
+    {
+      "car_id": "CAR-0001",
+      "make": "Toyota",
+      "model": "Camry",
+      "current_km": 48800,
+      "daily_km": 200,
+      "daily_km_estimated": false,
+      "status": "critical",
+      "items": [
+        {
+          "item": "oil",
+          "interval_km": 10000,
+          "km_since_service": 8800,
+          "remaining_km": 1200,
+          "days_left": 6,
+          "status": "critical",
+          "interval_confirmed": true
+        }
+      ],
+      "conflict": {
+        "rental_id": "R-2026-0007",
+        "item": "oil",
+        "starts_in_days": 4,
+        "expected_km": 1000,
+        "estimated": true
+      }
+    },
+    {
+      "car_id": "CAR-0002",
+      "make": "Hyundai",
+      "model": "Sonata",
+      "current_km": null,
+      "daily_km": 150,
+      "daily_km_estimated": true,
+      "status": "unknown",
+      "items": [
+        {
+          "item": "oil",
+          "interval_km": 10000,
+          "status": "unknown",
+          "interval_confirmed": false
+        }
+      ],
+      "conflict": null
+    }
+  ]
+}

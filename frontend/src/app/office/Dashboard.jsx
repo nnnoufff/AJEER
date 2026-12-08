@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { img } from '../../demo/data.js'
 import { CAR_STATUS, fDate, fLong, fTime, num, sameDay } from '../../demo/logic.js'
 import { Empty, Icon, Pill, Stat } from '../../ui/index.js'
+import Reputation from './Reputation.jsx'
 import { receiveAndReview, useOffice } from './useOffice.js'
 
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d }
@@ -22,7 +23,7 @@ export function BookingRow({ b, sub, children }) {
 }
 
 export default function Dashboard() {
-  const { session, cars, bookings, accept, reject, receive, busy } = useOffice()
+  const { session, office, cars, bookings, accept, reject, receive, busy } = useOffice()
   const go = useNavigate()
   const pickups = bookings.filter((b) => b.status === 'contracted' && sameDay(b.start))
   const returns = bookings.filter((b) => b.status === 'active' && new Date(b.end) <= endOfToday())
@@ -57,7 +58,7 @@ export default function Dashboard() {
             {requests.length ? (
               <ul className="aj-blist">
                 {requests.map((b) => (
-                  <BookingRow key={b.id} b={b} sub={`${fDate(b.start)} – ${fDate(b.end)} · ${num(b.rent)} ريال مدفوعة`}>
+                  <BookingRow key={b.id} b={b} sub={<>{fDate(b.start)} – {fDate(b.end)} · {num(b.rent)} ريال مدفوعة<Reputation companyId={office.id} renterId={b.renterId} /></>}>
                     <button type="button" className="aj-btn aj-btn-sm aj-btn-ok" onClick={() => accept(b.id)}>قبول</button>
                     <button type="button" className="aj-btn aj-btn-sm aj-btn-danger" onClick={() => reject(b.id)}>رفض</button>
                   </BookingRow>

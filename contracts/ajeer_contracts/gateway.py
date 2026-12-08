@@ -11,7 +11,7 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
-from .common import Car, CarStatus, Clause, Company, InsuranceType, View
+from .common import Car, CarCategory, CarStatus, Clause, Company, InsuranceType, View
 from .decision import CarOffer, DecideResponse, FeeResponse
 from .vision import Damage
 
@@ -129,6 +129,101 @@ class ReturnRequest(BaseModel):
 
 # POST /rentals/{rental_id}/receive  (office: "استلمت السيارة") -> ReturnReport
 # Sets received_at, rental -> returned, car -> awaiting_review, runs vision /compare and builds the report.
+
+
+# ---------- Renter reputation (the office sees it when a booking request arrives) ----------
+
+class ReputationLevel(str, Enum):
+    new = "new"  # fewer than 2 completed rentals: not enough history, never a bad sign
+    trusted = "trusted"
+    watch = "watch"  # repeated problems: the office should look closer before accepting
+
+
+# GET /companies/{company_id}/renters/{renter_id}/reputation   (office, only for a renter who booked with it)
+# Facts only, counted over ALL the renter's completed rentals (no other company is named). The page words them.
+class RenterReputation(BaseModel):
+    renter_id: str
+    level: ReputationLevel
+    completed_rentals: int  # returned or closed
+    late_returns: int  # rentals received more than the grace period after end_at
+    damaged_rentals: int  # rentals with a damage the office confirmed (charged to the renter)
+    fee_rentals: int  # rentals with a late-return, fuel or extra-km fee on the report
+    cancellations: int  # cancelled by the renter (the app has no renter cancellation yet: always 0)
+
+
+# GET /companies/{company_id}/rentals/{rental_id}/deposit  (office) -> DepositSuggestion
+# A suggested security deposit for a booking request: the car class's base amount, moved by the renter's reputation level.
+# Advice only: the MVP holds no deposit (roadmap), and the office decides the amount.
+class DepositSuggestion(BaseModel):
+    rental_id: str
+    renter_id: str
+    category: CarCategory
+    level: ReputationLevel
+    base_sar: int
+    adjustment_pct: int  # negative for a trusted renter, positive for one who needs attention
+    adjustment_sar: int
+    suggested_sar: int
+    min_sar: int  # slider range for the office
+    max_sar: int
+
+
+# ---------- Predictive maintenance ----------
+# GET /companies/{company_id}/maintenance  (office) -> MaintenanceResponse
+# POST /cars/{car_id}/service  (office) -> CarMaintenance, records the odometer at the last oil change.
+# An estimate from the odometer readings at return and the last oil change: when the next one falls due at the car's daily use,
+# and whether it falls due during an upcoming booking. It forecasts; it does not replace the manufacturer's manual.
+class MaintenanceItem(str, Enum):
+    """Only the oil change has a manufacturer's interval in km. Brakes and tires are inspected by condition, not by distance."""
+
+    oil = "oil"
+
+
+class MaintenanceStatus(str, Enum):
+    critical = "critical"  # due within a week, or already past the limit
+    soon = "soon"  # due within a month
+    ok = "ok"
+    unknown = "unknown"  # no service record or no odometer reading yet
+
+
+class MaintenanceDue(BaseModel):
+    item: MaintenanceItem
+    interval_km: int
+    interval_confirmed: bool = False  # True: the figure comes from the manufacturer or its regional dealer; False: a conservative estimate
+    km_since_service: int | None = None
+    remaining_km: int | None = None
+    days_left: int | None = None
+    status: MaintenanceStatus
+
+
+class MaintenanceConflict(BaseModel):
+    """An upcoming booking that would pass the limit of an item."""
+
+    rental_id: str
+    item: MaintenanceItem
+    starts_in_days: int
+    expected_km: int  # driven during the booking
+    estimated: bool  # True: booked by the day, the distance is the car's average use; False: a km package
+
+
+class CarMaintenance(BaseModel):
+    car_id: str
+    make: str
+    model: str
+    current_km: int | None = None  # latest odometer reading at a return
+    daily_km: int
+    daily_km_estimated: bool  # True: fewer than two readings in the last 30 days, a default is used
+    status: MaintenanceStatus  # the worst of the items
+    items: list[MaintenanceDue]
+    conflict: MaintenanceConflict | None = None
+
+
+class MaintenanceResponse(BaseModel):
+    cars: list[CarMaintenance]
+
+
+class ServiceRecordRequest(BaseModel):
+    item: MaintenanceItem
+    odometer_km: int = Field(ge=0)  # the car's odometer when the item was serviced
 
 
 # ---------- Photos ----------

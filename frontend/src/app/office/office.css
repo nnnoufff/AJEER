@@ -122,3 +122,22 @@
 
 .aj-fee-note { margin: -4px 0 6px; }
 .aj-card-h > a { min-height: var(--tap); display: inline-flex; align-items: center; }
+
+/* renter reputation next to a booking */
+.aj-rep { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; }
+.aj-rep-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.aj-rep .aj-pill { font-size: 12px; padding: 4px 8px; }
+
+/* Suggested deposit (slider) and predictive maintenance */
+.aj-dep { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 8px; min-width: 180px; font-weight: 400; }
+.aj-dep input[type='range'] { width: 100%; accent-color: var(--ink, #1a1a1a); min-height: 24px; }
+.aj-mnote { margin: 0 0 16px; max-width: 70ch; }
+.aj-mstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.aj-mstat { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.aj-mstat b { font-size: 28px; font-weight: 600; }
+.aj-mclash { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px 20px; margin-bottom: 12px; border-color: var(--bad); }
+.aj-mclash-h { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-weight: 600; color: var(--bad); }
+.aj-mclash-h svg { flex: none; width: 20px; height: 20px; }
+.aj-mbar { height: 6px; width: 140px; max-width: 100%; margin-top: 6px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.aj-mbar span { display: block; height: 100%; border-radius: 999px; }
+.aj-dep-reset { background: none; border: 0; padding: 0 4px; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; min-height: 24px; }

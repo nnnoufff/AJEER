@@ -15,6 +15,7 @@ import MyBookings from './renter/MyBookings.jsx'
 import OfficeLayout from './office/OfficeLayout.jsx'
 import Dashboard from './office/Dashboard.jsx'
 import Fleet from './office/Fleet.jsx'
+import Maintenance from './office/Maintenance.jsx'
 import Bookings from './office/Bookings.jsx'
 import DamageReview from './office/DamageReview.jsx'
 import CarSearch from '../search/CarSearch.jsx'
@@ -108,6 +109,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="fleet" element={<Fleet />} />
+        <Route path="maintenance" element={<Maintenance />} />
         <Route path="review/:rentalId" element={<DamageReview />} />
         <Route path="policy" element={<PolicyUpload />} />
       </Route>

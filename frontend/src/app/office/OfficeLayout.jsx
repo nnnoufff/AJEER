@@ -15,6 +15,7 @@ export default function OfficeLayout({ dock }) {
     { to: '/office', label: 'الرئيسية', icon: Icon.home, end: true },
     { to: '/office/bookings', label: 'الحجوزات', icon: Icon.list, badge: requests + review },
     { to: '/office/fleet', label: 'الأسطول', icon: Icon.car },
+    { to: '/office/maintenance', label: 'الصيانة', icon: Icon.gauge },
     { to: '/office/policy', label: 'الشروط', icon: Icon.doc },
   ]
   const nav = (cls) => links.map((l) => (

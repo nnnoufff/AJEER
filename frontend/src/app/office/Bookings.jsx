@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { img } from '../../demo/data.js'
 import { fDate, num, OFFICE_REPORT_STATUS as REPORT_STATUS, STATUS } from '../../demo/logic.js'
 import { Empty, Pill } from '../../ui/index.js'
+import Deposit from './Deposit.jsx'
+import Reputation from './Reputation.jsx'
 import { receiveAndReview, useOffice } from './useOffice.js'
 
 const TABS = [
@@ -15,7 +17,7 @@ const TABS = [
 ]
 
 export default function Bookings() {
-  const { bookings, accept, reject, receive, busy } = useOffice()
+  const { office, bookings, accept, reject, receive, busy } = useOffice()
   const [picked, setTab] = useState(null)
   // Until the office picks a tab: the first one with bookings (in API mode they arrive after the first render).
   const tab = picked ?? TABS.find((t) => bookings.some(t.has))?.id ?? 'requested'
@@ -49,10 +51,10 @@ export default function Bookings() {
                 return (
                   <tr key={b.id}>
                     <td data-l="الحجز" className="num">{b.id}</td>
-                    <td data-l="العميل"><b>{b.renter}</b><br /><span className="aj-muted aj-small" dir="ltr">{b.phone}</span></td>
+                    <td data-l="العميل"><b>{b.renter}</b><br /><span className="aj-muted aj-small" dir="ltr">{b.phone}</span><Reputation companyId={office.id} renterId={b.renterId} /></td>
                     <td data-l="السيارة"><span className="aj-tcar"><img src={img(b.carObj.photo, 120)} alt="" loading="lazy" />{b.carObj.name}</span></td>
                     <td data-l="المدة" className="num">{fDate(b.start)} – {fDate(b.end)}</td>
-                    <td data-l="المبلغ" className="num">{num(b.rent)} ريال</td>
+                    <td data-l="المبلغ" className="num">{num(b.rent)} ريال{b.status === 'requested' && <Deposit companyId={office.id} booking={b} />}</td>
                     <td data-l="الحالة"><Pill tone={st.tone}>{st.label}</Pill></td>
                     <td className="aj-tact">{action(b)}</td>
                   </tr>

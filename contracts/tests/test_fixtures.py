@@ -26,6 +26,9 @@ CASES = [
     ("gateway/payment.json", gateway.Payment),
     ("gateway/photo.json", gateway.PhotoRecord),
     ("gateway/return_report.json", gateway.ReturnReport),
+    ("gateway/reputation.json", gateway.RenterReputation),
+    ("gateway/deposit.json", gateway.DepositSuggestion),
+    ("gateway/maintenance.json", gateway.MaintenanceResponse),
     ("gateway/chat.json", gateway.ChatResponse),
     ("gateway/chat_search.json", gateway.ChatResponse),
 ]

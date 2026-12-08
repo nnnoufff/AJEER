@@ -15,20 +15,24 @@ from ajeer_contracts.common import Car, CarCategory, View
 from ajeer_contracts.decision import CarSearchResponse, SearchFilters
 from ajeer_contracts.gateway import (
     BookingRequest,
+    CarMaintenance,
     CarsResponse,
     CarStatusRequest,
     ChatRequest,
     ChatResponse,
     CompaniesResponse,
+    DepositSuggestion,
     DisputeRequest,
     LoginRequest,
     LoginResponse,
+    MaintenanceResponse,
     OfficeDashboard,
     Payment,
     PaymentRequest,
     PaymentStatus,
     PhotoRecord,
     PhotoStage,
+    RenterReputation,
     Rental,
     RentalsResponse,
     RentalStatus,
@@ -37,11 +41,12 @@ from ajeer_contracts.gateway import (
     ReturnRequest,
     ReviewDamageRequest,
     Role,
+    ServiceRecordRequest,
     SignupRequest,
 )
 from ajeer_contracts.mock import load_fixture
 
-from app import auth, db, payments, reports, storage
+from app import auth, db, deposit, maintenance, payments, reports, reputation, storage
 from app.agent import agent
 from app.clients import ServiceError, policy_terms
 from app.config import settings
@@ -238,6 +243,47 @@ def company_rentals(company_id: str, status: RentalStatus | None = None, authori
         return {"rentals": [r for r in rentals if status is None or r["status"] == status.value]}
     auth.require_office_of(authorization, company_id)
     return RentalsResponse(rentals=db.company_rentals(company_id, status))
+
+
+@app.get("/companies/{company_id}/renters/{renter_id}/reputation", response_model=RenterReputation)
+def renter_reputation(company_id: str, renter_id: str, authorization: Auth = None):
+    """What the office sees about a renter who booked with it: facts counted over all their completed rentals."""
+    if settings.mock:
+        return load_fixture("gateway/reputation.json")
+    auth.require_office_of(authorization, company_id)
+    if not reputation.has_booked_with(renter_id, company_id):
+        raise db.NotFound("renter", renter_id)
+    return reputation.renter_reputation(renter_id)
+
+
+@app.get("/companies/{company_id}/rentals/{rental_id}/deposit", response_model=DepositSuggestion)
+def deposit_suggestion(company_id: str, rental_id: str, authorization: Auth = None):
+    """A suggested security deposit for a booking of this office: car class base, moved by the renter's reputation."""
+    if settings.mock:
+        return load_fixture("gateway/deposit.json")
+    auth.require_office_of(authorization, company_id)
+    if db.get_rental(rental_id).company_id != company_id:
+        raise db.NotFound("rental", rental_id)
+    return deposit.for_rental(rental_id)
+
+
+@app.get("/companies/{company_id}/maintenance", response_model=MaintenanceResponse)
+def fleet_maintenance(company_id: str, authorization: Auth = None):
+    """When each car's oil change falls due at its daily use, and which upcoming booking they would hit."""
+    if settings.mock:
+        return load_fixture("gateway/maintenance.json")
+    auth.require_office_of(authorization, company_id)
+    return maintenance.fleet(company_id)
+
+
+@app.post("/cars/{car_id}/service", response_model=CarMaintenance)
+def record_service(car_id: str, req: ServiceRecordRequest, authorization: Auth = None):
+    """The office records the odometer at the last service of one item (oil)."""
+    if settings.mock:
+        return load_fixture("gateway/maintenance.json")["cars"][0]
+    auth.require_office_of(authorization, db.get_car(car_id).company_id)
+    maintenance.record_service(car_id, req.item, req.odometer_km)
+    return maintenance.one(car_id)
 
 
 @app.get("/companies/{company_id}/dashboard", response_model=OfficeDashboard)

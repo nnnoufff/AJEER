@@ -126,8 +126,9 @@ const at = (days, hour = 10, min = 0) => {
 export function seedBookings() {
   return [
     // Office CO-01 — the dashboard
-    { id: 'R-0433', car: 'CAR-01', renter: 'فهد', phone: '0559876543', start: at(5), end: at(8), status: 'requested', paid: true, created: at(0, 8, 12) },
-    { id: 'R-0434', car: 'CAR-04', renter: 'ريم', phone: '0501112233', start: at(2), end: at(4), status: 'requested', paid: true, created: at(0, 9, 3) },
+    { id: 'R-0433', car: 'CAR-01', renter: 'فهد', renterId: 'U-003', phone: '0559876543', start: at(5), end: at(8), status: 'requested', paid: true, created: at(0, 8, 12) },
+    { id: 'R-0434', car: 'CAR-04', renter: 'ريم', renterId: 'U-004', phone: '0501112233', start: at(2), end: at(4), status: 'requested', paid: true, created: at(0, 9, 3) },
+    { id: 'R-0435', car: 'CAR-09', renter: 'خالد', renterId: 'U-005', phone: '0506667788', start: at(3), end: at(5), status: 'requested', paid: true, created: at(0, 10, 40) },
     { id: 'R-0431', car: 'CAR-04', renter: 'سارة', phone: '0504445566', start: at(0, 12), end: at(1, 12), status: 'contracted', paid: true, tajeer: 'TJ-MOCK-000431' },
     { id: 'R-0412', car: 'CAR-07', renter: 'عبدالله', renterId: 'U-002', phone: '0551234567', start: at(-3, 10, 30), end: at(0, 18), status: 'active', paid: true, tajeer: 'TJ-MOCK-000412',
       pickup: { km: 9100, fuel: 8, damages: [DMG.oldScratch] } },
