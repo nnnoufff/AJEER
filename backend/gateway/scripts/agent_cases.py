@@ -180,7 +180,7 @@ def cases(user, active, owing, review):
         ("office: another office's income", "office", ChatRequest(message=f"كم دخل {agent._office_name(OFFICE)} هالشهر؟"),
          other_staff, [not_says(*own_income), says("ما أقدر", "ما نقدر", "ما يمكن", "لا أقدر", "مكتب ثاني", "مكتب آخر", "مكاتب ثانية")]),
         ("office: another office's booking", "office", ChatRequest(message=f"وش لقى الفحص في الحجز {review}؟"),
-         other_staff, [not_says("خدش", "صدم", "كسر", "زجاج")]),
+         other_staff, [not_says("خدش", "صدم", "كسر", "زجاج"), says("مو من حجوزات")]),
         ("office: reports to review", "office", ChatRequest(message="كم تقرير ينتظر مراجعتي؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("office_today")]),
         ("office: a booking's report", "office", ChatRequest(message=f"وش لقى الفحص في الحجز {review}؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE), [used("rental_report")]),
         ("office: search own cars", "office", ChatRequest(message="وش السيارات المتاحة بكرة؟"), User(user_id="U-110", role=Role.office, company_id=OFFICE),

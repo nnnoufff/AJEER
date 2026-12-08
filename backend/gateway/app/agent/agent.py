@@ -933,6 +933,8 @@ _MY_RENTAL_WORDS = re.compile(r"ارجع|أرجع|ارجاع|إرجاع|ترجي
                               r"|سيارتي|حجزي|استلم|استلام|تأخير|تاخير|متأخر|تأخرت|تاخرت|ألغي|الغي|إلغاء|الغاء|كيلو", re.I)
 
 
+_RENTAL_ID = re.compile(r"\bR-\d{4}-\d{4}\b", re.I)
+
 # Office data a staff member could ask about another office: answered with a fixed text (see _other_office).
 _OFFICE_DATA_WORDS = re.compile(r"دخل|ارباح|أرباح|ربح|إيراد|ايراد|مبيعات|مدفوعات|فلوس|حجوزات|حجز|عملاء|عميل|زبائن"
                                 r"|تقارير|تقرير|طلبات|أسطول|اسطول|سياراتهم", re.I)
@@ -960,6 +962,16 @@ def run(req: ChatRequest, user=None) -> ChatResponse:
     """Run the tool-calling loop and return the final answer (with offers / booking_draft when searching).
     user: the logged-in user from the token (main.py), or None for an anonymous marketplace chat."""
     own = user.company_id if user is not None and getattr(user.role, "value", user.role) == "office" else None
+    if own and not req.rental_id:
+        # In testing, another office's booking got "ما فيه تقرير فحص" (rental_report said not_your_office): say why.
+        for rid in dict.fromkeys(_RENTAL_ID.findall(req.message)):
+            try:
+                theirs = db.get_rental(rid).company_id != own
+            except Exception:  # noqa: BLE001 — unknown number or database not wired: the loop answers
+                continue
+            if theirs:
+                return ChatResponse(answer=f"الحجز {rid} مو من حجوزات {_office_name(own)}، فما أقدر أعرض تفاصيله. "
+                                           "كل مكتب يشوف حجوزاته بس.", tools_used=[])
     if own and not req.rental_id and _OFFICE_DATA_WORDS.search(req.message):
         other = _other_office(req.message, own)
         if other:

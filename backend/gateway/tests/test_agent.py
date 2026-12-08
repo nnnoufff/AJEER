@@ -360,3 +360,19 @@ def test_office_staff_cannot_ask_another_offices_income(monkeypatch):
     assert "ما أقدر" in res.answer and "شركة 76" in res.answer and res.tools_used == []
     assert agent._other_office("كم دخلنا هالشهر؟", "CO-12") is None
     assert agent._other_office("كم أرباح مكتبي النايف؟", "CO-12") is None  # their own office
+
+
+def test_office_staff_asking_about_another_offices_booking(monkeypatch):
+    from types import SimpleNamespace
+
+    from ajeer_contracts.gateway import ChatRequest, Role
+
+    from app import db
+    from app.agent import agent
+    from app.auth import User
+
+    monkeypatch.setattr(db, "list_companies", lambda: [SimpleNamespace(company_id="CO-12", name="النايف لتأجير السيارات")])
+    monkeypatch.setattr(db, "get_rental", lambda rid: SimpleNamespace(company_id="CO-11"))
+    staff = User(user_id="U-120", role=Role.office, company_id="CO-12")
+    res = agent.run(ChatRequest(message="وش لقى الفحص في الحجز R-2026-0005؟"), staff)
+    assert "مو من حجوزات النايف" in res.answer and res.tools_used == []
