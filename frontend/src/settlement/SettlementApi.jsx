@@ -6,23 +6,12 @@ import { Link, useParams } from 'react-router-dom'
 import { Empty, Field, Icon, Modal, Pill } from '../ui/index.js'
 import { disputeReport, getRental, getReport, pay } from '../api/gateway.js'
 import { DAMAGE_STATE, num, REPORT_STATUS } from '../demo/logic.js'
+import { partLabel } from '../inspection/labels.js'
 import FlowHead from '../app/FlowHead.jsx'
 import { Line } from './Settlement.jsx'
 import './report.css'
 
 const TYPE = { scratch: 'خدش', dent: 'صدمة', crack: 'شرخ', broken_glass: 'زجاج مكسور', broken_lamp: 'إضاءة مكسورة', paint_damage: 'ضرر في الطلاء' }
-const SIDE = { left: 'الأيسر', right: 'الأيمن' }
-const PART = {
-  front_bumper: 'الصدام الأمامي', rear_bumper: 'الصدام الخلفي', hood: 'الكبوت', trunk: 'الشنطة', roof: 'السقف',
-  front_door: 'الباب الأمامي', rear_door: 'الباب الخلفي', fender: 'الرفرف', mirror: 'المراية', windshield: 'الزجاج الأمامي',
-  headlight: 'الشمعة الأمامية', taillight: 'الشمعة الخلفية', wheel: 'الجنط',
-}
-// "rear_door_left" -> "الباب الخلفي الأيسر"; unknown parts fall back to the raw name.
-export function partLabel(part = '') {
-  const m = part.match(/^(.*)_(left|right)$/)
-  const base = m ? m[1] : part
-  return PART[base] ? `${PART[base]}${m ? ` ${SIDE[m[2]]}` : ''}` : part.replaceAll('_', ' ')
-}
 const FEE = { late_return: 'تأخير في الإرجاع', fuel: 'وقود ناقص', extra_km: 'كيلومترات زيادة', extend: 'تمديد', early_return: 'إرجاع مبكر' }
 const CHARGEABLE = ['new', 'confirmed']
 
