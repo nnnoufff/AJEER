@@ -373,7 +373,7 @@ def readable_refs(text: str) -> str:
     text = re.sub(r"\s*\(p\.\s*\d+\)", "", text)
     text = re.sub(r"§\s*([\d.]+)", r"البند \1", text)
     text = re.sub(r"\(+\s*(البند [\d.]+)\s*\)+", r"(\1)", text)  # the model's own brackets around a quoted ref
-    return text.replace("[مثال] ", "")
+    return re.sub(r"\[مثال\]\s*", "", text)  # the example marker, with or without a space
 
 
 class _Collector:
