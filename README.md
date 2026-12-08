@@ -9,6 +9,10 @@
   and every riyal on the bill comes with the clause of the contract behind it.
 </p>
 
+<p align="center">
+  <img src="docs/assets/screens/home.webp" alt="AJEER home page" width="100%" />
+</p>
+
 ---
 
 ## The problem
@@ -40,12 +44,26 @@ Renters pay for damage they did not cause. Offices lose money on damage they can
 - **Know the terms before booking.** Insurance, deductible and fees of each office, in plain Arabic.
 - **Ask AJEER.** Ask by text or voice: "I want an SUV for three days under 600 riyals", or "What happens if I get a scratch?". It finds offers and answers from the office's own contract.
 
+<table>
+  <tr>
+    <td width="72%"><img src="docs/assets/screens/search.webp" alt="Cars from several offices in one search" /></td>
+    <td width="28%"><img src="docs/assets/screens/home-phone.webp" alt="AJEER on a phone" /></td>
+  </tr>
+</table>
+
 ## For rental offices
 
 - **Proof, not arguments.** Time-stamped, tamper-proof photos for every pickup and return.
 - **Faster returns.** New damage is found and listed for review in seconds; the office confirms and enters the repair cost.
 - **One dashboard.** Booking requests, today's pickups and returns, fleet, income and maintenance reminders.
 - **Fewer disputes, more trust.** Renters see why they pay, so they pay.
+
+<p align="center">
+  <img src="docs/assets/screens/dashboard.webp" alt="Office dashboard" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/assets/screens/bookings.webp" alt="Office bookings" width="100%" />
+</p>
 
 ## Built on trust
 
@@ -74,6 +92,7 @@ Renters pay for damage they did not cause. Offices lose money on damage they can
 Rental offices appear with their permission.
 **3D car** by [parsaBABALOO](https://github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience), used with his
 permission. Lexus and Toyota are trademarks of their owner; AJEER is not linked to them.
+Office screenshots show example bookings.
 **Developers:** how the system is built, run and deployed — [docs/SYSTEM.md](docs/SYSTEM.md).
 
 </sub>
