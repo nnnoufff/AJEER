@@ -58,8 +58,8 @@ function RenterLayout() {
           { to: '/', label: 'الرئيسية', end: true },
           { to: ROUTES.search, label: 'استئجار سيارة' },
           ...(renter ? [{ to: ROUTES.myBookings, label: 'حجوزاتي' }] : []),
-          // A signed-in renter has no use for the office link; a visitor sees it, an office user gets their dashboard.
-          ...(renter ? [] : [{ to: session?.role === 'office' ? ROUTES.office : ROUTES.officeLogin, label: session?.role === 'office' ? 'لوحة المكتب' : 'لمكاتب التأجير', plain: true }]),
+          // One login for everyone, so no separate "office" entry: an office user, once signed in, gets their dashboard link.
+          ...(session?.role === 'office' ? [{ to: ROUTES.office, label: 'لوحة المكتب', plain: true }] : []),
           { to: '/#how', label: 'كيف يعمل؟', plain: true },
         ]}
         cta={renter ? { to: ROUTES.myBookings, label: session.name, icon: Icon.user } : { to: ROUTES.login, label: 'تسجيل الدخول', icon: Icon.user }}
