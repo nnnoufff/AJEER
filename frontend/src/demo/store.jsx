@@ -5,22 +5,32 @@ import { CARS, DMG, OFFICE_USER, RENTER, seedBookings } from './data.js'
 import { setCarIndex } from './logic.js'
 import { config, getToken, setToken } from '../api/config.js'
 
-const KEY = 'ajeer-demo-v2'
+const KEY = 'ajeer-demo-v2' // cars, bookings and the counter: shared by every tab (localStorage)
+const SESSION_KEY = 'ajeer-session-v1' // who is signed in: per tab (sessionStorage), so two tabs can be two different users
 const Ctx = createContext(null)
 
 const fresh = () => ({ session: null, cars: CARS, bookings: seedBookings(), seq: 500 })
 
+const persisted = (s) => ({ cars: s.cars, bookings: s.bookings, seq: s.seq })
+
+function loadSession() {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY))
+    // Real site: a saved session without a login token is left over; sign it out.
+    if (!config.demo && session && !getToken()) return null
+    if (session?.name) session.name = session.name.replace(/\[مثال\]\s*/g, '')
+    return session ?? null
+  } catch {
+    return null
+  }
+}
+
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s?.bookings && s?.cars) {
-      // Real site: a saved session without a login token is left over (e.g. from the example data); sign it out.
-      if (!config.demo && s.session && !getToken()) s.session = null
-      if (s.session?.name) s.session.name = s.session.name.replace(/\[مثال\]\s*/g, '')
-      return s
-    }
+    if (s?.bookings && s?.cars) return { ...persisted(s), session: loadSession() }
   } catch { /* ignore */ }
-  return fresh()
+  return { ...fresh(), session: loadSession() }
 }
 
 export function DemoProvider({ children }) {
@@ -30,9 +40,26 @@ export function DemoProvider({ children }) {
   ref.current = state
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state))
+    localStorage.setItem(KEY, JSON.stringify(persisted(state)))
+    try {
+      if (state.session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session))
+      else sessionStorage.removeItem(SESSION_KEY)
+    } catch { /* storage full or blocked: the session lives in memory only */ }
     setCarIndex(state.cars)
   }, [state])
+
+  // Another tab changed the bookings or cars (e.g. the renter booked, the office tab is open): take them, keep this tab's session.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== KEY || !e.newValue) return
+      try {
+        const s = JSON.parse(e.newValue)
+        if (s?.bookings && s?.cars) setState((cur) => ({ ...persisted(s), session: cur.session }))
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const toast = useCallback((text) => {
     const id = Math.random()
@@ -54,7 +81,7 @@ export function DemoProvider({ children }) {
           : role === 'office' ? { role, ...OFFICE_USER } : { role, ...RENTER },
       })),
       logout: () => { setToken(null); setState((s) => ({ ...s, session: null })) },
-      reset: () => { localStorage.removeItem(KEY); setState(fresh()) },
+      reset: () => { localStorage.removeItem(KEY); setState((s) => ({ ...fresh(), session: s.session })) },
 
       // Renter: POST /rentals + POST /payments (booking) -> requested
       book: (carId, start, end) => {
