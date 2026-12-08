@@ -362,6 +362,8 @@ def _context_note(ctx: dict) -> str:
 
 
 _SECTION = re.compile(r"§\s*([\d.]+)")
+# A section the answer cites, however it is written: "§35", "المادة 35", "البند 4.2", "Art. 35".
+_CITED = re.compile(r"(?:§|المادة|البند|Art\.?)\s*([\d.]*\d)")
 UNVERIFIED_NOTE = "ملاحظة: غرامات هيئة النقل هنا من جدول غير موثّق مقابل النص الرسمي."
 
 
@@ -527,6 +529,13 @@ class _Collector:
         # cited elsewhere -> staff. A greeting or a reply that only read the terms is not flagged; an answer that
         # states a policy value without a clause is sent back by _Checker before it gets here.
         needs_staff = self.handed_off or (self.search_missed and not self.clauses)
+        if not self.regulations_found:
+            # Under the answer only the articles it cites: a search returns its top 3 and in testing the answer cited
+            # §35 and §42 while §31 and §46 were listed too. An answer that cites none keeps them all (its evidence).
+            cited = set(_CITED.findall(answer))
+            keep = [c for c in self.clauses if set(_SECTION.findall(c.ref)) & cited]
+            if keep:
+                self.clauses = keep
         draft = self.draft or self._cheapest_draft()
         if draft and self.wants_booking and "تأكيد" not in answer:
             # In testing "احجز لي" was answered with the car only: the user must know nothing is booked yet.
