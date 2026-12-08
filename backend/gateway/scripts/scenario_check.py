@@ -165,4 +165,12 @@ if __name__ == "__main__":
     try:
         main()
     finally:
-        shutil.rmtree(TMP, ignore_errors=True)
+        if db._engine is not None:
+            db._engine.dispose()  # Windows keeps the copy locked while a connection is open
+        for _ in range(10):  # OneDrive or the photo store can hold a file for a moment
+            shutil.rmtree(TMP, ignore_errors=True)
+            if not TMP.exists():
+                break
+            time.sleep(1)
+        else:
+            print(f"Could not remove {TMP}: delete it by hand.")
