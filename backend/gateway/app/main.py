@@ -78,7 +78,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="AJEER Gateway", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins or ["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:

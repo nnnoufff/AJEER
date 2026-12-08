@@ -62,8 +62,10 @@ Vercel (frontend) ──HTTPS──> Space: gateway :7860 ──> vision :8101 �
    | `LLM_API_KEY` | The OpenAI key for Ask AJEER |
    | `HF_TOKEN` | The read token from step 2 |
    | `AJEER_ASSETS_REPO` | `USER/ajeer-assets` |
-
    | `SEED_OFFICE_PASSWORD` | First password of the 4 office logins seeded from `backend/gateway/app/catalog.json` |
+
+   Add `CORS_ORIGINS` as a variable: the site's address from step 9, e.g. `https://ajeer.vercel.app` (comma-separated
+   if more than one, no trailing slash). Until it is set, any site can call the gateway.
 
    Optional variables: `FUEL_PRICE_SAR_PER_LITRE` (default 2.18) and `FUEL_PRICE_LABEL`.
    Update both when Aramco announces a new monthly price.

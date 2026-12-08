@@ -26,6 +26,9 @@ class Settings:
     fuel_price_sar_per_litre: float = float(os.getenv("FUEL_PRICE_SAR_PER_LITRE", "2.18"))
     fuel_price_label: str = os.getenv("FUEL_PRICE_LABEL", "بنزين 91، سعر أرامكو لشهر ديسمبر 2026")
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
+    # Sites allowed to call the gateway from a browser, comma-separated (e.g. the Vercel address). Empty = any site,
+    # which is fine locally; set it in the deployment.
+    cors_origins: list[str] = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
     # First password of the seeded office logins (catalog.json). Empty = no office login is seeded.
     seed_office_password: str = os.getenv("SEED_OFFICE_PASSWORD", "")
 
