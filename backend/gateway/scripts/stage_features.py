@@ -77,11 +77,10 @@ def rentals() -> list[RentalRow]:
     rows += [returned("S-W1", "U-901", WRAITH, 23, 2, 38_800), returned("S-W2", "U-901", WRAITH, 3, 2, 41_200),
              returned("S-G1", "U-901", G63, 22, 2, 28_200), returned("S-G2", "U-901", G63, 2, 2, 31_800)]
     # The Taurus: Khaled returned it 24 days ago at 40,000 km (above); Fahd returned it 3 days ago at 43,150 km = 150 km a day.
-    # Its oil change is nearly due, so a booking Fahd makes for it tomorrow clashes with the maintenance.
+    # Its oil change is nearly due (250 km left), so the booking Fahd makes live (3 days = 450 km) clashes with it.
     rows += [returned("S-F7", "U-901", TAURUS, 3, 3, 43_150, total=1_725)]
-    # The requests the office sees.
-    rows += [request("S-0433", "U-901", CULLINAN, 5, 3, 22_500), request("S-0434", "U-902", G63, 2, 2, 8_000),
-             request("S-0435", "U-903", C200, 3, 2, 3_000)]
+    # The requests the office sees besides the one Fahd makes live: Reem (new) and Khaled (watch).
+    rows += [request("S-0434", "U-902", G63, 2, 2, 8_000), request("S-0435", "U-903", C200, 3, 2, 3_000)]
     return rows
 
 
@@ -90,7 +89,7 @@ SERVICES = {
     CULLINAN: 52_400 - 14_400,  # interval 15,000: 600 km left
     WRAITH: 41_200 - 11_500,  # 15,000: 3,500 km left, "soon"
     G63: 31_800 - 8_300,  # 10,000: 1,700 km left, "soon"
-    TAURUS: 43_150 - 7_500,  # Ford 8,000: 500 km left, about 3 days: critical
+    TAURUS: 43_150 - 7_750,  # Ford 8,000: 250 km left, 2 days: critical; a 3-day booking (450 km) clashes
 }
 
 

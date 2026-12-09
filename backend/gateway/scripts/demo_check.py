@@ -5,7 +5,7 @@
   python3 scripts/demo_check.py --url https://USER-ajeer-api.hf.space --office-password '<SEED_OFFICE_PASSWORD>'
 
 Read-only: it logs in, reads and checks, and never changes data. Run scripts/stage_features.py first (it creates the
-story: Fahd trusted, Reem new, Khaled watch, the Cullinan oil change that clashes with Fahd's booking).
+story: Fahd trusted, Reem new, Khaled watch, the Taurus oil change that clashes with the 3-day booking Fahd makes live).
 Exit code 1 if any step failed, so it can also run before a presentation as a last check.
 """
 
@@ -70,7 +70,7 @@ def main() -> int:
     print("\n4. Booking requests with reputation and suggested deposit  (feature 1 and 3)")
     rentals = c.get(f"/companies/{co}/rentals", headers=office).json().get("rentals", [])
     by_id = {x["rental_id"]: x for x in rentals}
-    story = {"S-0433": ("trusted", 2100), "S-0434": ("new", 3000), "S-0435": ("watch", 2250)}
+    story = {"S-0434": ("new", 3000), "S-0435": ("watch", 2250)}
     for rid, (level, deposit) in story.items():
         rental = by_id.get(rid)
         if not check(f"{rid} is a waiting request", bool(rental) and rental["status"] == "requested"):
@@ -82,6 +82,10 @@ def main() -> int:
         got = dep.json().get("suggested_sar") if dep.status_code == 200 else f"HTTP {dep.status_code}"
         check(f"{rid} suggested deposit = {deposit:,} SAR", got == deposit, str(got))
 
+    rep = c.get(f"/companies/{co}/renters/U-901/reputation", headers=office)
+    got = rep.json().get("level") if rep.status_code == 200 else f"HTTP {rep.status_code}"
+    check("Fahd (the live renter) is trusted", got == "trusted", str(got))
+
     print("\n5. Predictive maintenance  (feature 2)")
     m = c.get(f"/companies/{co}/maintenance", headers=office)
     if check("maintenance answers", m.status_code == 200, f"HTTP {m.status_code}"):
@@ -91,9 +95,13 @@ def main() -> int:
         check("Cullinan oil change is critical", cul.get("status") == "critical", str(cul.get("status")))
         check("Cullinan has few km and days left", oil.get("remaining_km") is not None and oil["remaining_km"] <= 1000
               and (oil.get("days_left") or 99) <= 7, f"{oil.get('remaining_km')} km, {oil.get('days_left')} days")
-        check("the clash points to Fahd's booking S-0433", (cul.get("conflict") or {}).get("rental_id") == "S-0433")
-        check("Taurus (live demo car) oil change is critical, so Fahd's booking will clash",
-              fleet.get(TAURUS, {}).get("status") == "critical", str(fleet.get(TAURUS, {}).get("status")))
+        tau = fleet.get(TAURUS, {})
+        t_oil = (tau.get("items") or [{}])[0]
+        check("Taurus (live demo car) oil change is critical", tau.get("status") == "critical", str(tau.get("status")))
+        check("Taurus has 300 km or less left, so a 3-day booking (450 km) clashes",
+              t_oil.get("remaining_km") is not None and t_oil["remaining_km"] <= 300, str(t_oil.get("remaining_km")))
+        check("no booking waits on the Taurus yet (the live one is still to come)", not tau.get("conflict"),
+              str((tau.get("conflict") or {}).get("rental_id")))
         for car in (WRAITH, G63):
             check(f"{car} oil change is due soon", fleet.get(car, {}).get("status") == "soon", str(fleet.get(car, {}).get("status")))
         check("cars without a service record say unknown, not a guess",
@@ -104,7 +112,7 @@ def main() -> int:
     if check("renter (Fahd) logs in", r.status_code == 200, f"HTTP {r.status_code}"):
         renter = {"Authorization": f"Bearer {r.json()['token']}"}
         mine = c.get("/me/rentals", headers=renter).json().get("rentals", [])
-        check("his request S-0433 is in his bookings", any(x["rental_id"] == "S-0433" for x in mine), f"{len(mine)} bookings")
+        check("his bookings are only his history, no waiting request", not any(x["status"] in ("requested", "contracted", "active") for x in mine), f"{len(mine)} bookings")
     start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(days=10)
     s = c.get("/cars/search", params={"start_at": start.isoformat(), "end_at": (start + timedelta(days=3)).isoformat()})
     ok = s.status_code == 200 and len(s.json().get("offers", s.json().get("cars", []))) > 0
