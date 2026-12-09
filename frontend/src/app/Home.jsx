@@ -167,7 +167,7 @@ export default function Home() {
           </div>
         </Row>
 
-        <Row flip title="فحص ما يقبل الجدال" text="صوّر وامشِ: ثمان صور عند الاستلام وثمان عند الإرجاع بنفس الزوايا. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم، والمكتب يراجع." to={ROUTES.pickup()} cta="جرّب الفحص">
+        <Row flip title="فحص ما يقبل الجدال" text="صوّر وامشِ: ثمان صور عند الاستلام وثمان عند الإرجاع بنفس الزوايا. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم، والمكتب يراجع." to={config.demo ? ROUTES.pickup() : ROUTES.myBookings} cta={config.demo ? 'جرّب الفحص' : 'حجوزاتي'}>
           <div className="aj-glow">
             <svg viewBox="0 0 800 540" className="aj-mini-bp" aria-hidden="true">
               <CarOutline />
@@ -178,7 +178,7 @@ export default function Home() {
           </div>
         </Row>
 
-        <Row title="تقرير إرجاع تفهمه" text="كل مبلغ معه سببه: الضرر من صور الفحص، وتكلفة الإصلاح من فاتورة المكتب، والحد الأقصى من عقدك. ما نخمّن أسعار." to={ROUTES.report()} cta="شوف التقرير">
+        <Row title="تقرير إرجاع تفهمه" text="كل مبلغ معه سببه: الضرر من صور الفحص، وتكلفة الإصلاح من فاتورة المكتب، والحد الأقصى من عقدك. ما نخمّن أسعار." to={config.demo ? ROUTES.report() : ROUTES.myBookings} cta={config.demo ? 'شوف التقرير' : 'حجوزاتي'}>
           <div className="aj-glow">
             <div className="aj-mini-card">
               <p className="aj-muted">أقصى ما تتحمّله</p>
