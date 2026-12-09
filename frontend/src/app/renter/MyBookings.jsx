@@ -3,13 +3,14 @@
 // A booking waiting for the office can be cancelled (full refund); after acceptance the office handles it.
 // API mode: an accepted or active booking can ask for more days (TGA 4801 Art. 34): paid now, the office approves,
 // a rejected or withdrawn request is refunded.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Empty, Icon, Pill, Progress } from '../../ui/index.js'
 import { img } from '../../demo/data.js'
 import { fRange, JOURNEY, journeyStep, num, officeOf, reportOf, REPORT_STATUS, sar, STATUS } from '../../demo/logic.js'
 import { useDemo } from '../../demo/store.jsx'
 import { config } from '../../api/config.js'
+import { useLiveRefresh } from '../useLiveRefresh.js'
 import { cancelExtension, cancelRental, getReport, listExtensions, myRentals, requestExtension } from '../../api/gateway.js'
 import { officeCovers } from '../carPhoto.js'
 import '../pages.css'
@@ -67,7 +68,10 @@ function useDemoBookings() {
 
 function useApiBookings(toast) {
   const [s, setS] = useState({ list: [], loading: true, error: null })
-  const load = useCallback(async () => {
+  // silent: a background refresh (useLiveRefresh) keeps the list it has if the call fails.
+  const seq = useRef(0) // only the newest load is shown: an older background refresh never overwrites it
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const mine = ++seq.current
     try {
       const { rentals } = await myRentals()
       const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status) ? getReport(r.rental_id).catch(() => null) : null)))
@@ -75,16 +79,19 @@ function useApiBookings(toast) {
         ? listExtensions(r.rental_id).then((x) => x.extensions.find((e) => e.status === 'pending') ?? null).catch(() => null) : null)))
       // the office's cover photo of each car
       const covers = Object.assign({}, ...await Promise.all([...new Set(rentals.map((r) => r.company_id))].map(officeCovers)))
+      if (mine !== seq.current) return
       setS({ loading: false, error: null, list: rentals.map((r, i) => ({
         id: r.rental_id, status: r.status, start: r.start_at, end: r.end_at, total: r.total_sar,
         carName: `${r.car_make} ${r.car_model} ${r.car_year}`, officeName: r.company_name, photo: covers[r.car_id] ?? null,
         returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar, ext: exts[i],
       })) })
     } catch (error) {
-      setS((x) => ({ ...x, loading: false, error }))
+      if (!silent && mine === seq.current) setS((x) => ({ ...x, loading: false, error }))
     }
   }, [])
   useEffect(() => { load() }, [load])
+  // The office's answer (accepted, rejected, cancelled, report ready) shows up without a reload.
+  useLiveRefresh(() => load({ silent: true }))
   const cancel = async (id) => {
     try {
       await cancelRental(id)

@@ -1,6 +1,7 @@
 // Member 4 — the office pages' data from the gateway (VITE_DEMO=false). One shared store for the layout and
 // the pages, converted to the shape the demo store gives them, so the pages work the same in both modes.
 import { useEffect, useSyncExternalStore } from 'react'
+import { useLiveRefresh } from '../useLiveRefresh.js'
 import { acceptRental, addCar as apiAddCar, addCarPhoto, approveExtension, companyCars, companyRentals, getReport,
   officeCancel, officeDashboard, officeIncome, receiveCar, rejectExtension, rejectRental, removeCarPhoto,
   setCarStatus as apiSetCarStatus } from '../../api/gateway.js'
@@ -28,9 +29,12 @@ const listeners = new Set()
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
 
-export async function loadOffice(companyId) {
+// silent: a background refresh (useLiveRefresh). It shows no spinner, and a failure keeps the data already shown.
+let loadSeq = 0 // only the newest load is applied: a background refresh that started before an action never overwrites it
+export async function loadOffice(companyId, { silent = false } = {}) {
   if (!companyId) return
-  set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
+  const mine = ++loadSeq
+  if (!silent) set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
   try {
     const [{ cars }, { rentals }, dash, income] = await Promise.all([companyCars(companyId), companyRentals(companyId),
       officeDashboard(companyId).catch(() => ({ extensions: [] })), officeIncome(companyId).catch(() => null)])
@@ -38,10 +42,11 @@ export async function loadOffice(companyId) {
     // A report exists once the office received the car.
     const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status)
       ? getReport(r.rental_id).catch(() => null) : null)))
+    if (mine !== loadSeq) return
     set({ cars: Object.values(byId), bookings: rentals.map((r, i) => bookingFromApi(r, byId[r.car_id], reports[i])),
       extensions: dash.extensions ?? [], income, loading: false })
   } catch (error) {
-    set({ loading: false, error })
+    if (!silent && mine === loadSeq) set({ loading: false, error })
   }
 }
 
@@ -87,6 +92,9 @@ export const errorMessage = (e) => ERRORS[e?.code] ?? 'ما تم الطلب. ح�
 export function useOfficeApi(companyId, toast) {
   const s = useSyncExternalStore(subscribe, () => state)
   useEffect(() => { if (companyId && companyId !== state.companyId) loadOffice(companyId) }, [companyId])
+  // New requests and the renter's moves (pickup, return photos) show up without a reload. Skipped while an action runs:
+  // the action reloads by itself when it ends.
+  useLiveRefresh(() => (state.busy || state.loading ? null : loadOffice(companyId, { silent: true })), { enabled: !!companyId })
   const reload = () => loadOffice(companyId)
   return {
     ...s,
