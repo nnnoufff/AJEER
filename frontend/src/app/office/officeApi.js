@@ -28,9 +28,10 @@ const listeners = new Set()
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
 
-export async function loadOffice(companyId) {
+// quiet: a background refresh: no loading flag, and a failed refresh keeps what is on screen.
+export async function loadOffice(companyId, quiet = false) {
   if (!companyId) return
-  set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
+  if (!quiet) set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
   try {
     const [{ cars }, { rentals }, dash, income] = await Promise.all([companyCars(companyId), companyRentals(companyId),
       officeDashboard(companyId).catch(() => ({ extensions: [] })), officeIncome(companyId).catch(() => null)])
@@ -41,7 +42,7 @@ export async function loadOffice(companyId) {
     set({ cars: Object.values(byId), bookings: rentals.map((r, i) => bookingFromApi(r, byId[r.car_id], reports[i])),
       extensions: dash.extensions ?? [], income, loading: false })
   } catch (error) {
-    set({ loading: false, error })
+    if (!quiet) set({ loading: false, error })
   }
 }
 
@@ -88,6 +89,16 @@ export function useOfficeApi(companyId, toast) {
   const s = useSyncExternalStore(subscribe, () => state)
   useEffect(() => { if (companyId && companyId !== state.companyId) loadOffice(companyId) }, [companyId])
   const reload = () => loadOffice(companyId)
+  // New requests and changes made from the renter's tab show up without reloading the page: every few seconds while
+  // the tab is visible, and right away when the office comes back to it. Not while an action is running.
+  useEffect(() => {
+    if (!companyId) return undefined
+    const tick = () => { if (!document.hidden && !state.busy) loadOffice(companyId, true) }
+    const t = setInterval(tick, 5000)
+    document.addEventListener('visibilitychange', tick)
+    window.addEventListener('focus', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
+  }, [companyId])
   return {
     ...s,
     reload,
