@@ -13,7 +13,8 @@
   It WRITES to the database it talks to: a test renter and one test rental (a sedan that is not a demo car). It never
   touches Fahd, Reem, Khaled or the Taurus.
 
-  --prepare N   instead of receiving the car, build N rentals that stop right before the office presses "receive"
+  --prepare N   (with --renter-phone 0559876543 the rentals are Fahd's, so one customer tells the whole story)
+                instead of receiving the car, build N rentals that stop right before the office presses "receive"
                 (8 pickup photos, car picked up, 8 return photos, return readings sent). Their logins are printed.
                 Use them for the live demo: the office presses receive and the report appears.
 
@@ -90,12 +91,20 @@ def short(r) -> str:
     return f"HTTP {r.status_code}: {r.text[:160]}"
 
 
-def build_rental(api: Api, office: str, before: dict, after: dict, car: dict, stop_before_receive: bool, label: str):
-    """Sign up a test renter, book, pay, accept, pickup photos, pickup, return photos, return readings. Returns (rid, renter token, phone)."""
-    phone = "059" + "".join(secrets.choice("0123456789") for _ in range(7))
-    r, me = api("POST", "/auth/signup", json={"role": "renter", "name": f"اختبار {label}", "phone": phone, "password": "test-pass-1"})
-    if not check(f"[{label}] a new renter signs up", r.status_code == 200, short(r)):
-        return None
+def build_rental(api: Api, office: str, before: dict, after: dict, car: dict, stop_before_receive: bool, label: str,
+                 login: tuple[str, str] | None = None):
+    """Sign up a test renter (or log in an existing one: login = (phone, password)), book, pay, accept, pickup photos,
+    pickup, return photos, return readings. Returns (rid, renter token, phone)."""
+    if login:
+        phone = login[0]
+        r, me = api("POST", "/auth/login", json={"phone": phone, "password": login[1], "role": "renter"})
+        if not check(f"[{label}] the renter logs in", r.status_code == 200, short(r)):
+            return None
+    else:
+        phone = "059" + "".join(secrets.choice("0123456789") for _ in range(7))
+        r, me = api("POST", "/auth/signup", json={"role": "renter", "name": f"اختبار {label}", "phone": phone, "password": "test-pass-1"})
+        if not check(f"[{label}] a new renter signs up", r.status_code == 200, short(r)):
+            return None
     renter = me["token"]
     renter_id = me["user_id"]
     now = datetime.now(timezone.utc)
@@ -136,7 +145,7 @@ def build_rental(api: Api, office: str, before: dict, after: dict, car: dict, st
     results = [upload("return", v, p) for v, p in ret.items()]
     check(f"[{label}] 8 return photos verified ({len(after)} of them damaged views)", [b.get("status") if b else r.status_code for r, b in results] == ["verified"] * 8,
           str([b.get("status") if b else r.text[:60] for r, b in results]))
-    r, _ = api("POST", f"/rentals/{rid}/return", renter, json={"odometer_km": 60_180, "fuel_eighths": 6})
+    r, _ = api("POST", f"/rentals/{rid}/return", renter, json={"odometer_km": 60_180, "fuel_eighths": 8})  # full tank: no fuel fee
     check(f"[{label}] the renter sends the return readings", r.status_code == 200, short(r))
     return rid, renter, phone, car, renter_id
 
@@ -147,6 +156,8 @@ def main() -> int:
     ap.add_argument("--office-password", default="ajeer-office")
     ap.add_argument("--photos", type=Path, required=True)
     ap.add_argument("--prepare", type=int, default=0, help="build N rentals that wait for the office to press receive")
+    ap.add_argument("--renter-phone", help="with --prepare: book as this existing renter instead of a new test renter (Fahd: 0559876543)")
+    ap.add_argument("--renter-password", default="ajeer123")
     a = ap.parse_args()
     before, after = views(a.photos / "Before"), views(a.photos / "After")
     if len(before) < 8 or not after:
@@ -171,12 +182,13 @@ def main() -> int:
         step(f"Preparing {a.prepare} rental(s) that wait for the office to press 'receive'")
         made = []
         for i in range(a.prepare):
-            got = build_rental(api, office, before, after, cars[i % len(cars)], True, f"P{i + 1}")
+            got = build_rental(api, office, before, after, cars[i % len(cars)], True, f"P{i + 1}",
+                               (a.renter_phone, a.renter_password) if a.renter_phone else None)
             if got:
                 made.append(got)
         print("\nReady for the live demo (the office presses 'استلمت السيارة' on each):")
         for rid, _, phone, car, _ in made:
-            print(f"  {rid}   {car['make']} {car['model']}   renter login: {phone} / test-pass-1")
+            print(f"  {rid}   {car['make']} {car['model']}   renter login: {phone} / {a.renter_password if a.renter_phone else 'test-pass-1'}")
         print(f"\n{'OK' if not failed else str(failed) + ' STEP(S) FAILED'}")
         return 1 if failed else 0
 
