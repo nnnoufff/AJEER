@@ -19,6 +19,7 @@ OFFICE_PHONE = "0500011000"  # CO-11 شركة 76, the 4 offices are seeded from 
 RENTER_PHONE = "0559876543"  # فهد, created by stage_features.py
 RENTER_PASSWORD = "ajeer123"
 CULLINAN, WRAITH, G63 = "CAR-1101", "CAR-1102", "CAR-1103"
+TAURUS = "CAR-1115"  # the live demo car
 
 failed = 0
 
@@ -91,6 +92,8 @@ def main() -> int:
         check("Cullinan has few km and days left", oil.get("remaining_km") is not None and oil["remaining_km"] <= 1000
               and (oil.get("days_left") or 99) <= 7, f"{oil.get('remaining_km')} km, {oil.get('days_left')} days")
         check("the clash points to Fahd's booking S-0433", (cul.get("conflict") or {}).get("rental_id") == "S-0433")
+        check("Taurus (live demo car) oil change is critical, so Fahd's booking will clash",
+              fleet.get(TAURUS, {}).get("status") == "critical", str(fleet.get(TAURUS, {}).get("status")))
         for car in (WRAITH, G63):
             check(f"{car} oil change is due soon", fleet.get(car, {}).get("status") == "soon", str(fleet.get(car, {}).get("status")))
         check("cars without a service record say unknown, not a guess",
