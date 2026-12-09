@@ -164,16 +164,10 @@ function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
       <h1 className="aj-h2">تأكيد الحجز</h1>
       <div className="aj-checkout">
         <section className="aj-card aj-pay">
-          <h2 className="aj-h4">طريقة الدفع</h2>
-          <div className="aj-methods" role="radiogroup" aria-label="طريقة الدفع">
-            {METHODS.map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={method === v} className={method === v ? 'on' : ''} onClick={() => setMethod(v)}>
-                <span className="aj-radio" />{l}
-              </button>
-            ))}
+          <div className="aj-policy-box">
+            <h3 className="aj-h4">التأمين</h3>
+            <p className="aj-small">{insuranceText(terms)}</p>
           </div>
-          <p className="aj-test">{Icon.lock} دفع تجريبي</p>
-
           <div className="aj-policy-box">
             <h3 className="aj-h4">سياسة الإلغاء</h3>
             <p className="aj-small">{CANCEL_POLICY}</p>
@@ -190,6 +184,17 @@ function CheckoutView({ car, office, terms, from, to, onPay, licence = null }) {
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span>اطلعت على السعر والتأمين ({insuranceText(terms)}) وسياسة الإلغاء و<Link to={`/policy/${office.id}`} className="aj-link">شروط المكتب</Link>، وأوافق عليها.</span>
           </label>
+
+          <h2 className="aj-h4">طريقة الدفع</h2>
+          <div className="aj-methods" role="radiogroup" aria-label="طريقة الدفع">
+            {METHODS.map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={method === v} className={method === v ? 'on' : ''} onClick={() => setMethod(v)}>
+                <span className="aj-radio" />{l}
+              </button>
+            ))}
+          </div>
+          <p className="aj-test">{Icon.lock} دفع تجريبي</p>
+
           {error && <p className="aj-auth-error" role="alert">{error}</p>}
           <button type="button" className="aj-btn aj-btn-ink aj-btn-block" disabled={!agree || !licenceOk || state === 'paying'} onClick={pay}>
             {state === 'paying' ? 'جاري الدفع…' : `ادفع ${num(total)} ريال`}

@@ -9,7 +9,7 @@ import { Empty, Icon, Pill, Progress } from '../../ui/index.js'
 import { img } from '../../demo/data.js'
 import { fRange, JOURNEY, journeyStep, num, officeOf, reportOf, REPORT_STATUS, sar, STATUS } from '../../demo/logic.js'
 import { useDemo } from '../../demo/store.jsx'
-import { config } from '../../api/config.js'
+import { config, getToken } from '../../api/config.js'
 import { cancelExtension, cancelRental, getReport, listExtensions, myRentals, requestExtension } from '../../api/gateway.js'
 import { officeCovers } from '../carPhoto.js'
 import '../pages.css'
@@ -65,9 +65,34 @@ function useDemoBookings() {
   return { list, loading: false, error: null, cancel: async (id) => cancel(id) }
 }
 
+// The last list, kept while the renter moves between pages: coming back shows it at once and refreshes behind it.
+let cached = null
+let cachedFor = null // the token the list belongs to: another account never sees it
+let lastSig = ''
+let refreshing = false
+// What the page shows depends on the status, the return, the report and a pending extension. The background refresh
+// asks only for these and does the full load when they changed.
+const sigOf = (rentals, reps, exts) => JSON.stringify([rentals.map((r) => [r.rental_id, r.status, r.end_at, r.odometer_km]), reps, exts])
+
 function useApiBookings(toast) {
-  const [s, setS] = useState({ list: [], loading: true, error: null })
+  const [s, setS] = useState(cached && cachedFor === getToken() ? { list: cached, loading: false, error: null } : { list: [], loading: true, error: null })
   const load = useCallback(async (quiet = false) => {
+    if (quiet) {
+      if (refreshing) return
+      refreshing = true
+      try {
+        const { rentals } = await myRentals()
+        const reps = await Promise.all(rentals.filter((r) => r.status === 'returned')
+          .map((r) => getReport(r.rental_id).then((x) => `${r.rental_id}:${x.status}`).catch(() => '')))
+        const exts = await Promise.all(rentals.filter((r) => ['contracted', 'active'].includes(r.status))
+          .map((r) => listExtensions(r.rental_id).then((x) => `${r.rental_id}:${x.extensions.find((e) => e.status === 'pending')?.extension_id ?? ''}`).catch(() => '')))
+        if (sigOf(rentals, reps, exts) === lastSig) return
+      } catch {
+        return
+      } finally {
+        refreshing = false
+      }
+    }
     try {
       const { rentals } = await myRentals()
       const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status) ? getReport(r.rental_id).catch(() => null) : null)))
@@ -75,11 +100,15 @@ function useApiBookings(toast) {
         ? listExtensions(r.rental_id).then((x) => x.extensions.find((e) => e.status === 'pending') ?? null).catch(() => null) : null)))
       // the office's cover photo of each car
       const covers = Object.assign({}, ...await Promise.all([...new Set(rentals.map((r) => r.company_id))].map(officeCovers)))
-      setS({ loading: false, error: null, list: rentals.map((r, i) => ({
+      lastSig = sigOf(rentals, rentals.flatMap((r, i) => (r.status === 'returned' && reports[i] ? [`${r.rental_id}:${reports[i].status}`] : [])),
+        rentals.flatMap((r, i) => (['contracted', 'active'].includes(r.status) ? [`${r.rental_id}:${exts[i]?.extension_id ?? ''}`] : [])))
+      cachedFor = getToken()
+      cached = rentals.map((r, i) => ({
         id: r.rental_id, status: r.status, start: r.start_at, end: r.end_at, total: r.total_sar,
         carName: `${r.car_make} ${r.car_model} ${r.car_year}`, officeName: r.company_name, photo: covers[r.car_id] ?? null,
         returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar, ext: exts[i],
-      })) })
+      }))
+      setS({ loading: false, error: null, list: cached })
     } catch (error) {
       if (!quiet) setS((x) => ({ ...x, loading: false, error }))
     }
