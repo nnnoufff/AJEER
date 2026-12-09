@@ -278,6 +278,10 @@ def approve(report_id: str, office_user_id: str | None) -> ReturnReport:
             if rep.renter_total_sar < 0:
                 _refund_balance(s, row.rental_id, -rep.renter_total_sar, office_user_id)
             _close_rental(s, row.rental_id, office_user_id)
+        else:
+            # The office has inspected the car and it is back with them: it can be booked again now, without waiting
+            # for the renter to pay the report (the office can still set it to maintenance).
+            s.get(CarRow, db._get(s, RentalRow, row.rental_id, "rental").car_id).status = CarStatus.available.value
         return _report(s, row)
 
 

@@ -11,9 +11,9 @@ import { receiveAndReview, useOffice } from './useOffice.js'
 
 const TABS = [
   { id: 'all', label: 'الكل', has: () => true },
-  { id: 'requested', label: 'جديدة', has: (b) => b.status === 'requested' },
-  { id: 'upcoming', label: 'مؤكدة', has: (b) => b.status === 'contracted' },
-  { id: 'active', label: 'مؤجرة', has: (b) => b.status === 'active' },
+  { id: 'requested', label: 'بانتظار قبولك', has: (b) => b.status === 'requested' },
+  { id: 'upcoming', label: 'مقبولة (قبل الاستلام)', has: (b) => b.status === 'contracted' },
+  { id: 'active', label: 'مع العميل', has: (b) => b.status === 'active' },
   { id: 'returned', label: 'المراجعة', has: (b) => b.status === 'returned' },
   { id: 'done', label: 'مكتملة', has: (b) => b.status === 'closed' },
   { id: 'off', label: 'ملغاة', has: (b) => ['rejected', 'cancelled'].includes(b.status) },

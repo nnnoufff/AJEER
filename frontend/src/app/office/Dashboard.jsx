@@ -80,9 +80,9 @@ function FleetRing({ cars }) {
 
 const TABS = [
   { id: 'all', label: 'الكل', has: (b) => ['requested', 'contracted', 'active'].includes(b.status) || b.report?.status === 'awaiting_office_review' },
-  { id: 'requested', label: 'جديدة', has: (b) => b.status === 'requested' },
-  { id: 'contracted', label: 'مؤكدة', has: (b) => b.status === 'contracted' },
-  { id: 'active', label: 'مؤجرة', has: (b) => b.status === 'active' },
+  { id: 'requested', label: 'بانتظار قبولك', has: (b) => b.status === 'requested' },
+  { id: 'contracted', label: 'مقبولة (قبل الاستلام)', has: (b) => b.status === 'contracted' },
+  { id: 'active', label: 'مع العميل', has: (b) => b.status === 'active' },
 ]
 
 export default function Dashboard() {

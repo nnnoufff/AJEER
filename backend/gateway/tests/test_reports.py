@@ -219,6 +219,7 @@ def test_review_approve_and_pay_closes_everything():
     assert rep.status.value == "awaiting_renter" and rep.approved_by == "U-101"
     with pytest.raises(InvalidTransition):
         reports.review_damage(rep.report_id, "d-001", True, 1, None)  # locked after approval
+    assert db.get_car(CAMRY).status is CarStatus.available  # back with the office: bookable before the renter pays
 
     p = payments.pay(PaymentRequest(rental_id=rid, purpose=PaymentPurpose.return_report), None)
     assert p.status is PaymentStatus.paid and p.amount_sar == 2000

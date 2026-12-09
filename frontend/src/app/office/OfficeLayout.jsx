@@ -44,9 +44,6 @@ export default function OfficeLayout({ dock }) {
       <aside className="aj-side">
         <Logo to="/office" />
         <nav aria-label="أقسام المكتب">{nav('aj-side-link')}</nav>
-        <div className="aj-side-foot">
-          <Link to="/" className="aj-side-link">{Icon.swap}<span>واجهة العميل</span></Link>
-        </div>
       </aside>
 
       <header className="aj-otop">
@@ -67,7 +64,6 @@ export default function OfficeLayout({ dock }) {
             </button>
             {menu && (
               <div className="aj-obar-menu" role="menu">
-                <Link to="/" role="menuitem" onClick={() => setMenu(false)}>{Icon.swap} واجهة العميل</Link>
                 <button type="button" role="menuitem" onClick={logout}>{Icon.logout} خروج</button>
               </div>
             )}
