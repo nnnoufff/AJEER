@@ -105,6 +105,22 @@ def clear(s, users: bool = False) -> None:
                 s.execute(delete(UserRow).where(UserRow.user_id == uid))
 
 
+ARCHIVE = ("U-990", "حساب اختبار", "0500000990")
+
+
+def park_test_rentals(s) -> int:
+    """Rentals the staged renters made by hand (tests, rehearsals) change their reputation (late, damage, fees)
+    and clutter their bookings list. Move them to a separate test account; nothing is deleted."""
+    s.merge(UserRow(user_id=ARCHIVE[0], role="renter", name=ARCHIVE[1], phone=ARCHIVE[2],
+                    password_hash=auth.hash_password(PASSWORD), licence_expiry=date(2029, 12, 31)))
+    s.flush()
+    ids = [r[0] for r in RENTERS]
+    mine = list(s.scalars(select(RentalRow).where(RentalRow.renter_id.in_(ids), ~RentalRow.rental_id.like("S-%"))))
+    for r in mine:
+        r.renter_id = ARCHIVE[0]
+    return len(mine)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--clear", action="store_true", help="remove what this script added")
@@ -123,6 +139,9 @@ def main() -> None:
         for uid, name, phone in RENTERS:
             s.merge(UserRow(user_id=uid, role="renter", name=name, phone=phone, password_hash=pw, licence_expiry=date(2029, 12, 31)))
         s.flush()
+        parked = park_test_rentals(s)
+        if parked:
+            print(f"Moved {parked} hand-made test rentals of the demo renters to the test account {ARCHIVE[1]}.")
         rows = rentals()
         s.add_all(rows)
         for car, km in SERVICES.items():
