@@ -67,7 +67,7 @@ function useDemoBookings() {
 
 function useApiBookings(toast) {
   const [s, setS] = useState({ list: [], loading: true, error: null })
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
     try {
       const { rentals } = await myRentals()
       const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status) ? getReport(r.rental_id).catch(() => null) : null)))
@@ -81,10 +81,18 @@ function useApiBookings(toast) {
         returnSubmitted: r.odometer_km != null, report: reports[i], amount: reports[i]?.renter_total_sar, ext: exts[i],
       })) })
     } catch (error) {
-      setS((x) => ({ ...x, loading: false, error }))
+      if (!quiet) setS((x) => ({ ...x, loading: false, error }))
     }
   }, [])
   useEffect(() => { load() }, [load])
+  // The office accepting, the report arriving...: shown without reloading the page (every few seconds while the tab is visible).
+  useEffect(() => {
+    const tick = () => { if (!document.hidden) load(true) }
+    const t = setInterval(tick, 5000)
+    document.addEventListener('visibilitychange', tick)
+    window.addEventListener('focus', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
+  }, [load])
   const cancel = async (id) => {
     try {
       await cancelRental(id)
