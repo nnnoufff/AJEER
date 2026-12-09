@@ -43,6 +43,22 @@ export default function ReturnCompare() {
       .catch(() => setLoadError(true))
   }, [rentalId])
 
+  // Waiting for the office (the return was sent, or the report is not closed yet): the page follows it by itself.
+  const waiting = rental && (rental.odometer_km != null || rental.status !== 'active') && !(report && report.status === 'closed')
+  useEffect(() => {
+    if (!waiting) return undefined
+    const tick = () => {
+      if (document.hidden) return
+      getRental(rentalId).then((r) => {
+        setRental((old) => (old && old.status === r.status && old.odometer_km === r.odometer_km ? old : r))
+        if (r.status === 'returned' || r.status === 'closed') getReport(rentalId).then((rp) => setReport((old) => (old && old.status === rp.status ? old : rp))).catch(() => {})
+      }).catch(() => {})
+    }
+    const t = setInterval(tick, 5000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+  }, [waiting, rentalId])
+
   if (report) return <ReportView rental={rental} rentalId={rentalId} report={report} />
 
   const head = <RentalHead rental={rental} rentalId={rentalId} title="فحص التسليم" lead="نفس الـ 8 زوايا اللي صورتها عند الاستلام." />

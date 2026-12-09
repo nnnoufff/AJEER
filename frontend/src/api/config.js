@@ -21,6 +21,17 @@ const TOKEN = 'ajeer-token'
 export const getToken = () => sessionStorage.getItem(TOKEN)
 export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN))
 
+// Two tabs of the same browser (renter and office side by side): a change made in one tells the other right away,
+// so it refreshes at once instead of waiting for its next background refresh. Other browsers still use the timer.
+const PING = 'ajeer-ping'
+const ping = () => { try { localStorage.setItem(PING, String(Date.now())) } catch { /* storage blocked: the timer still works */ } }
+export function onPing(fn) {
+  let t
+  const h = (e) => { if (e.key === PING) { clearTimeout(t); t = setTimeout(fn, 300) } }
+  window.addEventListener('storage', h)
+  return () => { window.removeEventListener('storage', h); clearTimeout(t) }
+}
+
 // Errors keep the gateway's { detail: { code, message } } so pages can show the right message.
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -34,6 +45,7 @@ export async function request(url, options = {}) {
   const token = url.startsWith(config.gateway) ? getToken() : null
   const headers = { ...(options.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }
   const res = await fetch(url, { ...options, headers })
+  if (res.ok && options.method && options.method !== 'GET') ping()
   if (!res.ok) {
     let detail = null
     try { detail = (await res.json()).detail } catch { /* not JSON */ }

@@ -61,6 +61,12 @@ export default function SettlementApi() {
       .catch(setError)
   }, [rentalId])
   useEffect(load, [load])
+  // The office answering a dispute or closing the report shows here without reloading (not while a dialog is open).
+  useEffect(() => {
+    if (modal || busy) return undefined
+    const t = setInterval(() => { if (!document.hidden) load() }, 5000)
+    return () => clearInterval(t)
+  }, [load, modal, busy])
 
   if (error) return <div className="aj-wrap aj-section"><Empty title="ما فيه تقرير لهالحجز" text="أو تعذّر الاتصال بالخادم." action={<Link to="/my/bookings" className="aj-btn aj-btn-ink">حجوزاتي</Link>} /></div>
   if (!rep || !rental) return <div className="aj-wrap aj-section"><p className="aj-muted" role="status">جاري التحميل…</p></div>
