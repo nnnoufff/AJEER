@@ -108,15 +108,24 @@ ARCHIVE = ("U-990", "حساب اختبار", "0500000990")
 
 
 def park_test_rentals(s) -> int:
-    """Rentals the staged renters made by hand (tests, rehearsals) change their reputation (late, damage, fees)
-    and clutter their bookings list. Move them to a separate test account; nothing is deleted."""
+    """Rentals the staged renters made by hand (tests, rehearsals) change their reputation (late, damage, fees), clutter
+    their bookings list, and a booking still open on the Taurus blocks the live one. Move them to a separate test account;
+    the ones not finished are cancelled (nothing is deleted) and the cars they held are free again."""
     s.merge(UserRow(user_id=ARCHIVE[0], role="renter", name=ARCHIVE[1], phone=ARCHIVE[2],
                     password_hash=auth.hash_password(PASSWORD), licence_expiry=date(2029, 12, 31)))
     s.flush()
-    ids = [r[0] for r in RENTERS]
+    ids = [r[0] for r in RENTERS] + [ARCHIVE[0]]
     mine = list(s.scalars(select(RentalRow).where(RentalRow.renter_id.in_(ids), ~RentalRow.rental_id.like("S-%"))))
+    cars = {CULLINAN, WRAITH, G63, C200, TAURUS}
     for r in mine:
         r.renter_id = ARCHIVE[0]
+        if r.status != "closed":
+            r.status = "cancelled"
+            cars.add(r.car_id)
+    for car in cars:
+        row = s.get(CarRow, car)
+        if row is not None and row.company_id == COMPANY and row.status != "available":
+            row.status = "available"
     return len(mine)
 
 
