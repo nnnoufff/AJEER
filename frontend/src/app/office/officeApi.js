@@ -28,10 +28,32 @@ const listeners = new Set()
 const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
 
+// What the office screens show depends on this: the bookings (status, return time, odometer), the extension requests and
+// the report status of the cars that came back. The background refresh fetches only these (3 light calls) and does the
+// full load (cars, income, every report) only when they changed.
+const sigOf = (rentals, exts, reps) => JSON.stringify([rentals.map((r) => [r.rental_id, r.status, r.end_at, r.odometer_km]), exts.map((e) => e.extension_id), reps])
+let lastSig = ''
+let refreshing = false
+
 // quiet: a background refresh: no loading flag, and a failed refresh keeps what is on screen.
 export async function loadOffice(companyId, quiet = false) {
   if (!companyId) return
-  if (!quiet) set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
+  if (quiet) {
+    if (refreshing || state.companyId !== companyId) return
+    refreshing = true
+    try {
+      const [{ rentals }, dash] = await Promise.all([companyRentals(companyId), officeDashboard(companyId).catch(() => null)])
+      const reps = await Promise.all(rentals.filter((r) => r.status === 'returned')
+        .map((r) => getReport(r.rental_id).then((x) => `${r.rental_id}:${x.status}`).catch(() => '')))
+      if (!dash || sigOf(rentals, dash.extensions ?? [], reps) === lastSig) return
+    } catch {
+      return
+    } finally {
+      refreshing = false
+    }
+  } else {
+    set({ companyId, loading: state.companyId !== companyId || state.loading, error: null })
+  }
   try {
     const [{ cars }, { rentals }, dash, income] = await Promise.all([companyCars(companyId), companyRentals(companyId),
       officeDashboard(companyId).catch(() => ({ extensions: [] })), officeIncome(companyId).catch(() => null)])
@@ -39,6 +61,7 @@ export async function loadOffice(companyId, quiet = false) {
     // A report exists once the office received the car.
     const reports = await Promise.all(rentals.map((r) => (['returned', 'closed'].includes(r.status)
       ? getReport(r.rental_id).catch(() => null) : null)))
+    lastSig = sigOf(rentals, dash.extensions ?? [], rentals.flatMap((r, i) => (r.status === 'returned' && reports[i] ? [`${r.rental_id}:${reports[i].status}`] : [])))
     set({ cars: Object.values(byId), bookings: rentals.map((r, i) => bookingFromApi(r, byId[r.car_id], reports[i])),
       extensions: dash.extensions ?? [], income, loading: false })
   } catch (error) {
