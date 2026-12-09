@@ -3,12 +3,13 @@
 // the return report. Once the report exists this page shows it read-only: before/after with boxes, tags
 // جديد / سابق / يحتاج تأكيد / مؤكد / مرفوض, "صورة معدّلة" when photo_status is tampered.
 // The office reviews damages and enters repair costs in /office/review; the renter pays or disputes in /report.
+import { returnKm } from './readings.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getReport, getRental, submitReturn } from '../api/gateway.js'
 import { photoSrc } from '../api/vision.js'
 import { ROUTES } from '../app/routes.js'
-import { Field, FuelPicker, Icon } from '../ui/index.js'
+import { FuelPicker, Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import CaptureFlow from './CaptureFlow.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -67,25 +68,23 @@ export default function ReturnCompare() {
     return note(text)
   }
   if (rental.odometer_km != null) return <Sent head={head} rental={rental} />
-  return <Capture head={head} rentalId={rentalId} onSent={setRental} />
+  return <Capture head={head} rentalId={rentalId} rental={rental} onSent={setRental} />
 }
 
-function Capture({ head, rentalId, onSent }) {
+function Capture({ head, rentalId, rental, onSent }) {
   const [shots, setShot] = useShots()
   const [geo, retryGeo] = useGeo()
-  const [km, setKm] = useState('')
   const [fuel, setFuel] = useState(8)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
 
   const allDone = CAPTURE_ORDER.every((v) => shots[v]?.state === 'done')
-  const kmOk = /^\d{1,7}$/.test(km.trim())
 
   async function finish() {
     setSending(true)
     setError(null)
     try {
-      onSent(await submitReturn(rentalId, { odometerKm: Number(km), fuelEighths: fuel }))
+      onSent(await submitReturn(rentalId, { odometerKm: returnKm(rental), fuelEighths: fuel }))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
       setError('تعذّر إرسال التسليم. تأكد من الاتصال وحاول مرة ثانية.')
@@ -101,19 +100,15 @@ function Capture({ head, rentalId, onSent }) {
 
       <section className="aj-wrap" aria-label="قراءات التسليم">
         <div className="ins-finish">
-        <h2 className="aj-h4">قراءات السيارة</h2>
-        <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
-          <input className="aj-input" inputMode="numeric" dir="ltr" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)))} placeholder="مثال: 45210" />
-        </Field>
+        <h2 className="aj-h4">مستوى الوقود</h2>
         <div className="aj-field">
           <span className="aj-field-l">الوقود</span>
           <FuelPicker value={fuel} onChange={setFuel} />
         </div>
-        <button type="button" className="aj-btn aj-btn-ink" disabled={!allDone || !kmOk || sending} onClick={finish}>
+        <button type="button" className="aj-btn aj-btn-ink" disabled={!allDone || sending} onClick={finish}>
           {sending ? 'جاري الإرسال…' : 'إرسال التسليم'}
         </button>
         {!allDone && <p className="aj-muted aj-small">صوّر الزوايا الثمان أولاً.</p>}
-        {allDone && !kmOk && <p className="aj-muted aj-small">اكتب قراءة العداد.</p>}
         {error && <p className="ins-err" role="alert">{error}</p>}
         </div>
       </section>
@@ -127,7 +122,7 @@ function Sent({ head, rental }) {
       {head}
       <div className="aj-wrap ins-foot">
         <div className="aj-note">
-          <p><strong>{Icon.check} وصلنا التسليم.</strong> العداد {rental.odometer_km.toLocaleString('en-US')} كم، والوقود {rental.fuel_eighths}/8.</p>
+          <p><strong>{Icon.check} وصلنا التسليم.</strong> الوقود {rental.fuel_eighths}/8.</p>
           <p>سلّم المفتاح للمكتب، وتقرير الإرجاع يطلع لك هنا.</p>
         </div>
         <Link className="aj-btn aj-btn-ghost" to={ROUTES.myBookings}>حجوزاتي {Icon.arrow}</Link>
