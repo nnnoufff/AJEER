@@ -43,19 +43,19 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
   }
 
   // Uploads (and inspects) one file for one view; true when the photo is stored.
-  async function shoot(v, file) {
+  async function shoot(v, file, inspect = inspectEach) {
     if (shots[v]?.url) URL.revokeObjectURL(shots[v].url)
     setShot(v, { state: 'uploading', url: URL.createObjectURL(file), file, error: null, damages: [] })
     try {
       const photo = await uploadPhoto(rentalId, {
         stage, view: v, takenAt: new Date().toISOString(), lat: geo.lat, lng: geo.lng, deviceId: getDeviceId(), file,
       })
-      setShot(v, { photo, state: inspectEach ? 'inspecting' : 'done' })
+      setShot(v, { photo, state: inspect ? 'inspecting' : 'done' })
     } catch {
       setShot(v, { state: 'error', error: 'تعذّر رفع الصورة. تأكد من الاتصال وصوّر مرة ثانية.' })
       return false
     }
-    if (inspectEach) await runInspect(v)
+    if (inspect) await runInspect(v)
     return true
   }
 
@@ -66,6 +66,24 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
     if (!(await shoot(view, file))) return
     const next = CAPTURE_ORDER.findIndex((x, i) => i !== idx && !shots[x])
     if (next >= 0) setIdx(next)
+  }
+
+  // Demo helper: the views not shot yet get the demo photos (a clean car, with the old rear dent on the rear right),
+  // so a presenter shoots only the photo the story is about. Same upload and lock as any photo.
+  async function fillRest() {
+    const free = CAPTURE_ORDER.filter((v) => !shots[v] || shots[v].state === 'error')
+    const queue = [...free]
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      while (queue.length) {
+        const v = queue.shift()
+        const name = v === 'rear_right' ? 'rear_right_dent' : v
+        try {
+          const blob = await (await fetch(`${import.meta.env.BASE_URL}demo-photos/${name}.jpg`)).blob()
+          // The clean demo photos are known: no per-photo inspection (the slow part). The old dent is inspected, so it is recorded.
+          await shoot(v, new File([blob], `${name}.jpg`, { type: 'image/jpeg' }), v === 'rear_right' ? inspectEach : false)
+        } catch { setShot(v, { state: 'error', error: 'تعذّر تحميل صورة العرض.' }) }
+      }
+    }))
   }
 
   // Many files at once: each goes to the view its name says (أمام يمين.jpg ...), the others fill the free views in order.
@@ -164,6 +182,9 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
           )}
           {!locked && doneCount < 8 && canBulk() && (
             <button type="button" className="aj-btn aj-btn-ghost" onClick={() => many.current?.click()}>ارفع الصور كلها مرة وحدة</button>
+          )}
+          {!locked && doneCount > 0 && doneCount < 8 && canBulk() && (
+            <button type="button" className="aj-btn aj-btn-ghost" onClick={fillRest}>املأ باقي الزوايا (صور العرض)</button>
           )}
           {shot?.state === 'done' && idx < 7 && (
             <button type="button" className="aj-btn aj-btn-ghost" onClick={() => setIdx(idx + 1)}>الزاوية التالية {Icon.arrow}</button>
