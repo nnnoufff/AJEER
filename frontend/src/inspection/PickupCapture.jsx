@@ -1,11 +1,12 @@
 // Member 1 — pickup: guided 8-view capture -> uploadPhoto (stage pickup) + inspect per view
 // -> pickup report (pre-existing damages) -> odometer and fuel -> renter taps "أقر بتقرير الاستلام" -> acknowledgePickup
 // (contracted -> active). The readings are part of the contract (TGA): extra km and missing fuel are measured from them.
+import { PICKUP_KM } from './readings.js'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { config } from '../api/config.js'
 import { acknowledgePickup, getRental } from '../api/gateway.js'
-import { Field, FuelPicker, Icon } from '../ui/index.js'
+import { FuelPicker, Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import CaptureFlow from './CaptureFlow.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -23,9 +24,8 @@ export default function PickupCapture() {
   const [sel, setSel] = useState(null)
   const [ack, setAck] = useState({ state: 'idle' }) // idle | sending | done | error
   const [agree, setAgree] = useState(false)
-  const [km, setKm] = useState('')
   const [fuel, setFuel] = useState(0)
-  const readingsOk = /^\d{1,7}$/.test(km) && fuel > 0
+  const readingsOk = fuel > 0
 
   useEffect(() => {
     getRental(rentalId).then(setRental).catch(() => setLoadError(true))
@@ -41,7 +41,7 @@ export default function PickupCapture() {
   async function acknowledge() {
     setAck({ state: 'sending' })
     try {
-      const r = await acknowledgePickup(rentalId, { odometerKm: Number(km), fuelEighths: fuel })
+      const r = await acknowledgePickup(rentalId, { odometerKm: PICKUP_KM, fuelEighths: fuel })
       setRental(r)
       setAck({ state: 'done' })
     } catch {
@@ -110,11 +110,7 @@ export default function PickupCapture() {
             ) : (
               <>
                 <div className="ins-readings" aria-label="قراءات الاستلام">
-                  <h3 className="aj-h4">قراءات السيارة عند الاستلام</h3>
-                  <Field label="عداد الكيلومترات" hint="الرقم اللي في العداد الحين">
-                    <input className="aj-input" inputMode="numeric" dir="ltr" value={km} placeholder="مثال: 45210"
-                      onChange={(e) => setKm(e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 7))} />
-                  </Field>
+                  <h3 className="aj-h4">مستوى الوقود عند الاستلام</h3>
                   <div className="aj-field">
                     <span className="aj-field-l">الوقود</span>
                     <FuelPicker value={fuel} onChange={setFuel} />
