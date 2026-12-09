@@ -109,6 +109,20 @@ export default function DamageReviewApi() {
     return () => { live = false }
   }, [rentalId])
 
+  // The office is waiting for the renter (to pay or to dispute): the report follows it without reloading.
+  const waitingRenter = state === 'ready' && rep && ['awaiting_renter', 'disputed'].includes(rep.status)
+  useEffect(() => {
+    if (!waitingRenter || busy) return undefined
+    const t = setInterval(() => {
+      if (document.hidden) return
+      Promise.all([getRental(rentalId), getReport(rentalId)]).then(([r, report]) => {
+        setRental(r)
+        setRep((old) => (old && old.status === report.status && old.renter_total_sar === report.renter_total_sar ? old : report))
+      }).catch(() => {})
+    }, 5000)
+    return () => clearInterval(t)
+  }, [waitingRenter, busy, rentalId])
+
   if (state === 'loading') return <p className="aj-muted aj-office-msg" role="status">جاري تحميل التقرير…</p>
   if (state !== 'ready') {
     return <Empty title={state === 'none' ? 'ما فيه تقرير لهالحجز' : 'تعذّر تحميل التقرير'} action={<Link to="/office/bookings" className="aj-btn aj-btn-ink">الحجوزات</Link>} />
@@ -188,7 +202,6 @@ export default function DamageReviewApi() {
             <div className="aj-ocard-h"><h2 className="aj-h4">القراءات</h2>{Icon.gauge}</div>
             <p className="aj-muted aj-small aj-rd-note">الاستلام ← الإرجاع</p>
             <div className="aj-rd"><span>{Icon.gauge} العداد</span><span>{reading(rental.pickup_odometer_km != null ? num(rental.pickup_odometer_km) : '—', rental.odometer_km != null ? `${num(rental.odometer_km)} كم` : '—')}</span></div>
-            <div className="aj-rd"><span>{Icon.fuel} الوقود</span><span>{reading(rental.pickup_fuel_eighths != null ? `${rental.pickup_fuel_eighths}/8` : '—', rental.fuel_eighths != null ? `${rental.fuel_eighths}/8` : '—')}</span></div>
             <div className="aj-rd"><span>{Icon.clock} الموعد</span><span>{reading(`${fDate(rental.end_at)} ${fTime(rental.end_at)}`, rental.received_at ? `${fDate(rental.received_at)} ${fTime(rental.received_at)}` : '—')}</span></div>
           </section>
 
