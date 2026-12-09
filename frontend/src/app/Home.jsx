@@ -84,7 +84,7 @@ function Row({ title, text, to, cta, children, flip }) {
       <div className="aj-row-text" data-reveal>
         <h2 className="aj-h2">{title}</h2>
         <p className="aj-muted">{text}</p>
-        <Link to={to} className="aj-btn aj-btn-ghost">{cta}</Link>
+        {to && <Link to={to} className="aj-btn aj-btn-ghost">{cta}</Link>}
       </div>
       <div className="aj-row-media" data-reveal>{children}</div>
     </section>
@@ -167,7 +167,7 @@ export default function Home() {
           </div>
         </Row>
 
-        <Row flip title="فحص ما يقبل الجدال" text="صوّر وامشِ: ثمان صور عند الاستلام وثمان عند الإرجاع بنفس الزوايا. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم، والمكتب يراجع." to={config.demo ? ROUTES.pickup() : ROUTES.myBookings} cta={config.demo ? 'جرّب الفحص' : 'حجوزاتي'}>
+        <Row flip title="فحص ما يقبل الجدال" text="صوّر وامشِ: ثمان صور عند الاستلام وثمان عند الإرجاع بنفس الزوايا. كل صورة تنقفل بوقتها وموقعها، والنظام يفرّق الضرر الجديد عن القديم، والمكتب يراجع." to={config.demo ? ROUTES.pickup() : undefined} cta="جرّب الفحص">
           <div className="aj-glow">
             <svg viewBox="0 0 800 540" className="aj-mini-bp" aria-hidden="true">
               <CarOutline />
@@ -178,7 +178,7 @@ export default function Home() {
           </div>
         </Row>
 
-        <Row title="تقرير إرجاع تفهمه" text="كل مبلغ معه سببه: الضرر من صور الفحص، وتكلفة الإصلاح من فاتورة المكتب، والحد الأقصى من عقدك. ما نخمّن أسعار." to={config.demo ? ROUTES.report() : ROUTES.myBookings} cta={config.demo ? 'شوف التقرير' : 'حجوزاتي'}>
+        <Row title="تقرير إرجاع تفهمه" text="كل مبلغ معه سببه: الضرر من صور الفحص، وتكلفة الإصلاح من فاتورة المكتب، والحد الأقصى من عقدك. ما نخمّن أسعار." to={config.demo ? ROUTES.report() : undefined} cta="شوف التقرير">
           <div className="aj-glow">
             <div className="aj-mini-card">
               <p className="aj-muted">أقصى ما تتحمّله</p>
