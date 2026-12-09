@@ -3,13 +3,13 @@
 // the return report. Once the report exists this page shows it read-only: before/after with boxes, tags
 // جديد / سابق / يحتاج تأكيد / مؤكد / مرفوض, "صورة معدّلة" when photo_status is tampered.
 // The office reviews damages and enters repair costs in /office/review; the renter pays or disputes in /report.
-import { returnKm } from './readings.js'
+import { FULL_TANK, returnKm } from './readings.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getReport, getRental, submitReturn } from '../api/gateway.js'
 import { photoSrc } from '../api/vision.js'
 import { ROUTES } from '../app/routes.js'
-import { FuelPicker, Icon } from '../ui/index.js'
+import { Icon } from '../ui/index.js'
 import Blueprint from './Blueprint.jsx'
 import CaptureFlow from './CaptureFlow.jsx'
 import PhotoOverlay from './PhotoOverlay.jsx'
@@ -74,7 +74,6 @@ export default function ReturnCompare() {
 function Capture({ head, rentalId, rental, onSent }) {
   const [shots, setShot] = useShots()
   const [geo, retryGeo] = useGeo()
-  const [fuel, setFuel] = useState(8)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
 
@@ -84,7 +83,7 @@ function Capture({ head, rentalId, rental, onSent }) {
     setSending(true)
     setError(null)
     try {
-      onSent(await submitReturn(rentalId, { odometerKm: returnKm(rental), fuelEighths: fuel }))
+      onSent(await submitReturn(rentalId, { odometerKm: returnKm(rental), fuelEighths: FULL_TANK }))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
       setError('تعذّر إرسال التسليم. تأكد من الاتصال وحاول مرة ثانية.')
@@ -100,11 +99,6 @@ function Capture({ head, rentalId, rental, onSent }) {
 
       <section className="aj-wrap" aria-label="قراءات التسليم">
         <div className="ins-finish">
-        <h2 className="aj-h4">مستوى الوقود</h2>
-        <div className="aj-field">
-          <span className="aj-field-l">الوقود</span>
-          <FuelPicker value={fuel} onChange={setFuel} />
-        </div>
         <button type="button" className="aj-btn aj-btn-ink" disabled={!allDone || sending} onClick={finish}>
           {sending ? 'جاري الإرسال…' : 'إرسال التسليم'}
         </button>
@@ -122,7 +116,7 @@ function Sent({ head, rental }) {
       {head}
       <div className="aj-wrap ins-foot">
         <div className="aj-note">
-          <p><strong>{Icon.check} وصلنا التسليم.</strong> الوقود {rental.fuel_eighths}/8.</p>
+          <p><strong>{Icon.check} وصلنا التسليم.</strong></p>
           <p>سلّم المفتاح للمكتب، وتقرير الإرجاع يطلع لك هنا.</p>
         </div>
         <Link className="aj-btn aj-btn-ghost" to={ROUTES.myBookings}>حجوزاتي {Icon.arrow}</Link>
