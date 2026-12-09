@@ -1,6 +1,7 @@
 // Member 4 — the office pages' data from the gateway (VITE_DEMO=false). One shared store for the layout and
 // the pages, converted to the shape the demo store gives them, so the pages work the same in both modes.
 import { useEffect, useSyncExternalStore } from 'react'
+import { onPing } from '../../api/config.js'
 import { acceptRental, addCar as apiAddCar, addCarPhoto, approveExtension, companyCars, companyRentals, getReport,
   officeCancel, officeDashboard, officeIncome, receiveCar, rejectExtension, rejectRental, removeCarPhoto,
   setCarStatus as apiSetCarStatus } from '../../api/gateway.js'
