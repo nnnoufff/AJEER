@@ -9,7 +9,7 @@ import { Empty, Icon, Pill, Progress } from '../../ui/index.js'
 import { img } from '../../demo/data.js'
 import { fRange, JOURNEY, journeyStep, num, officeOf, reportOf, REPORT_STATUS, sar, STATUS } from '../../demo/logic.js'
 import { useDemo } from '../../demo/store.jsx'
-import { config, getToken } from '../../api/config.js'
+import { config, getToken, onPing } from '../../api/config.js'
 import { cancelExtension, cancelRental, getReport, listExtensions, myRentals, requestExtension } from '../../api/gateway.js'
 import { officeCovers } from '../carPhoto.js'
 import '../pages.css'
@@ -117,10 +117,12 @@ function useApiBookings(toast) {
   // The office accepting, the report arriving...: shown without reloading the page (every few seconds while the tab is visible).
   useEffect(() => {
     const tick = () => { if (!document.hidden) load(true) }
-    const t = setInterval(tick, 5000)
+    const t = setInterval(tick, 3000)
+    // The office's tab changed something: refresh now, even if this tab is in the background.
+    const off = onPing(() => { load(true); setTimeout(() => load(true), 2500) })
     document.addEventListener('visibilitychange', tick)
     window.addEventListener('focus', tick)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
+    return () => { clearInterval(t); off(); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
   }, [load])
   const cancel = async (id) => {
     try {

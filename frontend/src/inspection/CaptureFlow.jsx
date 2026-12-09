@@ -9,12 +9,22 @@ import PhotoOverlay from './PhotoOverlay.jsx'
 import { getDeviceId } from './device.js'
 import { CAPTURE_ORDER, SEVERITY_LABEL, TYPE_LABEL, VIEW_GUIDE, VIEW_LABEL, partLabel, pct } from './labels.js'
 
+// File names (Arabic, like the photo set) -> view, so one selection of 8 files fills the 8 views.
+const NAME_VIEW = {
+  'امام': 'front', 'امام يسار': 'front_left', 'يسار': 'left', 'خلف يسار': 'rear_left',
+  'خلف': 'rear', 'خلف يمين': 'rear_right', 'يمين': 'right', 'امام يمين': 'front_right',
+}
+const normName = (file) => file.name.replace(/\.[^.]+$/, '').normalize('NFC').replace(/[أإآ]/g, 'ا').replace(/(^|\s)ال/g, '$1').replace(/\s+/g, ' ').trim()
+// Several files at once is for a computer (files on disk); a phone keeps the camera-only input.
+const canBulk = () => typeof window !== 'undefined' && !window.matchMedia?.('(pointer: coarse)').matches
+
 const STATE_TEXT = { uploading: 'جاري رفع الصورة وقفلها…', inspecting: 'جاري فحص الصورة…' }
 
 // shots: { [view]: { state: 'uploading' | 'inspecting' | 'done' | 'error', url, file, photo, damages, error, inspectError } }
 export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, inspectEach = false, locked = false }) {
   const [idx, setIdx] = useState(() => Math.max(0, CAPTURE_ORDER.findIndex((v) => !shots[v])))
   const input = useRef(null)
+  const many = useRef(null)
   const view = CAPTURE_ORDER[idx]
   const shot = shots[view]
   const doneCount = CAPTURE_ORDER.filter((v) => shots[v]?.state === 'done').length
@@ -32,11 +42,8 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
     }
   }
 
-  async function onFile(e) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    const v = view
+  // Uploads (and inspects) one file for one view; true when the photo is stored.
+  async function shoot(v, file) {
     if (shots[v]?.url) URL.revokeObjectURL(shots[v].url)
     setShot(v, { state: 'uploading', url: URL.createObjectURL(file), file, error: null, damages: [] })
     try {
@@ -46,11 +53,44 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
       setShot(v, { photo, state: inspectEach ? 'inspecting' : 'done' })
     } catch {
       setShot(v, { state: 'error', error: 'تعذّر رفع الصورة. تأكد من الاتصال وصوّر مرة ثانية.' })
-      return
+      return false
     }
     if (inspectEach) await runInspect(v)
+    return true
+  }
+
+  async function onFile(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!(await shoot(view, file))) return
     const next = CAPTURE_ORDER.findIndex((x, i) => i !== idx && !shots[x])
     if (next >= 0) setIdx(next)
+  }
+
+  // Many files at once: each goes to the view its name says (أمام يمين.jpg ...), the others fill the free views in order.
+  // Three uploads at a time, so a slow connection is not flooded.
+  async function onFiles(e) {
+    const files = [...(e.target.files ?? [])]
+    e.target.value = ''
+    if (!files.length) return
+    const taken = new Set(CAPTURE_ORDER.filter((v) => shots[v]?.state === 'done'))
+    const jobs = []
+    const rest = []
+    for (const f of files.sort((a, b) => a.name.localeCompare(b.name, 'ar'))) {
+      const v = NAME_VIEW[normName(f)]
+      if (v && !taken.has(v)) { taken.add(v); jobs.push([v, f]) } else rest.push(f)
+    }
+    for (const f of rest) {
+      const v = CAPTURE_ORDER.find((x) => !taken.has(x))
+      if (!v) break
+      taken.add(v)
+      jobs.push([v, f])
+    }
+    const queue = [...jobs]
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      while (queue.length) { const [v, f] = queue.shift(); await shoot(v, f) }
+    }))
   }
 
   const views = Object.fromEntries(CAPTURE_ORDER.map((v) => [v, shots[v]?.state === 'done' ? 'done' : shots[v]?.state === 'error' ? 'error' : undefined]))
@@ -115,11 +155,15 @@ export default function CaptureFlow({ rentalId, stage, shots, setShot, geo, insp
         )}
 
         <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+        <input ref={many} type="file" accept="image/*" multiple hidden onChange={onFiles} />
         <div className="ins-actions">
           {canShoot && (
             <button type="button" className="aj-btn aj-btn-ink" onClick={() => input.current?.click()}>
               {shot?.state === 'error' ? 'صوّر مرة ثانية' : `صوّر ${VIEW_LABEL[view]}`}
             </button>
+          )}
+          {!locked && doneCount < 8 && canBulk() && (
+            <button type="button" className="aj-btn aj-btn-ghost" onClick={() => many.current?.click()}>ارفع الصور كلها مرة وحدة</button>
           )}
           {shot?.state === 'done' && idx < 7 && (
             <button type="button" className="aj-btn aj-btn-ghost" onClick={() => setIdx(idx + 1)}>الزاوية التالية {Icon.arrow}</button>

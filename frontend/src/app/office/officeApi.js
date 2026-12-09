@@ -117,10 +117,12 @@ export function useOfficeApi(companyId, toast) {
   useEffect(() => {
     if (!companyId) return undefined
     const tick = () => { if (!document.hidden && !state.busy) loadOffice(companyId, true) }
-    const t = setInterval(tick, 5000)
+    const t = setInterval(tick, 3000)
+    // The renter's tab changed something: refresh now, even if this tab is in the background.
+    const off = onPing(() => { if (!state.busy) { loadOffice(companyId, true); setTimeout(() => loadOffice(companyId, true), 2500) } })
     document.addEventListener('visibilitychange', tick)
     window.addEventListener('focus', tick)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
+    return () => { clearInterval(t); off(); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick) }
   }, [companyId])
   return {
     ...s,
