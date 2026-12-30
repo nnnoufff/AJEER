@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://ajeer-taupe.vercel.app"><b>Try the live demo → ajeer-taupe.vercel.app</b></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/screens/home.webp" alt="AJEER home page" width="100%" />
 </p>
 
@@ -88,7 +92,7 @@ Renters pay for damage they did not cause. Offices lose money on damage they can
 
 <sub>
 
-**Demo.** Payment and the rental contract (Tajeer) are test integrations: no real money and no real contract.
+**[Demo](https://ajeer-taupe.vercel.app).** Payment and the rental contract (Tajeer) are test integrations: no real money and no real contract.
 Rental offices appear with their permission.
 **3D car** by [parsaBABALOO](https://github.com/parsaBABALOO/Lexus-LX700h-Cinematic-3D-Experience), used with his
 permission. Lexus and Toyota are trademarks of their owner; AJEER is not linked to them.
